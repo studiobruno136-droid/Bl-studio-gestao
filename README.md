@@ -41,3 +41,5 @@ Produtos, estoque de produtos acabados, produção, compras, vendas, clientes, f
 - A aplicação usa apenas a chave pública `publishable/anon` no navegador.
 - O acesso aos dados depende das políticas RLS do banco e da sessão autenticada.
 - Não desative RLS para fazer a aplicação funcionar.
+
+Atualização de publicação do B&L Studio.
