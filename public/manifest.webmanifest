@@ -1,0 +1,10 @@
+{
+  "name": "B&L Studio Gestão",
+  "short_name": "B&L Gestão",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#100d19",
+  "theme_color": "#100d19",
+  "description": "Aplicativo de gestão da B&L Studio",
+  "icons": [{"src":"/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+}
