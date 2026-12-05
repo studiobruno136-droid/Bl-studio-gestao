@@ -3,8 +3,10 @@ import { supabase } from './supabase';
 import ProductImages from './ProductImages';
 import {
   Plus, RefreshCw, Search, Package, X, Save,
-  Trash2, Layers
+  Trash2, Layers, Pencil
 } from 'lucide-react';
+
+const BUCKET = 'product-images';
 
 export default function Products({ notify }) {
   const [products, setProducts] = useState([]);
@@ -18,6 +20,28 @@ export default function Products({ notify }) {
   const [search, setSearch] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [showCategory, setShowCategory] = useState(false);
+
+  const [editingProduct, setEditingProduct] = useState(null);
+  const [productEditForm, setProductEditForm] = useState({
+    name: '',
+    category_id: '',
+    description: '',
+    product_type: '',
+    production_type: 'proprio',
+    publication_status: 'unpublished'
+  });
+
+  const [editingVariant, setEditingVariant] = useState(null);
+  const [variantEditForm, setVariantEditForm] = useState({
+    stock_quantity: '0',
+    minimum_stock: '0',
+    unit_cost: '0',
+    retail_price: '0',
+    wholesale_price: '0'
+  });
+
+  const [deletingProductId, setDeletingProductId] = useState(null);
+  const [deletingVariantId, setDeletingVariantId] = useState(null);
 
   const [form, setForm] = useState({
     name: '',
@@ -77,6 +101,12 @@ export default function Products({ notify }) {
     background: '#7138c8',
     color: '#fff',
     border: 0
+  };
+
+  const dangerButton = {
+    ...buttonStyle,
+    color: '#e57373',
+    borderColor: 'rgba(229,115,115,0.35)'
   };
 
   async function loadData() {
@@ -363,6 +393,243 @@ export default function Products({ notify }) {
     message('Agora você pode adicionar fotos separadas em cada variação.');
   }
 
+  function openProductEditor(product) {
+    setProductEditForm({
+      name: product.name || '',
+      category_id: product.category_id || '',
+      description: product.description || '',
+      product_type: product.product_type || '',
+      production_type: product.production_type || 'proprio',
+      publication_status: product.publication_status || 'unpublished'
+    });
+    setEditingProduct(product);
+  }
+
+  async function saveProductChanges(e) {
+    e.preventDefault();
+    if (!editingProduct) return;
+
+    if (!productEditForm.name.trim()) {
+      message('Informe o nome do produto.');
+      return;
+    }
+
+    if (!productEditForm.category_id) {
+      message('Selecione uma categoria.');
+      return;
+    }
+
+    setSaving(true);
+    const { error } = await supabase
+      .from('products')
+      .update({
+        name: productEditForm.name.trim(),
+        category_id: productEditForm.category_id,
+        description: productEditForm.description.trim(),
+        product_type: productEditForm.product_type,
+        production_type: productEditForm.production_type,
+        publication_status: productEditForm.publication_status
+      })
+      .eq('id', editingProduct.id);
+
+    setSaving(false);
+
+    if (error) {
+      message('Erro ao atualizar produto: ' + error.message);
+      return;
+    }
+
+    message('Produto atualizado!');
+    setEditingProduct(null);
+    await loadData();
+  }
+
+  function openVariantEditor(variant) {
+    setVariantEditForm({
+      stock_quantity: String(variant.stock_quantity ?? 0),
+      minimum_stock: String(variant.minimum_stock ?? 0),
+      unit_cost: String(variant.unit_cost ?? 0),
+      retail_price: String(variant.retail_price ?? 0),
+      wholesale_price: String(variant.wholesale_price ?? 0)
+    });
+    setEditingVariant(variant);
+  }
+
+  async function saveVariantChanges(e) {
+    e.preventDefault();
+    if (!editingVariant) return;
+
+    const numericFields = [
+      'stock_quantity',
+      'minimum_stock',
+      'unit_cost',
+      'retail_price',
+      'wholesale_price'
+    ];
+
+    const updates = {};
+    for (const field of numericFields) {
+      const value = Number(variantEditForm[field]);
+      if (!Number.isFinite(value) || value < 0) {
+        message('Confira os valores: use apenas números iguais ou maiores que zero.');
+        return;
+      }
+      updates[field] = value;
+    }
+
+    setSaving(true);
+    const { error } = await supabase
+      .from('product_variants')
+      .update(updates)
+      .eq('id', editingVariant.id);
+
+    setSaving(false);
+
+    if (error) {
+      message('Erro ao atualizar variação: ' + error.message);
+      return;
+    }
+
+    message('Dados da variação atualizados! SKU e código de barras foram preservados.');
+    setEditingVariant(null);
+    await loadData();
+  }
+
+  function getStoragePath(imageUrl) {
+    if (!imageUrl || typeof imageUrl !== 'string') return null;
+    const marker = `/${BUCKET}/`;
+    const markerIndex = imageUrl.indexOf(marker);
+    if (markerIndex < 0) return null;
+
+    try {
+      return decodeURIComponent(
+        imageUrl.slice(markerIndex + marker.length).split('?')[0]
+      );
+    } catch {
+      return null;
+    }
+  }
+
+  async function removeImageFiles(imageRows) {
+    const paths = [...new Set(
+      (imageRows || []).map(image => getStoragePath(image.image_url)).filter(Boolean)
+    )];
+
+    for (let index = 0; index < paths.length; index += 100) {
+      const batch = paths.slice(index, index + 100);
+      const { error } = await supabase.storage.from(BUCKET).remove(batch);
+      if (error) {
+        throw new Error('Não foi possível excluir os arquivos de imagem: ' + error.message);
+      }
+    }
+  }
+
+  async function deleteVariant(variant, productName) {
+    const confirmed = window.confirm(
+      `Deseja excluir a variação "${variant.sku || variant.id}" do produto "${productName}"?\n\nAs fotos desta variação também serão excluídas. Esta ação não pode ser desfeita.`
+    );
+    if (!confirmed) return;
+
+    setDeletingVariantId(variant.id);
+
+    try {
+      const { data: imageRows, error: imageReadError } = await supabase
+        .from('product_images')
+        .select('id, image_url')
+        .eq('variant_id', variant.id);
+
+      if (imageReadError) throw new Error('Erro ao localizar fotos: ' + imageReadError.message);
+
+      // Exclui primeiro o registro principal. Se houver dependências que impeçam
+      // a exclusão, o banco rejeita a operação antes de apagarmos os arquivos.
+      const { error: variantError } = await supabase
+        .from('product_variants')
+        .delete()
+        .eq('id', variant.id);
+
+      if (variantError) {
+        throw new Error('Erro ao excluir variação: ' + variantError.message);
+      }
+
+      try {
+        await removeImageFiles(imageRows || []);
+        message('Variação e suas fotos excluídas!');
+      } catch (storageError) {
+        message('Variação excluída, mas alguns arquivos de foto podem ter permanecido no armazenamento: ' + storageError.message);
+      }
+
+      await loadData();
+    } catch (error) {
+      message(error.message || 'Não foi possível excluir a variação.');
+    } finally {
+      setDeletingVariantId(null);
+    }
+  }
+
+  async function deleteProduct(product) {
+    const productVariants = variantsByProduct[product.id] || [];
+    const confirmed = window.confirm(
+      `Deseja excluir o produto "${product.name}" e suas ${productVariants.length} variação(ões)?\n\nAs fotos das variações também serão excluídas. Esta ação não pode ser desfeita.`
+    );
+    if (!confirmed) return;
+
+    setDeletingProductId(product.id);
+
+    try {
+      const variantIds = productVariants.map(variant => variant.id);
+      let imageRows = [];
+
+      if (variantIds.length) {
+        const { data, error } = await supabase
+          .from('product_images')
+          .select('id, image_url')
+          .in('variant_id', variantIds);
+
+        if (error) throw new Error('Erro ao localizar fotos das variações: ' + error.message);
+        imageRows = imageRows.concat(data || []);
+      }
+
+      const { data: productImages, error: productImagesError } = await supabase
+        .from('product_images')
+        .select('id, image_url')
+        .eq('product_id', product.id);
+
+      if (productImagesError) {
+        throw new Error('Erro ao localizar fotos do produto: ' + productImagesError.message);
+      }
+
+      imageRows = imageRows.concat(productImages || []);
+      imageRows = [...new Map(imageRows.map(image => [image.id, image])).values()];
+
+      // A exclusão do produto é tentada antes de remover arquivos do Storage.
+      // Assim, se o banco bloquear a operação por causa de algum vínculo,
+      // os dados e as fotos continuam preservados.
+      const { error: productError } = await supabase
+        .from('products')
+        .delete()
+        .eq('id', product.id);
+
+      if (productError) {
+        throw new Error('O banco não permitiu excluir este produto: ' + productError.message);
+      }
+
+      if (expandedProductId === product.id) setExpandedProductId(null);
+
+      try {
+        await removeImageFiles(imageRows);
+        message('Produto, variações e fotos excluídos!');
+      } catch (storageError) {
+        message('Produto excluído, mas alguns arquivos de foto podem ter permanecido no armazenamento: ' + storageError.message);
+      }
+
+      await loadData();
+    } catch (error) {
+      message(error.message || 'Não foi possível excluir o produto.');
+    } finally {
+      setDeletingProductId(null);
+    }
+  }
+
   const filteredProducts = products.filter(product =>
     (product.name || '').toLowerCase().includes(search.toLowerCase()) ||
     (product.code || '').toLowerCase().includes(search.toLowerCase())
@@ -467,6 +734,7 @@ export default function Products({ notify }) {
                   <th style={{ padding: 10 }}>Categoria</th>
                   <th style={{ padding: 10 }}>Produção</th>
                   <th style={{ padding: 10 }}>Variações</th>
+                  <th style={{ padding: 10 }}>Ações</th>
                 </tr>
               </thead>
               <tbody>
@@ -493,11 +761,32 @@ export default function Products({ notify }) {
                             : `Ver ${(variantsByProduct[product.id] || []).length}`}
                         </button>
                       </td>
+                      <td style={{ padding: 10 }}>
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          <button
+                            type="button"
+                            style={{ ...buttonStyle, padding: 8 }}
+                            title="Editar produto"
+                            onClick={() => openProductEditor(product)}
+                          >
+                            <Pencil size={15} />
+                          </button>
+                          <button
+                            type="button"
+                            style={{ ...dangerButton, padding: 8, opacity: deletingProductId === product.id ? 0.5 : 1 }}
+                            title="Excluir produto"
+                            disabled={deletingProductId === product.id}
+                            onClick={() => deleteProduct(product)}
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </div>
+                      </td>
                     </tr>
 
                     {expandedProductId === product.id && (
                       <tr>
-                        <td colSpan={5} style={{
+                        <td colSpan={6} style={{
                           padding: 14,
                           background: 'rgba(113,56,200,0.08)'
                         }}>
@@ -546,6 +835,25 @@ export default function Products({ notify }) {
                                     <span>Atacado: <b>{Number(variant.wholesale_price || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</b></span>
                                   </div>
 
+                                  <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+                                    <button
+                                      type="button"
+                                      style={{ ...buttonStyle, flex: 1 }}
+                                      onClick={() => openVariantEditor(variant)}
+                                    >
+                                      <Pencil size={14} /> Editar valores
+                                    </button>
+                                    <button
+                                      type="button"
+                                      style={{ ...dangerButton, padding: '9px 11px', opacity: deletingVariantId === variant.id ? 0.5 : 1 }}
+                                      disabled={deletingVariantId === variant.id}
+                                      onClick={() => deleteVariant(variant, product.name)}
+                                      title="Excluir variação"
+                                    >
+                                      <Trash2 size={15} />
+                                    </button>
+                                  </div>
+
                                   <ProductImages
                                     variant={variant}
                                     productName={product.name}
@@ -565,6 +873,194 @@ export default function Products({ notify }) {
           </div>
         )}
       </div>
+
+      {editingProduct && (
+        <div style={{
+          position: 'fixed',
+          inset: 0,
+          background: 'rgba(0,0,0,0.75)',
+          zIndex: 1200,
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          padding: 15
+        }}>
+          <form
+            onSubmit={saveProductChanges}
+            style={{
+              width: '100%',
+              maxWidth: 600,
+              maxHeight: '92vh',
+              overflowY: 'auto',
+              background: 'var(--card, #171717)',
+              border: '1px solid var(--border, #444)',
+              borderRadius: 14,
+              padding: 22
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h2 style={{ marginTop: 0 }}>Editar produto</h2>
+              <button type="button" style={buttonStyle} onClick={() => setEditingProduct(null)}>
+                <X size={18} />
+              </button>
+            </div>
+
+            <div style={{ marginBottom: 15 }}>
+              <label style={labelStyle}>Nome do produto *</label>
+              <input
+                style={inputStyle}
+                value={productEditForm.name}
+                onChange={e => setProductEditForm({ ...productEditForm, name: e.target.value })}
+                required
+              />
+            </div>
+
+            <div style={{ marginBottom: 15 }}>
+              <label style={labelStyle}>Categoria *</label>
+              <select
+                style={inputStyle}
+                value={productEditForm.category_id}
+                onChange={e => setProductEditForm({ ...productEditForm, category_id: e.target.value })}
+                required
+              >
+                <option value="">Selecione uma categoria</option>
+                {categories.map(category => (
+                  <option key={category.id} value={category.id}>
+                    {category.name} ({category.prefix})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
+              <div>
+                <label style={labelStyle}>Tipo de produto</label>
+                <input
+                  style={inputStyle}
+                  value={productEditForm.product_type}
+                  onChange={e => setProductEditForm({ ...productEditForm, product_type: e.target.value })}
+                />
+              </div>
+              <div>
+                <label style={labelStyle}>Produção</label>
+                <select
+                  style={inputStyle}
+                  value={productEditForm.production_type}
+                  onChange={e => setProductEditForm({ ...productEditForm, production_type: e.target.value })}
+                >
+                  <option value="proprio">Produção própria</option>
+                  <option value="revenda">Revenda</option>
+                </select>
+              </div>
+            </div>
+
+            <div style={{ marginTop: 15 }}>
+              <label style={labelStyle}>Status de publicação</label>
+              <select
+                style={inputStyle}
+                value={productEditForm.publication_status}
+                onChange={e => setProductEditForm({ ...productEditForm, publication_status: e.target.value })}
+              >
+                <option value="unpublished">Não publicado</option>
+                <option value="published">Publicado</option>
+              </select>
+            </div>
+
+            <div style={{ marginTop: 15 }}>
+              <label style={labelStyle}>Descrição</label>
+              <textarea
+                style={{ ...inputStyle, minHeight: 85 }}
+                value={productEditForm.description}
+                onChange={e => setProductEditForm({ ...productEditForm, description: e.target.value })}
+              />
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 22 }}>
+              <button type="button" style={buttonStyle} onClick={() => setEditingProduct(null)} disabled={saving}>
+                Cancelar
+              </button>
+              <button type="submit" style={primaryButton} disabled={saving}>
+                <Save size={16} /> {saving ? 'Salvando...' : 'Salvar alterações'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {editingVariant && (
+        <div style={{
+          position: 'fixed',
+          inset: 0,
+          background: 'rgba(0,0,0,0.75)',
+          zIndex: 1200,
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          padding: 15
+        }}>
+          <form
+            onSubmit={saveVariantChanges}
+            style={{
+              width: '100%',
+              maxWidth: 600,
+              maxHeight: '92vh',
+              overflowY: 'auto',
+              background: 'var(--card, #171717)',
+              border: '1px solid var(--border, #444)',
+              borderRadius: 14,
+              padding: 22
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <h2 style={{ marginTop: 0 }}>Editar variação</h2>
+                <p style={{ opacity: 0.7, marginTop: -8, fontSize: 13 }}>
+                  SKU: {editingVariant.sku || '—'} · Código: {editingVariant.barcode || '—'}
+                </p>
+              </div>
+              <button type="button" style={buttonStyle} onClick={() => setEditingVariant(null)}>
+                <X size={18} />
+              </button>
+            </div>
+
+            <p style={{ fontSize: 13, opacity: 0.7 }}>
+              Os identificadores SKU e código de barras não serão alterados.
+            </p>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12 }}>
+              {[
+                ['stock_quantity', 'Estoque'],
+                ['minimum_stock', 'Estoque mínimo'],
+                ['unit_cost', 'Custo unitário (R$)'],
+                ['retail_price', 'Preço varejo (R$)'],
+                ['wholesale_price', 'Preço atacado (R$)']
+              ].map(([field, title]) => (
+                <div key={field}>
+                  <label style={labelStyle}>{title}</label>
+                  <input
+                    style={inputStyle}
+                    type="number"
+                    min="0"
+                    step={field === 'stock_quantity' || field === 'minimum_stock' ? '1' : '0.01'}
+                    value={variantEditForm[field]}
+                    onChange={e => setVariantEditForm({ ...variantEditForm, [field]: e.target.value })}
+                    required
+                  />
+                </div>
+              ))}
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 22 }}>
+              <button type="button" style={buttonStyle} onClick={() => setEditingVariant(null)} disabled={saving}>
+                Cancelar
+              </button>
+              <button type="submit" style={primaryButton} disabled={saving}>
+                <Save size={16} /> {saving ? 'Salvando...' : 'Salvar alterações'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {showForm && (
         <div style={{
