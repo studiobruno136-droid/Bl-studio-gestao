@@ -139,7 +139,8 @@ function App() {
         : page === 'products'
           ? <Products notify={notify}/>
           : <ModulePage page={page} />}
-</div>
+      </div>
+    </main>
 
     {toast && <div className="toast"><Check size={17}/>{toast}</div>}
   </div>;
