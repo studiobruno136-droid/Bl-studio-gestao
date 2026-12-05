@@ -1,6 +1,6 @@
-
 import React, { useEffect, useState } from 'react';
 import { supabase } from './supabase';
+import ProductImages from './ProductImages';
 import {
   Plus, RefreshCw, Search, Package, X, Save,
   Trash2, Layers
@@ -111,6 +111,7 @@ export default function Products({ notify }) {
     const attributeMap = Object.fromEntries((a.data || []).map(item => [item.id, item.name]));
     const optionMap = Object.fromEntries((o.data || []).map(item => [item.id, item.name]));
     const valuesByVariant = {};
+
     (av.data || []).forEach(value => {
       if (!valuesByVariant[value.variant_id]) valuesByVariant[value.variant_id] = [];
       valuesByVariant[value.variant_id].push({
@@ -127,6 +128,7 @@ export default function Products({ notify }) {
         attribute_values: valuesByVariant[variant.id] || []
       });
     });
+
     setVariantsByProduct(grouped);
     setLoading(false);
   }
@@ -322,7 +324,7 @@ export default function Products({ notify }) {
       };
     });
 
-    const { data, error } = await supabase.rpc(
+    const { data: productId, error } = await supabase.rpc(
       'create_product_with_variants',
       {
         p_product: {
@@ -338,17 +340,27 @@ export default function Products({ notify }) {
       }
     );
 
-    setSaving(false);
-
     if (error) {
+      setSaving(false);
       message('Erro ao salvar produto: ' + error.message);
+      return;
+    }
+
+    if (!productId) {
+      setSaving(false);
+      message('O produto foi processado, mas o banco não retornou o ID. Atualize o catálogo para conferir.');
+      await loadData();
       return;
     }
 
     message('Produto e todas as variações foram salvos!');
     resetForm();
     setShowForm(false);
+
     await loadData();
+    setExpandedProductId(productId);
+    setSaving(false);
+    message('Agora você pode adicionar as fotos na área de detalhes do produto.');
   }
 
   const filteredProducts = products.filter(product =>
@@ -459,54 +471,90 @@ export default function Products({ notify }) {
               </thead>
               <tbody>
                 {filteredProducts.map(product => (
-                  <tr key={product.id} style={{
-                    borderTop: '1px solid var(--border, #333)'
-                  }}>
-                    <td style={{ padding: 10 }}>{product.code || '—'}</td>
-                    <td style={{ padding: 10 }}>{product.name}</td>
-                    <td style={{ padding: 10 }}>
-                      {product.categories?.name || '—'}
-                    </td>
-                    <td style={{ padding: 10 }}>
-                      {product.production_type === 'proprio' ? 'Própria' : 'Revenda'}
-                    </td>
-                    <td style={{ padding: 10 }}>
-                      <button
-                        type="button"
-                        style={buttonStyle}
-                        onClick={() => setExpandedProductId(current => current === product.id ? null : product.id)}
-                      >
-                        <Layers size={15} /> {expandedProductId === product.id ? 'Ocultar' : `Ver ${ (variantsByProduct[product.id] || []).length }`}
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-                {filteredProducts.filter(product => expandedProductId === product.id).map(product => (
-                  <tr key={`${product.id}-details`}>
-                    <td colSpan={5} style={{ padding: 14, background: 'rgba(113,56,200,0.08)' }}>
-                      <strong>Variações de {product.name}</strong>
-                      {(variantsByProduct[product.id] || []).length === 0 ? (
-                        <p style={{ opacity: 0.7 }}>Nenhuma variação encontrada para este produto.</p>
-                      ) : (
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 12, marginTop: 12 }}>
-                          {(variantsByProduct[product.id] || []).map(variant => (
-                            <div key={variant.id} style={{ border: '1px solid var(--border, #444)', borderRadius: 9, padding: 12, background: 'var(--card, #171717)' }}>
-                              <strong>{variant.attribute_values.map(value => `${value.attribute_name}: ${value.option_name}`).join(' / ') || variant.finish || variant.size || 'Variação'}</strong>
-                              <div style={{ fontSize: 12, opacity: 0.7, marginTop: 5 }}>Acabamento: {variant.finish || '—'} · Tamanho: {variant.size || '—'}</div>
-                              <div style={{ fontSize: 12, opacity: 0.7, marginTop: 3 }}>SKU: {variant.sku || '—'} · Código de barras: {variant.barcode || '—'}</div>
-                              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 7, marginTop: 10, fontSize: 13 }}>
-                                <span>Estoque: <b>{Number(variant.stock_quantity || 0)}</b></span>
-                                <span>Mínimo: <b>{Number(variant.minimum_stock || 0)}</b></span>
-                                <span>Custo: <b>{Number(variant.unit_cost || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</b></span>
-                                <span>Varejo: <b>{Number(variant.retail_price || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</b></span>
-                                <span>Atacado: <b>{Number(variant.wholesale_price || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</b></span>
-                              </div>
+                  <React.Fragment key={product.id}>
+                    <tr style={{ borderTop: '1px solid var(--border, #333)' }}>
+                      <td style={{ padding: 10 }}>{product.code || '—'}</td>
+                      <td style={{ padding: 10 }}>{product.name}</td>
+                      <td style={{ padding: 10 }}>
+                        {product.categories?.name || '—'}
+                      </td>
+                      <td style={{ padding: 10 }}>
+                        {product.production_type === 'proprio' ? 'Própria' : 'Revenda'}
+                      </td>
+                      <td style={{ padding: 10 }}>
+                        <button
+                          type="button"
+                          style={buttonStyle}
+                          onClick={() => setExpandedProductId(current => current === product.id ? null : product.id)}
+                        >
+                          <Layers size={15} />
+                          {expandedProductId === product.id
+                            ? 'Ocultar'
+                            : `Ver ${(variantsByProduct[product.id] || []).length}`}
+                        </button>
+                      </td>
+                    </tr>
+
+                    {expandedProductId === product.id && (
+                      <tr>
+                        <td colSpan={5} style={{
+                          padding: 14,
+                          background: 'rgba(113,56,200,0.08)'
+                        }}>
+                          <strong>Variações de {product.name}</strong>
+
+                          {(variantsByProduct[product.id] || []).length === 0 ? (
+                            <p style={{ opacity: 0.7 }}>
+                              Nenhuma variação encontrada para este produto.
+                            </p>
+                          ) : (
+                            <div style={{
+                              display: 'grid',
+                              gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
+                              gap: 12,
+                              marginTop: 12
+                            }}>
+                              {(variantsByProduct[product.id] || []).map(variant => (
+                                <div key={variant.id} style={{
+                                  border: '1px solid var(--border, #444)',
+                                  borderRadius: 9,
+                                  padding: 12,
+                                  background: 'var(--card, #171717)'
+                                }}>
+                                  <strong>
+                                    {variant.attribute_values.map(value =>
+                                      `${value.attribute_name}: ${value.option_name}`
+                                    ).join(' / ') || variant.finish || variant.size || 'Variação'}
+                                  </strong>
+                                  <div style={{ fontSize: 12, opacity: 0.7, marginTop: 5 }}>
+                                    Acabamento: {variant.finish || '—'} · Tamanho: {variant.size || '—'}
+                                  </div>
+                                  <div style={{ fontSize: 12, opacity: 0.7, marginTop: 3 }}>
+                                    SKU: {variant.sku || '—'} · Código de barras: {variant.barcode || '—'}
+                                  </div>
+                                  <div style={{
+                                    display: 'grid',
+                                    gridTemplateColumns: '1fr 1fr',
+                                    gap: 7,
+                                    marginTop: 10,
+                                    fontSize: 13
+                                  }}>
+                                    <span>Estoque: <b>{Number(variant.stock_quantity || 0)}</b></span>
+                                    <span>Mínimo: <b>{Number(variant.minimum_stock || 0)}</b></span>
+                                    <span>Custo: <b>{Number(variant.unit_cost || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</b></span>
+                                    <span>Varejo: <b>{Number(variant.retail_price || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</b></span>
+                                    <span>Atacado: <b>{Number(variant.wholesale_price || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</b></span>
+                                  </div>
+                                </div>
+                              ))}
                             </div>
-                          ))}
-                        </div>
-                      )}
-                    </td>
-                  </tr>
+                          )}
+
+                          <ProductImages product={product} notify={notify} />
+                        </td>
+                      </tr>
+                    )}
+                  </React.Fragment>
                 ))}
               </tbody>
             </table>
@@ -597,7 +645,11 @@ export default function Products({ notify }) {
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
+              <div style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+                gap: 12
+              }}>
                 <div>
                   <label style={labelStyle}>Tipo de produto</label>
                   <input
@@ -650,7 +702,9 @@ export default function Products({ notify }) {
               </p>
 
               {attributes.length === 0 ? (
-                <p>Nenhum atributo ativo encontrado. Cadastre atributos na tela Atributos.</p>
+                <p>
+                  Nenhum atributo ativo encontrado. Cadastre atributos na tela Atributos.
+                </p>
               ) : (
                 <div style={{ display: 'grid', gap: 14 }}>
                   {attributes.map(attribute => {
@@ -783,9 +837,7 @@ export default function Products({ notify }) {
                                 min="0"
                                 step="0.01"
                                 value={variant[field]}
-                                onChange={e => updateVariant(
-                                  index, field, e.target.value
-                                )}
+                                onChange={e => updateVariant(index, field, e.target.value)}
                               />
                             </div>
                           ))}
