@@ -137,9 +137,11 @@ function App() {
       ? <Materials notify={notify}/>
       : page === 'attributes'
         ? <Attributes notify={notify}/>
-        : page === 'products'
-          ? <Products notify={notify}/>
-          : <ModulePage page={page} />}
+      : page === 'products'
+  ? <Products notify={notify}/>
+  : page === 'stock'
+    ? <Stock notify={notify}/>
+    : <ModulePage page={page} />}
       </div>
     </main>
 
