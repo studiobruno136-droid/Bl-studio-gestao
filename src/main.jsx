@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from './supabase';
 import Products from './Productos';
+import Stock from './Stock';
 import './style.css';
 
 const money = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
