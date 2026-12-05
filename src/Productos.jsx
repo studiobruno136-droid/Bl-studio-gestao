@@ -8,6 +8,8 @@ import {
 
 export default function Products({ notify }) {
   const [products, setProducts] = useState([]);
+  const [variantsByProduct, setVariantsByProduct] = useState({});
+  const [expandedProductId, setExpandedProductId] = useState(null);
   const [categories, setCategories] = useState([]);
   const [attributes, setAttributes] = useState([]);
   const [options, setOptions] = useState([]);
@@ -80,21 +82,15 @@ export default function Products({ notify }) {
   async function loadData() {
     setLoading(true);
 
-    const [p, c, a, o] = await Promise.all([
+    const [p, c, a, o, v, av] = await Promise.all([
       supabase.from('products')
         .select('*, categories(name)')
         .order('created_at', { ascending: false }),
-      supabase.from('categories')
-        .select('*')
-        .order('name'),
-      supabase.from('attributes')
-        .select('*')
-        .eq('is_active', true)
-        .order('name'),
-      supabase.from('attribute_options')
-        .select('*')
-        .eq('is_active', true)
-        .order('name')
+      supabase.from('categories').select('*').order('name'),
+      supabase.from('attributes').select('*').eq('is_active', true).order('name'),
+      supabase.from('attribute_options').select('*').eq('is_active', true).order('name'),
+      supabase.from('product_variants').select('*').order('created_at'),
+      supabase.from('variant_attribute_values').select('*')
     ]);
 
     if (p.error) message('Erro ao carregar produtos: ' + p.error.message);
@@ -109,6 +105,29 @@ export default function Products({ notify }) {
     if (o.error) message('Erro ao carregar opções: ' + o.error.message);
     else setOptions(o.data || []);
 
+    if (v.error) message('Erro ao carregar variações: ' + v.error.message);
+    if (av.error) message('Erro ao carregar atributos das variações: ' + av.error.message);
+
+    const attributeMap = Object.fromEntries((a.data || []).map(item => [item.id, item.name]));
+    const optionMap = Object.fromEntries((o.data || []).map(item => [item.id, item.name]));
+    const valuesByVariant = {};
+    (av.data || []).forEach(value => {
+      if (!valuesByVariant[value.variant_id]) valuesByVariant[value.variant_id] = [];
+      valuesByVariant[value.variant_id].push({
+        attribute_name: attributeMap[value.attribute_id] || 'Atributo',
+        option_name: optionMap[value.option_id] || 'Opção'
+      });
+    });
+
+    const grouped = {};
+    (v.data || []).forEach(variant => {
+      if (!grouped[variant.product_id]) grouped[variant.product_id] = [];
+      grouped[variant.product_id].push({
+        ...variant,
+        attribute_values: valuesByVariant[variant.id] || []
+      });
+    });
+    setVariantsByProduct(grouped);
     setLoading(false);
   }
 
@@ -435,6 +454,7 @@ export default function Products({ notify }) {
                   <th style={{ padding: 10 }}>Produto</th>
                   <th style={{ padding: 10 }}>Categoria</th>
                   <th style={{ padding: 10 }}>Produção</th>
+                  <th style={{ padding: 10 }}>Variações</th>
                 </tr>
               </thead>
               <tbody>
@@ -449,6 +469,42 @@ export default function Products({ notify }) {
                     </td>
                     <td style={{ padding: 10 }}>
                       {product.production_type === 'proprio' ? 'Própria' : 'Revenda'}
+                    </td>
+                    <td style={{ padding: 10 }}>
+                      <button
+                        type="button"
+                        style={buttonStyle}
+                        onClick={() => setExpandedProductId(current => current === product.id ? null : product.id)}
+                      >
+                        <Layers size={15} /> {expandedProductId === product.id ? 'Ocultar' : `Ver ${ (variantsByProduct[product.id] || []).length }`}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+                {filteredProducts.filter(product => expandedProductId === product.id).map(product => (
+                  <tr key={`${product.id}-details`}>
+                    <td colSpan={5} style={{ padding: 14, background: 'rgba(113,56,200,0.08)' }}>
+                      <strong>Variações de {product.name}</strong>
+                      {(variantsByProduct[product.id] || []).length === 0 ? (
+                        <p style={{ opacity: 0.7 }}>Nenhuma variação encontrada para este produto.</p>
+                      ) : (
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 12, marginTop: 12 }}>
+                          {(variantsByProduct[product.id] || []).map(variant => (
+                            <div key={variant.id} style={{ border: '1px solid var(--border, #444)', borderRadius: 9, padding: 12, background: 'var(--card, #171717)' }}>
+                              <strong>{variant.attribute_values.map(value => `${value.attribute_name}: ${value.option_name}`).join(' / ') || variant.finish || variant.size || 'Variação'}</strong>
+                              <div style={{ fontSize: 12, opacity: 0.7, marginTop: 5 }}>Acabamento: {variant.finish || '—'} · Tamanho: {variant.size || '—'}</div>
+                              <div style={{ fontSize: 12, opacity: 0.7, marginTop: 3 }}>SKU: {variant.sku || '—'} · Código de barras: {variant.barcode || '—'}</div>
+                              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 7, marginTop: 10, fontSize: 13 }}>
+                                <span>Estoque: <b>{Number(variant.stock_quantity || 0)}</b></span>
+                                <span>Mínimo: <b>{Number(variant.minimum_stock || 0)}</b></span>
+                                <span>Custo: <b>{Number(variant.unit_cost || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</b></span>
+                                <span>Varejo: <b>{Number(variant.retail_price || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</b></span>
+                                <span>Atacado: <b>{Number(variant.wholesale_price || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</b></span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))}
