@@ -360,7 +360,7 @@ export default function Products({ notify }) {
     await loadData();
     setExpandedProductId(productId);
     setSaving(false);
-    message('Agora você pode adicionar as fotos na área de detalhes do produto.');
+    message('Agora você pode adicionar fotos separadas em cada variação.');
   }
 
   const filteredProducts = products.filter(product =>
@@ -510,7 +510,7 @@ export default function Products({ notify }) {
                           ) : (
                             <div style={{
                               display: 'grid',
-                              gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
+                              gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
                               gap: 12,
                               marginTop: 12
                             }}>
@@ -545,12 +545,16 @@ export default function Products({ notify }) {
                                     <span>Varejo: <b>{Number(variant.retail_price || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</b></span>
                                     <span>Atacado: <b>{Number(variant.wholesale_price || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</b></span>
                                   </div>
+
+                                  <ProductImages
+                                    variant={variant}
+                                    productName={product.name}
+                                    notify={notify}
+                                  />
                                 </div>
                               ))}
                             </div>
                           )}
-
-                          <ProductImages product={product} notify={notify} />
                         </td>
                       </tr>
                     )}
