@@ -16,6 +16,10 @@ export default function Products({ notify }) {
   const [categories, setCategories] = useState([]);
   const [attributes, setAttributes] = useState([]);
   const [options, setOptions] = useState([]);
+  const [productOptionLinks, setProductOptionLinks] = useState([]);
+  const [optionLinkAttributeId, setOptionLinkAttributeId] = useState('');
+  const [optionLinkOptionId, setOptionLinkOptionId] = useState('');
+  const [linkingOption, setLinkingOption] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState('');
@@ -125,7 +129,7 @@ export default function Products({ notify }) {
   async function loadData() {
     setLoading(true);
 
-    const [p, c, a, o, v, av] = await Promise.all([
+    const [p, c, a, o, v, av, po] = await Promise.all([
       supabase.from('products')
         .select('*, categories(name)')
         .order('created_at', { ascending: false }),
@@ -133,7 +137,8 @@ export default function Products({ notify }) {
       supabase.from('attributes').select('*').eq('is_active', true).order('name'),
       supabase.from('attribute_options').select('*').eq('is_active', true).order('name'),
       supabase.from('product_variants').select('*').order('created_at'),
-      supabase.from('variant_attribute_values').select('*')
+      supabase.from('variant_attribute_values').select('*'),
+      supabase.from('product_attribute_options').select('*')
     ]);
 
     if (p.error) message('Erro ao carregar produtos: ' + p.error.message);
@@ -147,6 +152,13 @@ export default function Products({ notify }) {
 
     if (o.error) message('Erro ao carregar opções: ' + o.error.message);
     else setOptions(o.data || []);
+
+    if (po.error) {
+      message('Erro ao carregar opções vinculadas aos produtos: ' + po.error.message);
+      setProductOptionLinks([]);
+    } else {
+      setProductOptionLinks(po.data || []);
+    }
 
     if (v.error) message('Erro ao carregar variações: ' + v.error.message);
     if (av.error) message('Erro ao carregar atributos das variações: ' + av.error.message);
@@ -417,6 +429,8 @@ export default function Products({ notify }) {
     });
 
     setNewVariantAttributes({});
+    setOptionLinkAttributeId('');
+    setOptionLinkOptionId('');
     setNewVariantForm({
       stock_quantity: '0',
       minimum_stock: '0',
@@ -465,6 +479,82 @@ export default function Products({ notify }) {
     message('Produto atualizado!');
     setEditingProduct(null);
     await loadData();
+  }
+
+  // Vincula uma opção já cadastrada ao produto que está sendo editado.
+  async function addOptionToProduct() {
+    if (!editingProduct || !optionLinkAttributeId || !optionLinkOptionId) {
+      message('Selecione um atributo e uma opção para vincular.');
+      return;
+    }
+
+    const option = options.find(item => item.id === optionLinkOptionId);
+    if (!option || option.attribute_id !== optionLinkAttributeId) {
+      message('A opção selecionada não pertence ao atributo escolhido.');
+      return;
+    }
+
+    const alreadyLinked = productOptionLinks.some(link =>
+      link.product_id === editingProduct.id &&
+      link.attribute_id === optionLinkAttributeId &&
+      link.option_id === optionLinkOptionId
+    );
+
+    if (alreadyLinked) {
+      message('Essa opção já está liberada para este produto.');
+      return;
+    }
+
+    setLinkingOption(true);
+
+    try {
+      // Mantém também o vínculo do atributo com o produto.
+      const { data: existingAttributeLinks, error: attributeReadError } = await supabase
+        .from('product_attributes')
+        .select('attribute_id')
+        .eq('product_id', editingProduct.id)
+        .eq('attribute_id', optionLinkAttributeId);
+
+      if (attributeReadError) {
+        throw new Error('Erro ao consultar o atributo: ' + attributeReadError.message);
+      }
+
+      if (!existingAttributeLinks || existingAttributeLinks.length === 0) {
+        const { error: attributeInsertError } = await supabase
+          .from('product_attributes')
+          .insert({
+            product_id: editingProduct.id,
+            attribute_id: optionLinkAttributeId
+          });
+
+        if (attributeInsertError) {
+          throw new Error('Erro ao vincular o atributo ao produto: ' + attributeInsertError.message);
+        }
+      }
+
+      const { error: optionInsertError } = await supabase
+        .from('product_attribute_options')
+        .upsert({
+          product_id: editingProduct.id,
+          attribute_id: optionLinkAttributeId,
+          option_id: optionLinkOptionId
+        }, {
+          onConflict: 'product_id,attribute_id,option_id',
+          ignoreDuplicates: true
+        });
+
+      if (optionInsertError) {
+        throw new Error('Erro ao liberar a opção para este produto: ' + optionInsertError.message);
+      }
+
+      setOptionLinkOptionId('');
+      await loadData();
+      message('Opção vinculada ao produto!');
+    } catch (error) {
+      message(error.message || 'Não foi possível vincular a opção.');
+    } finally {
+      setLinkingOption(false);
+    }
   }
 
   // Adiciona uma nova variação ao produto que já existe.
@@ -562,6 +652,22 @@ export default function Products({ notify }) {
         if (insertLinksError) {
           throw new Error('Erro ao vincular atributos ao produto: ' + insertLinksError.message);
         }
+      }
+
+      // Garante que cada opção escolhida esteja liberada para este produto.
+      const { error: optionLinksError } = await supabase
+        .from('product_attribute_options')
+        .upsert(attributeValues.map(value => ({
+          product_id: editingProduct.id,
+          attribute_id: value.attribute_id,
+          option_id: value.option_id
+        })), {
+          onConflict: 'product_id,attribute_id,option_id',
+          ignoreDuplicates: true
+        });
+
+      if (optionLinksError) {
+        throw new Error('Erro ao vincular as opções ao produto: ' + optionLinksError.message);
       }
 
       // Não informar SKU nem barcode: o gatilho do banco gera os dois.
@@ -1175,36 +1281,120 @@ export default function Products({ notify }) {
                 Nenhum atributo ativo encontrado. Cadastre atributos na tela Atributos.
               </p>
             ) : (
-              <div style={{ display: 'grid', gap: 12 }}>
-                {attributes.map(attribute => {
-                  const attributeOptions = options.filter(
-                    option => option.attribute_id === attribute.id
-                  );
+              <>
+                <div style={{
+                  border: '1px solid var(--border, #444)',
+                  borderRadius: 10,
+                  padding: 13,
+                  marginBottom: 16
+                }}>
+                  <strong>Opções liberadas para este produto</strong>
+                  <p style={{ fontSize: 12, opacity: 0.7, marginTop: 5 }}>
+                    Escolha opções já cadastradas. Elas só aparecerão nas variações deste produto depois de vinculadas aqui.
+                  </p>
 
-                  return (
-                    <div key={attribute.id}>
-                      <label style={labelStyle}>{attribute.name}</label>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 9 }}>
+                    <select
+                      style={inputStyle}
+                      value={optionLinkAttributeId}
+                      onChange={e => {
+                        setOptionLinkAttributeId(e.target.value);
+                        setOptionLinkOptionId('');
+                      }}
+                    >
+                      <option value="">Selecione o atributo</option>
+                      {attributes.map(attribute => (
+                        <option key={attribute.id} value={attribute.id}>{attribute.name}</option>
+                      ))}
+                    </select>
 
-                      <select
-                        style={inputStyle}
-                        value={newVariantAttributes[attribute.id] || ''}
-                        onChange={e => setNewVariantAttributes(current => ({
-                          ...current,
-                          [attribute.id]: e.target.value
-                        }))}
-                      >
-                        <option value="">Não selecionar</option>
-
-                        {attributeOptions.map(option => (
-                          <option key={option.id} value={option.id}>
-                            {option.name}
-                          </option>
+                    <select
+                      style={inputStyle}
+                      value={optionLinkOptionId}
+                      onChange={e => setOptionLinkOptionId(e.target.value)}
+                      disabled={!optionLinkAttributeId}
+                    >
+                      <option value="">Selecione a opção</option>
+                      {options
+                        .filter(option => option.attribute_id === optionLinkAttributeId)
+                        .filter(option => !productOptionLinks.some(link =>
+                          link.product_id === editingProduct.id &&
+                          link.attribute_id === optionLinkAttributeId &&
+                          link.option_id === option.id
+                        ))
+                        .map(option => (
+                          <option key={option.id} value={option.id}>{option.name}</option>
                         ))}
-                      </select>
-                    </div>
-                  );
-                })}
-              </div>
+                    </select>
+                  </div>
+
+                  <button
+                    type="button"
+                    style={{ ...primaryButton, width: '100%', marginTop: 9 }}
+                    onClick={addOptionToProduct}
+                    disabled={linkingOption || !optionLinkAttributeId || !optionLinkOptionId}
+                  >
+                    <Plus size={15} />
+                    {linkingOption ? 'Vinculando...' : 'Liberar opção para este produto'}
+                  </button>
+
+                  <div style={{ marginTop: 13 }}>
+                    {attributes.map(attribute => {
+                      const linkedOptions = productOptionLinks
+                        .filter(link => link.product_id === editingProduct.id && link.attribute_id === attribute.id)
+                        .map(link => options.find(option => option.id === link.option_id))
+                        .filter(Boolean);
+
+                      if (linkedOptions.length === 0) return null;
+
+                      return (
+                        <div key={attribute.id} style={{ marginTop: 8, fontSize: 12 }}>
+                          <strong>{attribute.name}:</strong>{' '}
+                          {linkedOptions.map(option => option.name).join(', ')}
+                        </div>
+                      );
+                    })}
+                    {!productOptionLinks.some(link => link.product_id === editingProduct.id) && (
+                      <p style={{ fontSize: 12, opacity: 0.65, marginBottom: 0 }}>
+                        Nenhuma opção foi liberada para este produto ainda.
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <strong style={{ display: 'block', marginBottom: 10 }}>Escolha as opções da nova variação</strong>
+                <div style={{ display: 'grid', gap: 12 }}>
+                  {attributes.map(attribute => {
+                    const linkedOptionIds = productOptionLinks
+                      .filter(link => link.product_id === editingProduct.id && link.attribute_id === attribute.id)
+                      .map(link => link.option_id);
+                    const attributeOptions = options.filter(option =>
+                      option.attribute_id === attribute.id && linkedOptionIds.includes(option.id)
+                    );
+
+                    if (attributeOptions.length === 0) return null;
+
+                    return (
+                      <div key={attribute.id}>
+                        <label style={labelStyle}>{attribute.name}</label>
+                        <select
+                          style={inputStyle}
+                          value={newVariantAttributes[attribute.id] || ''}
+                          onChange={e => setNewVariantAttributes(current => ({
+                            ...current,
+                            [attribute.id]: e.target.value
+                          }))}
+                        >
+                          <option value="">Não selecionar</option>
+                          {attributeOptions.map(option => (
+                            <option key={option.id} value={option.id}>{option.name}</option>
+                          ))}
+                        </select>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
             )}
 
             <h4 style={{ marginBottom: 12 }}>Valores da nova variação</h4>
