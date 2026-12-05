@@ -6,7 +6,7 @@ const BUCKET = 'product-images';
 const MAX_FILE_SIZE = 50 * 1024 * 1024;
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
-export default function ProductImages({ product, notify }) {
+export default function ProductImages({ variant, productName, notify }) {
   const [images, setImages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
@@ -22,7 +22,7 @@ export default function ProductImages({ product, notify }) {
   }
 
   async function loadImages() {
-    if (!product?.id) {
+    if (!variant?.id) {
       setImages([]);
       setLoading(false);
       return;
@@ -32,12 +32,12 @@ export default function ProductImages({ product, notify }) {
     const { data, error } = await supabase
       .from('product_images')
       .select('*')
-      .eq('product_id', product.id)
+      .eq('variant_id', variant.id)
       .order('display_order', { ascending: true })
       .order('created_at', { ascending: true });
 
     if (error) {
-      message('Erro ao carregar fotos: ' + error.message, true);
+      message('Erro ao carregar fotos da variação: ' + error.message, true);
       setImages([]);
     } else {
       setImages(data || []);
@@ -47,7 +47,7 @@ export default function ProductImages({ product, notify }) {
 
   useEffect(() => {
     loadImages();
-  }, [product?.id]);
+  }, [variant?.id]);
 
   async function uploadImages(event) {
     const input = event.currentTarget;
@@ -59,8 +59,8 @@ export default function ProductImages({ product, notify }) {
     setStatusError(false);
     setStatus(`${files.length} arquivo(s) selecionado(s). Preparando envio...`);
 
-    if (!product?.id) {
-      message('Não foi possível identificar o produto. Feche os detalhes e abra o produto novamente.', true);
+    if (!variant?.id) {
+      message('Não foi possível identificar esta variação. Feche os detalhes e abra novamente.', true);
       return;
     }
 
@@ -101,7 +101,7 @@ export default function ProductImages({ product, notify }) {
           .replace(/[\u0300-\u036f]/g, '')
           .replace(/[^a-zA-Z0-9._-]/g, '-');
 
-        const filePath = `${user.id}/${product.id}/${Date.now()}-${Math.random().toString(36).slice(2)}-${safeName}`;
+        const filePath = `${user.id}/${variant.id}/${Date.now()}-${Math.random().toString(36).slice(2)}-${safeName}`;
 
         const { error: uploadError } = await supabase.storage
           .from(BUCKET)
@@ -124,7 +124,7 @@ export default function ProductImages({ product, notify }) {
           .from('product_images')
           .insert({
             user_id: user.id,
-            product_id: product.id,
+            variant_id: variant.id,
             image_url: publicData.publicUrl,
             display_order: nextOrder
           });
@@ -142,14 +142,11 @@ export default function ProductImages({ product, notify }) {
       await loadImages();
 
       if (errors.length) {
-        message(
-          `${uploadedCount} foto(s) enviada(s). Problema(s): ${errors.join(' | ')}`,
-          true
-        );
+        message(`${uploadedCount} foto(s) enviada(s). Problema(s): ${errors.join(' | ')}`, true);
       } else if (uploadedCount > 0) {
         message(uploadedCount === 1
-          ? 'Foto adicionada ao produto!'
-          : `${uploadedCount} fotos adicionadas ao produto!`);
+          ? 'Foto adicionada a esta variação!'
+          : `${uploadedCount} fotos adicionadas a esta variação!`);
       } else {
         message('Nenhuma foto foi enviada. Tente novamente.', true);
       }
@@ -167,7 +164,7 @@ export default function ProductImages({ product, notify }) {
       supabase.from('product_images')
         .update({ display_order: index })
         .eq('id', item.id)
-        .eq('product_id', product.id)
+        .eq('variant_id', variant.id)
     );
 
     const results = await Promise.all(updates);
@@ -180,11 +177,11 @@ export default function ProductImages({ product, notify }) {
     }
 
     setImages(ordered.map((item, index) => ({ ...item, display_order: index })));
-    message('Foto principal atualizada!');
+    message('Foto principal desta variação atualizada!');
   }
 
   async function deleteImage(image) {
-    if (!window.confirm('Deseja realmente excluir esta foto do produto?')) return;
+    if (!window.confirm('Deseja realmente excluir esta foto da variação?')) return;
 
     setDeletingId(image.id);
 
@@ -218,7 +215,7 @@ export default function ProductImages({ product, notify }) {
       .from('product_images')
       .delete()
       .eq('id', image.id)
-      .eq('product_id', product.id);
+      .eq('variant_id', variant.id);
 
     if (error) {
       message('Erro ao remover registro da foto: ' + error.message, true);
@@ -232,8 +229,8 @@ export default function ProductImages({ product, notify }) {
 
   return (
     <section style={{
-      marginTop: 18,
-      paddingTop: 16,
+      marginTop: 16,
+      paddingTop: 14,
       borderTop: '1px solid var(--border, #444)'
     }}>
       <div style={{
@@ -244,16 +241,16 @@ export default function ProductImages({ product, notify }) {
         flexWrap: 'wrap'
       }}>
         <div>
-          <strong>Fotos do produto</strong>
+          <strong>Fotos desta variação</strong>
           <div style={{ fontSize: 12, opacity: 0.65, marginTop: 3 }}>
-            {images.length} foto(s) cadastrada(s). A primeira é a foto principal.
+            {images.length} foto(s). A primeira é a foto principal desta variação.
           </div>
         </div>
 
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
-          disabled={uploading || !product?.id}
+          disabled={uploading || !variant?.id}
           style={{
             display: 'inline-flex',
             alignItems: 'center',
@@ -311,7 +308,7 @@ export default function ProductImages({ product, notify }) {
         <p style={{ fontSize: 13, opacity: 0.7 }}>Carregando fotos...</p>
       ) : images.length === 0 ? (
         <p style={{ fontSize: 13, opacity: 0.7 }}>
-          Este produto ainda não possui fotos.
+          Esta variação ainda não possui fotos.
         </p>
       ) : (
         <div style={{
@@ -330,7 +327,7 @@ export default function ProductImages({ product, notify }) {
               <a href={image.image_url} target="_blank" rel="noreferrer" title="Abrir imagem em tamanho completo">
                 <img
                   src={image.image_url}
-                  alt={`Foto ${index + 1} de ${product.name}`}
+                  alt={`Foto ${index + 1} de ${productName || 'variação'}`}
                   loading="lazy"
                   style={{
                     width: '100%',
