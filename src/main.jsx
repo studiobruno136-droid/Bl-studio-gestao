@@ -130,19 +130,19 @@ function App() {
         </div>
       </header>
 
-     <div className="page-content">
+    <div className="page-content">
   {page === 'dashboard'
     ? <Dashboard setPage={setPage} />
     : page === 'materials'
       ? <Materials notify={notify}/>
       : page === 'attributes'
         ? <Attributes notify={notify}/>
-      : page === 'products'
-  ? <Products notify={notify}/>
-  : page === 'stock'
-    ? <Stock notify={notify}/>
-    : <ModulePage page={page} />}
-      </div>
+        : page === 'products'
+          ? <Products notify={notify}/>
+          : page === 'stock'
+            ? <Stock notify={notify}/>
+            : <ModulePage page={page} />}
+</div>
     </main>
 
     {toast && <div className="toast"><Check size={17}/>{toast}</div>}
