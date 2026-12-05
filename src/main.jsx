@@ -1,4 +1,3 @@
-
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
@@ -10,6 +9,7 @@ import {
 import { isSupabaseConfigured, supabase } from './supabase';
 import Products from './Productos';
 import Stock from './Stock';
+import Recipes from './Recipes';
 import './style.css';
 
 const money = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -77,6 +77,7 @@ function App() {
       { id: 'stock', label: 'Estoque', icon: Boxes },
       { id: 'materials', label: 'Matérias-primas', icon: PackagePlus },
       { id: 'production', label: 'Produção', icon: Factory },
+      { id: 'recipes', label: 'Receitas', icon: ClipboardList },
       { id: 'purchases', label: 'Compras', icon: ShoppingCart },
       { id: 'attributes', label: 'Atributos', icon: Tags }
     ]},
@@ -130,19 +131,21 @@ function App() {
         </div>
       </header>
 
-    <div className="page-content">
-  {page === 'dashboard'
-    ? <Dashboard setPage={setPage} />
-    : page === 'materials'
-      ? <Materials notify={notify}/>
-      : page === 'attributes'
-        ? <Attributes notify={notify}/>
-        : page === 'products'
-          ? <Products notify={notify}/>
-          : page === 'stock'
-            ? <Stock notify={notify}/>
-            : <ModulePage page={page} />}
-</div>
+      <div className="page-content">
+        {page === 'dashboard'
+          ? <Dashboard setPage={setPage} />
+          : page === 'materials'
+            ? <Materials notify={notify}/>
+            : page === 'attributes'
+              ? <Attributes notify={notify}/>
+              : page === 'products'
+                ? <Products notify={notify}/>
+                : page === 'stock'
+                  ? <Stock notify={notify}/>
+                  : page === 'recipes'
+                    ? <Recipes notify={notify}/>
+                    : <ModulePage page={page} />}
+      </div>
     </main>
 
     {toast && <div className="toast"><Check size={17}/>{toast}</div>}
@@ -338,7 +341,7 @@ function Materials({ notify }) {
         <label>Quantidade<input type="number" step="0.001" required value={movement.quantity} onChange={e=>setMovement(o=>({...o,quantity:e.target.value}))} placeholder={movement.movement_type==='adjustment'?'Use negativo para retirar':'Quantidade positiva'}/></label>
         <label>Custo unitário (R$)<input type="number" min="0" step="0.000001" value={movement.unit_cost} onChange={e=>setMovement(o=>({...o,unit_cost:e.target.value}))} placeholder="Opcional"/></label>
         <label>Descrição<input value={movement.description} onChange={e=>setMovement(o=>({...o,description:e.target.value}))} placeholder="Ex.: Compra de um pacote"/></label>
-        <div className="form-hint">A movimentação é registrada no histórico. O banco atualiza o saldo automaticamente e bloqueia estoque negativo.</div>
+        <div className="form-hint">A movimentação é registrada no histórico e o banco atualiza o saldo automaticamente. O estoque pode ficar negativo, então acompanhe os saldos para evitar falta de materiais.</div>
         <div className="modal-actions"><button type="button" className="secondary-button" onClick={()=>setShowMovement(null)}>Cancelar</button><button className="primary-button" disabled={busy}>{busy?'Registrando...':'Registrar movimentação'}</button></div>
       </form>
     </Modal>}
