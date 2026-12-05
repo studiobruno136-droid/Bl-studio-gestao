@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState } from 'react';
 import { supabase } from './supabase';
 import ProductImages from './ProductImages';
@@ -22,6 +23,18 @@ export default function Products({ notify }) {
   const [showCategory, setShowCategory] = useState(false);
 
   const [editingProduct, setEditingProduct] = useState(null);
+
+  // Estados para adicionar uma variação a um produto existente.
+  const [newVariantAttributes, setNewVariantAttributes] = useState({});
+  const [addingVariant, setAddingVariant] = useState(false);
+  const [newVariantForm, setNewVariantForm] = useState({
+    stock_quantity: '0',
+    minimum_stock: '0',
+    unit_cost: '0',
+    retail_price: '0',
+    wholesale_price: '0'
+  });
+
   const [productEditForm, setProductEditForm] = useState({
     name: '',
     category_id: '',
@@ -402,6 +415,16 @@ export default function Products({ notify }) {
       production_type: product.production_type || 'proprio',
       publication_status: product.publication_status || 'unpublished'
     });
+
+    setNewVariantAttributes({});
+    setNewVariantForm({
+      stock_quantity: '0',
+      minimum_stock: '0',
+      unit_cost: '0',
+      retail_price: '0',
+      wholesale_price: '0'
+    });
+
     setEditingProduct(product);
   }
 
@@ -442,6 +465,171 @@ export default function Products({ notify }) {
     message('Produto atualizado!');
     setEditingProduct(null);
     await loadData();
+  }
+
+  // Adiciona uma nova variação ao produto que já existe.
+  async function addVariantToExistingProduct() {
+    if (!editingProduct) return;
+
+    const selected = Object.entries(newVariantAttributes)
+      .filter(([, optionId]) => optionId);
+
+    if (selected.length === 0) {
+      message('Selecione pelo menos um atributo e uma opção.');
+      return;
+    }
+
+    const numericFields = [
+      'stock_quantity',
+      'minimum_stock',
+      'unit_cost',
+      'retail_price',
+      'wholesale_price'
+    ];
+
+    const numericValues = {};
+
+    for (const field of numericFields) {
+      const value = Number(newVariantForm[field]);
+
+      if (!Number.isFinite(value) || value < 0) {
+        message('Confira os valores: use números iguais ou maiores que zero.');
+        return;
+      }
+
+      numericValues[field] = value;
+    }
+
+    const attributeValues = [];
+
+    for (const [attributeId, optionId] of selected) {
+      const attribute = attributes.find(item => item.id === attributeId);
+      const option = options.find(item => item.id === optionId);
+
+      if (!attribute || !option || option.attribute_id !== attributeId) {
+        message('Uma das opções selecionadas é inválida. Confira os atributos.');
+        return;
+      }
+
+      attributeValues.push({
+        attribute_id: attributeId,
+        option_id: optionId,
+        attribute_name: attribute.name,
+        option_name: option.name
+      });
+    }
+
+    const findValue = names => {
+      const found = attributeValues.find(value =>
+        names.some(name =>
+          value.attribute_name.toLowerCase().includes(name)
+        )
+      );
+
+      return found?.option_name || null;
+    };
+
+    setAddingVariant(true);
+
+    try {
+      // Consulta os atributos já associados ao produto.
+      const { data: existingLinks, error: linksError } = await supabase
+        .from('product_attributes')
+        .select('attribute_id')
+        .eq('product_id', editingProduct.id);
+
+      if (linksError) {
+        throw new Error('Erro ao consultar atributos do produto: ' + linksError.message);
+      }
+
+      const linkedIds = new Set(
+        (existingLinks || []).map(item => item.attribute_id)
+      );
+
+      const missingLinks = attributeValues
+        .filter(value => !linkedIds.has(value.attribute_id))
+        .map(value => ({
+          product_id: editingProduct.id,
+          attribute_id: value.attribute_id
+        }));
+
+      // Associa ao produto os atributos que ainda não estavam vinculados.
+      if (missingLinks.length > 0) {
+        const { error: insertLinksError } = await supabase
+          .from('product_attributes')
+          .insert(missingLinks);
+
+        if (insertLinksError) {
+          throw new Error('Erro ao vincular atributos ao produto: ' + insertLinksError.message);
+        }
+      }
+
+      // Não informar SKU nem barcode: o gatilho do banco gera os dois.
+      const { data: newVariant, error: variantError } = await supabase
+        .from('product_variants')
+        .insert({
+          product_id: editingProduct.id,
+          size: findValue(['tamanho', 'size']),
+          finish: findValue(['acabamento', 'finish']),
+          style: findValue(['estilo', 'style']),
+          ...numericValues
+        })
+        .select()
+        .single();
+
+      if (variantError) {
+        throw new Error('Erro ao criar variação: ' + variantError.message);
+      }
+
+      // Salva os atributos e as opções da nova variação.
+      const valuesToInsert = attributeValues.map(value => ({
+        variant_id: newVariant.id,
+        attribute_id: value.attribute_id,
+        option_id: value.option_id
+      }));
+
+      const { error: valuesError } = await supabase
+        .from('variant_attribute_values')
+        .insert(valuesToInsert);
+
+      if (valuesError) {
+        // Se os atributos falharem, tenta excluir a variação incompleta.
+        const { error: rollbackError } = await supabase
+          .from('product_variants')
+          .delete()
+          .eq('id', newVariant.id);
+
+        if (rollbackError) {
+          throw new Error(
+            'Não foi possível salvar os atributos da variação. ' +
+            'Também houve um erro ao tentar desfazer a criação: ' +
+            rollbackError.message
+          );
+        }
+
+        throw new Error('Não foi possível salvar os atributos da variação: ' + valuesError.message);
+      }
+
+      setNewVariantAttributes({});
+      setNewVariantForm({
+        stock_quantity: '0',
+        minimum_stock: '0',
+        unit_cost: '0',
+        retail_price: '0',
+        wholesale_price: '0'
+      });
+
+      await loadData();
+      setExpandedProductId(editingProduct.id);
+
+      message(
+        `Nova variação adicionada! SKU: ${newVariant.sku || '—'} · Código: ${newVariant.barcode || '—'}`
+      );
+    } catch (error) {
+      message(error.message || 'Não foi possível adicionar a variação.');
+    } finally {
+      setAddingVariant(false);
+    }
   }
 
   function openVariantEditor(variant) {
@@ -540,8 +728,6 @@ export default function Products({ notify }) {
 
       if (imageReadError) throw new Error('Erro ao localizar fotos: ' + imageReadError.message);
 
-      // Exclui primeiro o registro principal. Se houver dependências que impeçam
-      // a exclusão, o banco rejeita a operação antes de apagarmos os arquivos.
       const { error: variantError } = await supabase
         .from('product_variants')
         .delete()
@@ -601,9 +787,6 @@ export default function Products({ notify }) {
       imageRows = imageRows.concat(productImages || []);
       imageRows = [...new Map(imageRows.map(image => [image.id, image])).values()];
 
-      // A exclusão do produto é tentada antes de remover arquivos do Storage.
-      // Assim, se o banco bloquear a operação por causa de algum vínculo,
-      // os dados e as fotos continuam preservados.
       const { error: productError } = await supabase
         .from('products')
         .delete()
@@ -975,11 +1158,111 @@ export default function Products({ notify }) {
               />
             </div>
 
+            {/* Nova seção para adicionar variações ao produto existente. */}
+            <div style={{
+              borderTop: '1px solid var(--border, #444)',
+              margin: '24px 0'
+            }} />
+
+            <h3>Adicionar variação a este produto</h3>
+
+            <p style={{ fontSize: 13, opacity: 0.7 }}>
+              Cadastre outro acabamento, tamanho ou estilo sem precisar criar um novo produto.
+            </p>
+
+            {attributes.length === 0 ? (
+              <p style={{ opacity: 0.7 }}>
+                Nenhum atributo ativo encontrado. Cadastre atributos na tela Atributos.
+              </p>
+            ) : (
+              <div style={{ display: 'grid', gap: 12 }}>
+                {attributes.map(attribute => {
+                  const attributeOptions = options.filter(
+                    option => option.attribute_id === attribute.id
+                  );
+
+                  return (
+                    <div key={attribute.id}>
+                      <label style={labelStyle}>{attribute.name}</label>
+
+                      <select
+                        style={inputStyle}
+                        value={newVariantAttributes[attribute.id] || ''}
+                        onChange={e => setNewVariantAttributes(current => ({
+                          ...current,
+                          [attribute.id]: e.target.value
+                        }))}
+                      >
+                        <option value="">Não selecionar</option>
+
+                        {attributeOptions.map(option => (
+                          <option key={option.id} value={option.id}>
+                            {option.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <h4 style={{ marginBottom: 12 }}>Valores da nova variação</h4>
+
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+              gap: 10
+            }}>
+              {[
+                ['stock_quantity', 'Estoque'],
+                ['minimum_stock', 'Estoque mínimo'],
+                ['unit_cost', 'Custo unitário (R$)'],
+                ['retail_price', 'Preço varejo (R$)'],
+                ['wholesale_price', 'Preço atacado (R$)']
+              ].map(([field, title]) => (
+                <div key={field}>
+                  <label style={labelStyle}>{title}</label>
+
+                  <input
+                    style={inputStyle}
+                    type="number"
+                    min="0"
+                    step={
+                      field === 'stock_quantity' || field === 'minimum_stock'
+                        ? '1'
+                        : '0.01'
+                    }
+                    value={newVariantForm[field]}
+                    onChange={e => setNewVariantForm(current => ({
+                      ...current,
+                      [field]: e.target.value
+                    }))}
+                  />
+                </div>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              style={{
+                ...primaryButton,
+                width: '100%',
+                marginTop: 16,
+                opacity: addingVariant ? 0.6 : 1
+              }}
+              disabled={addingVariant || saving}
+              onClick={addVariantToExistingProduct}
+            >
+              <Plus size={16} />
+              {addingVariant ? 'Adicionando variação...' : 'Adicionar variação ao produto'}
+            </button>
+
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 22 }}>
-              <button type="button" style={buttonStyle} onClick={() => setEditingProduct(null)} disabled={saving}>
+              <button type="button" style={buttonStyle} onClick={() => setEditingProduct(null)} disabled={saving || addingVariant}>
                 Cancelar
               </button>
-              <button type="submit" style={primaryButton} disabled={saving}>
+              <button type="submit" style={primaryButton} disabled={saving || addingVariant}>
                 <Save size={16} /> {saving ? 'Salvando...' : 'Salvar alterações'}
               </button>
             </div>
@@ -1095,6 +1378,7 @@ export default function Products({ notify }) {
                 </p>
               </div>
               <button
+                type="button"
                 style={buttonStyle}
                 onClick={() => setShowForm(false)}
               >
