@@ -18,7 +18,14 @@ export default function ProductImages({ product, notify }) {
   }
 
   async function loadImages() {
+    if (!product?.id) {
+      setImages([]);
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
+
     const { data, error } = await supabase
       .from('product_images')
       .select('*')
@@ -32,16 +39,18 @@ export default function ProductImages({ product, notify }) {
     } else {
       setImages(data || []);
     }
+
     setLoading(false);
   }
 
   useEffect(() => {
     loadImages();
-  }, [product.id]);
+  }, [product?.id]);
 
   async function uploadImages(event) {
     const files = Array.from(event.target.files || []);
     event.target.value = '';
+
     if (!files.length) return;
 
     const invalid = files.find(file => !ALLOWED_TYPES.includes(file.type));
@@ -57,6 +66,7 @@ export default function ProductImages({ product, notify }) {
     }
 
     setUploading(true);
+
     const { data: authData, error: authError } = await supabase.auth.getUser();
     const user = authData?.user;
 
@@ -77,6 +87,7 @@ export default function ProductImages({ product, notify }) {
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
         .replace(/[^a-zA-Z0-9._-]/g, '-');
+
       const filePath = `${user.id}/${product.id}/${Date.now()}-${Math.random().toString(36).slice(2)}-${safeName}`;
 
       const { error: uploadError } = await supabase.storage
@@ -117,13 +128,19 @@ export default function ProductImages({ product, notify }) {
 
     await loadImages();
     setUploading(false);
+
     if (uploadedCount > 0) {
-      message(uploadedCount === 1 ? 'Foto adicionada ao produto!' : `${uploadedCount} fotos adicionadas ao produto!`);
+      message(
+        uploadedCount === 1
+          ? 'Foto adicionada ao produto!'
+          : `${uploadedCount} fotos adicionadas ao produto!`
+      );
     }
   }
 
   async function setMainImage(image) {
     const ordered = [image, ...images.filter(item => item.id !== image.id)];
+
     const updates = ordered.map((item, index) =>
       supabase.from('product_images')
         .update({ display_order: index })
@@ -133,29 +150,45 @@ export default function ProductImages({ product, notify }) {
 
     const results = await Promise.all(updates);
     const failed = results.find(result => result.error);
+
     if (failed) {
       message('Não foi possível alterar a foto principal: ' + failed.error.message);
+      await loadImages();
       return;
     }
 
-    setImages(ordered.map((item, index) => ({ ...item, display_order: index })));
+    setImages(ordered.map((item, index) => ({
+      ...item,
+      display_order: index
+    })));
+
     message('Foto principal atualizada!');
   }
 
   async function deleteImage(image) {
     if (!window.confirm('Deseja realmente excluir esta foto do produto?')) return;
+
     setDeletingId(image.id);
 
     const marker = `/${BUCKET}/`;
     const markerIndex = image.image_url.indexOf(marker);
-    const objectPath = markerIndex >= 0
-      ? decodeURIComponent(image.image_url.slice(markerIndex + marker.length).split('?')[0])
-      : null;
+    let objectPath = null;
+
+    if (markerIndex >= 0) {
+      try {
+        objectPath = decodeURIComponent(
+          image.image_url.slice(markerIndex + marker.length).split('?')[0]
+        );
+      } catch {
+        objectPath = null;
+      }
+    }
 
     if (objectPath) {
       const { error: storageError } = await supabase.storage
         .from(BUCKET)
         .remove([objectPath]);
+
       if (storageError) {
         message('Erro ao excluir arquivo: ' + storageError.message);
         setDeletingId(null);
@@ -175,22 +208,40 @@ export default function ProductImages({ product, notify }) {
       message('Foto excluída!');
       await loadImages();
     }
+
     setDeletingId(null);
   }
 
   return (
-    <section style={{ marginTop: 18, paddingTop: 16, borderTop: '1px solid var(--border, #444)' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+    <section style={{
+      marginTop: 18,
+      paddingTop: 16,
+      borderTop: '1px solid var(--border, #444)'
+    }}>
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 10,
+        flexWrap: 'wrap'
+      }}>
         <div>
           <strong>Fotos do produto</strong>
           <div style={{ fontSize: 12, opacity: 0.65, marginTop: 3 }}>
             {images.length} foto(s) cadastrada(s). A primeira é a foto principal.
           </div>
         </div>
+
         <label style={{
-          display: 'inline-flex', alignItems: 'center', gap: 7,
-          padding: '9px 12px', borderRadius: 8, cursor: uploading ? 'wait' : 'pointer',
-          background: '#7138c8', color: '#fff', opacity: uploading ? 0.65 : 1
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 7,
+          padding: '9px 12px',
+          borderRadius: 8,
+          cursor: uploading ? 'wait' : 'pointer',
+          background: '#7138c8',
+          color: '#fff',
+          opacity: uploading ? 0.65 : 1
         }}>
           {uploading ? <Loader2 size={16} /> : <ImagePlus size={16} />}
           {uploading ? 'Enviando...' : 'Adicionar fotos'}
@@ -208,40 +259,101 @@ export default function ProductImages({ product, notify }) {
       {loading ? (
         <p style={{ fontSize: 13, opacity: 0.7 }}>Carregando fotos...</p>
       ) : images.length === 0 ? (
-        <p style={{ fontSize: 13, opacity: 0.7 }}>Este produto ainda não possui fotos.</p>
+        <p style={{ fontSize: 13, opacity: 0.7 }}>
+          Este produto ainda não possui fotos.
+        </p>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(125px, 1fr))', gap: 12, marginTop: 14 }}>
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fill, minmax(125px, 1fr))',
+          gap: 12,
+          marginTop: 14
+        }}>
           {images.map((image, index) => (
-            <div key={image.id} style={{ border: '1px solid var(--border, #444)', borderRadius: 9, padding: 8, minWidth: 0 }}>
-              <a href={image.image_url} target="_blank" rel="noreferrer" title="Abrir imagem em tamanho completo">
+            <div key={image.id} style={{
+              border: '1px solid var(--border, #444)',
+              borderRadius: 9,
+              padding: 8,
+              minWidth: 0
+            }}>
+              <a
+                href={image.image_url}
+                target="_blank"
+                rel="noreferrer"
+                title="Abrir imagem em tamanho completo"
+              >
                 <img
                   src={image.image_url}
                   alt={`Foto ${index + 1} de ${product.name}`}
                   loading="lazy"
-                  style={{ width: '100%', height: 125, objectFit: 'cover', borderRadius: 6, display: 'block' }}
+                  style={{
+                    width: '100%',
+                    height: 125,
+                    objectFit: 'cover',
+                    borderRadius: 6,
+                    display: 'block'
+                  }}
                 />
               </a>
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, marginTop: 8 }}>
+
+              <div style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                gap: 6,
+                marginTop: 8
+              }}>
                 <button
                   type="button"
                   onClick={() => setMainImage(image)}
                   disabled={index === 0}
                   title={index === 0 ? 'Foto principal' : 'Definir como foto principal'}
-                  style={{ border: 0, borderRadius: 6, padding: 6, cursor: index === 0 ? 'default' : 'pointer', background: index === 0 ? 'rgba(113,56,200,0.18)' : 'var(--card, #222)', color: 'inherit', opacity: index === 0 ? 1 : 0.8 }}
+                  style={{
+                    border: 0,
+                    borderRadius: 6,
+                    padding: 6,
+                    cursor: index === 0 ? 'default' : 'pointer',
+                    background: index === 0
+                      ? 'rgba(113,56,200,0.18)'
+                      : 'var(--card, #222)',
+                    color: 'inherit',
+                    opacity: index === 0 ? 1 : 0.8
+                  }}
                 >
-                  <Star size={15} fill={index === 0 ? 'currentColor' : 'none'} />
+                  <Star
+                    size={15}
+                    fill={index === 0 ? 'currentColor' : 'none'}
+                  />
                 </button>
+
                 <button
                   type="button"
                   onClick={() => deleteImage(image)}
                   disabled={deletingId === image.id}
                   title="Excluir foto"
-                  style={{ border: 0, borderRadius: 6, padding: 6, cursor: 'pointer', background: 'var(--card, #222)', color: '#e57373' }}
+                  style={{
+                    border: 0,
+                    borderRadius: 6,
+                    padding: 6,
+                    cursor: 'pointer',
+                    background: 'var(--card, #222)',
+                    color: '#e57373'
+                  }}
                 >
-                  {deletingId === image.id ? <Loader2 size={15} /> : <Trash2 size={15} />}
+                  {deletingId === image.id
+                    ? <Loader2 size={15} />
+                    : <Trash2 size={15} />}
                 </button>
               </div>
-              {index === 0 && <div style={{ fontSize: 11, color: '#b99aff', marginTop: 5 }}>Foto principal</div>}
+
+              {index === 0 && (
+                <div style={{
+                  fontSize: 11,
+                  color: '#b99aff',
+                  marginTop: 5
+                }}>
+                  Foto principal
+                </div>
+              )}
             </div>
           ))}
         </div>
