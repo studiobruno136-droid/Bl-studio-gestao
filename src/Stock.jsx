@@ -135,23 +135,27 @@ export default function Stock({ notify = () => {} }) {
       const matchesSearch = !term || text.includes(term);
       const matchesFilter =
         filter === 'all' ||
+        (filter === 'negative' && stock < 0) ||
         (filter === 'low' && stock > 0 && stock <= minimum) ||
-        (filter === 'zero' && stock <= 0) ||
+        (filter === 'zero' && stock === 0) ||
         (filter === 'available' && stock > minimum);
 
       return matchesSearch && matchesFilter;
     });
-  }, [variants, products, productById, search, filter]);
+  }, [variants, productById, search, filter]);
 
   const totalUnits = variants.reduce(
     (total, item) => total + Number(item.stock_quantity || 0), 0
   );
+  const negativeCount = variants.filter(item =>
+    Number(item.stock_quantity || 0) < 0
+  ).length;
   const lowCount = variants.filter(item =>
     Number(item.stock_quantity || 0) > 0 &&
     Number(item.stock_quantity || 0) <= Number(item.minimum_stock || 0)
   ).length;
   const zeroCount = variants.filter(item =>
-    Number(item.stock_quantity || 0) <= 0
+    Number(item.stock_quantity || 0) === 0
   ).length;
 
   const openMovement = (variant) => {
@@ -239,9 +243,52 @@ export default function Stock({ notify = () => {} }) {
     <div className="mini-stats">
       <div><span>Variações cadastradas</span><b>{variants.length}</b></div>
       <div><span>Unidades em estoque</span><b>{quantity(totalUnits)}</b></div>
+      <div>
+        <span>Estoque negativo</span>
+        <b style={negativeCount ? { color: '#dc2626' } : {}}>{negativeCount}</b>
+      </div>
       <div><span>Estoque baixo</span><b className={lowCount ? 'warning-text' : ''}>{lowCount}</b></div>
       <div><span>Sem estoque</span><b className={zeroCount ? 'warning-text' : ''}>{zeroCount}</b></div>
     </div>
+
+    {negativeCount > 0 && (
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 10,
+        padding: '12px 16px',
+        marginBottom: 16,
+        border: '1px solid #fecaca',
+        borderRadius: 10,
+        background: '#fef2f2',
+        color: '#991b1b'
+      }}>
+        <AlertTriangle size={19} />
+        <span>
+          <b>Atenção:</b> {negativeCount === 1
+            ? 'existe 1 variação com estoque negativo.'
+            : `existem ${negativeCount} variações com estoque negativo.`}
+          {' '}Confira esses saldos e faça os ajustes necessários.
+        </span>
+        <button
+          type="button"
+          onClick={() => setFilter('negative')}
+          style={{
+            marginLeft: 'auto',
+            border: '1px solid #fca5a5',
+            borderRadius: 7,
+            padding: '6px 10px',
+            background: '#fff',
+            color: '#991b1b',
+            cursor: 'pointer',
+            fontWeight: 600,
+            whiteSpace: 'nowrap'
+          }}
+        >
+          Ver negativos
+        </button>
+      </div>
+    )}
 
     <div className="panel table-panel">
       <div className="table-toolbar">
@@ -264,7 +311,8 @@ export default function Stock({ notify = () => {} }) {
           ['all', 'Todos'],
           ['available', 'Disponíveis'],
           ['low', 'Estoque baixo'],
-          ['zero', 'Zerados']
+          ['zero', 'Zerados'],
+          ['negative', `Negativos (${negativeCount})`]
         ].map(([value, label]) => (
           <button
             key={value}
@@ -300,23 +348,43 @@ export default function Stock({ notify = () => {} }) {
               {filtered.map(variant => {
                 const product = productById[variant.product_id];
                 const stock = Number(variant.stock_quantity || 0);
-                const minimum = Number(variant.minimum_stock || 0);
-                const zero = stock <= 0;
-                const low = !zero && stock <= minimum;
+                const negative = stock < 0;
+                const zero = stock === 0;
+                const low = stock > 0 && stock <= Number(variant.minimum_stock || 0);
 
-                return <tr key={variant.id}>
+                return <tr key={variant.id} style={negative ? { background: '#fff7f7' } : {}}>
                   <td>
                     <b>{productLabel(product)}</b>
                     <small>{product?.code || 'Sem código'}</small>
                   </td>
                   <td>{variantLabel(variant)}</td>
                   <td className="numeric">{variant.sku || variant.barcode || '—'}</td>
-                  <td className="numeric"><b>{quantity(stock)}</b></td>
-                  <td className="numeric">{quantity(minimum)}</td>
+                  <td className="numeric">
+                    <b style={negative ? { color: '#dc2626' } : {}}>
+                      {quantity(stock)}
+                    </b>
+                  </td>
+                  <td className="numeric">{quantity(variant.minimum_stock)}</td>
                   <td>
-                    <span className={`status-pill ${zero || low ? 'low' : 'ok'}`}>
-                      {zero ? 'Zerado' : low ? 'Estoque baixo' : 'Disponível'}
-                    </span>
+                    {negative ? (
+                      <span style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 5,
+                        borderRadius: 20,
+                        padding: '4px 9px',
+                        background: '#fee2e2',
+                        color: '#b91c1c',
+                        fontSize: 12,
+                        fontWeight: 700
+                      }}>
+                        <AlertTriangle size={13}/> Negativo
+                      </span>
+                    ) : (
+                      <span className={`status-pill ${zero || low ? 'low' : 'ok'}`}>
+                        {zero ? 'Zerado' : low ? 'Estoque baixo' : 'Disponível'}
+                      </span>
+                    )}
                   </td>
                   <td>
                     <button className="small-action" onClick={() => openMovement(variant)}>
@@ -432,9 +500,9 @@ export default function Stock({ notify = () => {} }) {
 
           <div className="form-hint">
             {OUT_TYPES.includes(movement.movement_type)
-              ? 'Essa movimentação descontará a quantidade informada do estoque. Ela não será registrada como venda, exceto quando o tipo escolhido for Venda.'
+              ? 'Essa movimentação descontará a quantidade informada do estoque. Se a retirada for maior que o saldo, o estoque ficará negativo.'
               : movement.movement_type === 'adjustment'
-                ? 'No ajuste, use um número positivo para aumentar o saldo ou negativo para diminuir. O banco impedirá que o estoque fique negativo.'
+                ? 'No ajuste, use um número positivo para aumentar o saldo ou negativo para diminuir. O saldo poderá ficar negativo.'
                 : 'Essa movimentação acrescentará a quantidade informada ao estoque.'}
           </div>
 
