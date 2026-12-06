@@ -272,11 +272,7 @@ export default function Purchases({ notify }) {
       const variant = variants.find(v => v.id === item.variant_id);
 
       
-    const itemPayload = newItems.map(item => {
-      const material = materials.find(m => m.id === item.raw_material_id);
-      const variant = variants.find(v => v.id === item.variant_id);
-
-      return {
+   return {
         user_id: userData.user.id,
         purchase_id: purchase.id,
         item_type: item.item_type,
@@ -289,7 +285,6 @@ export default function Purchases({ notify }) {
         unit_cost: Number(item.unit_cost)
       };
     });
-
 
     const { error: itemError } = await supabase
       .from('purchase_items')
