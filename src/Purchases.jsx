@@ -271,6 +271,11 @@ export default function Purchases({ notify }) {
       const material = materials.find(m => m.id === item.raw_material_id);
       const variant = variants.find(v => v.id === item.variant_id);
 
+      
+    const itemPayload = newItems.map(item => {
+      const material = materials.find(m => m.id === item.raw_material_id);
+      const variant = variants.find(v => v.id === item.variant_id);
+
       return {
         user_id: userData.user.id,
         purchase_id: purchase.id,
@@ -281,10 +286,10 @@ export default function Purchases({ notify }) {
           ? material?.name || null
           : variant ? `${productName(variant)} · ${variant.sku}` : null,
         quantity: Number(item.quantity),
-        unit_cost: Number(item.unit_cost),
-        line_total: lineTotal(item)
+        unit_cost: Number(item.unit_cost)
       };
     });
+
 
     const { error: itemError } = await supabase
       .from('purchase_items')
