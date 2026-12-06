@@ -11,6 +11,7 @@ import Products from './Productos';
 import Stock from './Stock';
 import Recipes from './Recipes';
 import Production from './Production';
+import Purchases from './Purchases';
 import './style.css';
 
 const money = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -147,7 +148,9 @@ function App() {
                     ? <Recipes notify={notify}/>
                     : page === 'production'
                       ? <Production notify={notify}/>
-                      : <ModulePage page={page} />}
+                      : page === 'purchases'
+                        ? <Purchases notify={notify}/>
+                        : <ModulePage page={page} />}
       </div>
     </main>
 
@@ -523,7 +526,7 @@ function Attributes({ notify }) {
                 <div>
                   <strong style={{fontSize:16}}>{attribute.name}</strong>
                   <div style={{fontSize:12, opacity:.7, marginTop:3}}>
-                    {attribute.attribute_options.filter(option=>option.is_active).length} opções ativas
+                    {attribute.attribute_options.filter(option => option.is_active).length} opções ativas
                     {!attribute.is_active && ' · Arquivado'}
                   </div>
                 </div>
