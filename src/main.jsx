@@ -10,6 +10,7 @@ import { isSupabaseConfigured, supabase } from './supabase';
 import Products from './Productos';
 import Stock from './Stock';
 import Recipes from './Recipes';
+import Production from './Production';
 import './style.css';
 
 const money = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -144,7 +145,9 @@ function App() {
                   ? <Stock notify={notify}/>
                   : page === 'recipes'
                     ? <Recipes notify={notify}/>
-                    : <ModulePage page={page} />}
+                    : page === 'production'
+                      ? <Production notify={notify}/>
+                      : <ModulePage page={page} />}
       </div>
     </main>
 
