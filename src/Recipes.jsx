@@ -135,11 +135,20 @@ export default function Recipes({ notify }) {
         calculationsRes
       ];
 
-      const failed = results.find(result => result.error);
+     results.forEach((result, index) => {
+  if (result.error) {
+    console.error(
+      `Erro na consulta ${queryNames[index]}:`,
+      result.error
+    );
+  }
+});
 
-      if (failed) {
-        throw failed.error;
-      }
+const failed = results.find(result => result.error);
+
+if (failed) {
+  throw failed.error;
+}
 
       const productRows = productsRes.data || [];
       const variantRows = variantsRes.data || [];
