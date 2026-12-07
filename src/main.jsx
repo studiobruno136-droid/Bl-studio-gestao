@@ -19,6 +19,11 @@ const num = (v) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigit
 
 function App() {
   const [session, setSession] = useState(null);
+  useEffect(() => {
+  if (session?.user?.id) {
+    console.log('ID DO USUÁRIO:', session.user.id);
+  }
+}, [session]);
   const [authReady, setAuthReady] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
