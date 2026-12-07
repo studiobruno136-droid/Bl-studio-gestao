@@ -636,153 +636,155 @@ if (failed) {
     await saveProfileSettings();
   };
 
-  const styles = {
-    page: {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: 20,
-      color: '#202033'
-    },
-    header: {
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: 12,
-      flexWrap: 'wrap'
-    },
-    title: {
-      margin: 0,
-      fontSize: 24,
-      fontWeight: 700,
-      display: 'flex',
-      alignItems: 'center',
-      gap: 10,
-      color: '#202033'
-    },
-    muted: {
-      color: '#626276',
-      fontSize: 13
-    },
-    panel: {
-      background: '#fff',
-      color: '#202033',
-      border: '1px solid #dedee8',
-      borderRadius: 12,
-      padding: 18,
-      boxShadow: '0 2px 8px rgba(25,20,50,.04)'
-    },
-    field: {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: 7,
-      minWidth: 0
-    },
-    label: {
-      fontSize: 13,
-      fontWeight: 600,
-      color: '#333348'
-    },
-    input: {
-      width: '100%',
-      minHeight: 42,
-      border: '1px solid #c9c9d6',
-      borderRadius: 8,
-      padding: '8px 11px',
-      background: '#fff',
-      color: '#202033',
-      boxSizing: 'border-box',
-      outlineColor: '#7655d9'
-    },
-    button: {
-      minHeight: 40,
-      border: 0,
-      borderRadius: 8,
-      padding: '9px 14px',
-      display: 'inline-flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 8,
-      cursor: 'pointer',
-      fontWeight: 600
-    },
-    primary: {
-      background: '#6d4aff',
-      color: '#fff'
-    },
-    secondary: {
-      background: '#eeeef5',
-      color: '#303044',
-      border: '1px solid #d8d8e3'
-    },
-    danger: {
-      background: '#fff0f0',
-      color: '#a51f2b',
-      border: '1px solid #f1caca'
-    },
-    row: {
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: 12,
-      flexWrap: 'wrap'
-    },
-    grid: {
-      display: 'grid',
-      gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-      gap: 14
-    },
-    tableWrap: {
-      overflowX: 'auto'
-    },
-    table: {
-      width: '100%',
-      borderCollapse: 'collapse',
-      minWidth: 520,
-      color: '#202033',
-      background: '#fff'
-    },
-    th: {
-      textAlign: 'left',
-      fontSize: 12,
-      color: '#55556b',
-      padding: '11px 9px',
-      borderBottom: '1px solid #dedee8',
-      background: '#f6f6fa'
-    },
-    td: {
-      padding: '12px 9px',
-      borderBottom: '1px solid #e7e7ee',
-      verticalAlign: 'middle',
-      color: '#303044'
-    },
-    alert: {
-      padding: 13,
-      borderRadius: 9,
-      background: '#fff7df',
-      border: '1px solid #f0dfa9',
-      color: '#684800',
-      display: 'flex',
-      alignItems: 'center',
-      gap: 9,
-      fontSize: 13
-    },
-    metric: {
-      padding: 15,
-      borderRadius: 10,
-      background: '#f6f5fb',
-      border: '1px solid #e4e0f2'
-    },
-    metricLabel: {
-      fontSize: 12,
-      color: '#626276',
-      marginBottom: 6
-    },
-    metricValue: {
-      fontSize: 21,
-      fontWeight: 700,
-      color: '#29233f'
-    }
-  };
+
+const styles = {
+  page: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 20,
+    color: '#eee5f7'
+  },
+  header: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    flexWrap: 'wrap'
+  },
+  title: {
+    margin: 0,
+    fontSize: 24,
+    fontWeight: 700,
+    display: 'flex',
+    alignItems: 'center',
+    gap: 10,
+    color: '#f4eaff'
+  },
+  muted: {
+    color: '#b5a5c8',
+    fontSize: 13
+  },
+  panel: {
+    background: '#1a1424',
+    color: '#eee5f7',
+    border: '1px solid #352747',
+    borderRadius: 12,
+    padding: 18,
+    boxShadow: '0 4px 16px rgba(0,0,0,.18)'
+  },
+  field: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 7,
+    minWidth: 0
+  },
+  label: {
+    fontSize: 13,
+    fontWeight: 600,
+    color: '#d9c8ed'
+  },
+  input: {
+    width: '100%',
+    minHeight: 42,
+    border: '1px solid #49365f',
+    borderRadius: 8,
+    padding: '8px 11px',
+    background: '#110d19',
+    color: '#f4eaff',
+    boxSizing: 'border-box',
+    outlineColor: '#bd94ff'
+  },
+  button: {
+    minHeight: 40,
+    border: 0,
+    borderRadius: 8,
+    padding: '9px 14px',
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    cursor: 'pointer',
+    fontWeight: 600
+  },
+  primary: {
+    background: '#8958c7',
+    color: '#fff'
+  },
+  secondary: {
+    background: '#30223f',
+    color: '#eadcff',
+    border: '1px solid #49365f'
+  },
+  danger: {
+    background: '#49212f',
+    color: '#ffb9c5',
+    border: '1px solid #713448'
+  },
+  row: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    flexWrap: 'wrap'
+  },
+  grid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+    gap: 14
+  },
+  tableWrap: {
+    overflowX: 'auto'
+  },
+  table: {
+    width: '100%',
+    borderCollapse: 'collapse',
+    minWidth: 520,
+    color: '#eee5f7',
+    background: '#1a1424'
+  },
+  th: {
+    textAlign: 'left',
+    fontSize: 12,
+    color: '#cdb8e5',
+    padding: '11px 9px',
+    borderBottom: '1px solid #49365f',
+    background: '#241a32'
+  },
+  td: {
+    padding: '12px 9px',
+    borderBottom: '1px solid #352747',
+    verticalAlign: 'middle',
+    color: '#e5d9f0'
+  },
+  alert: {
+    padding: 13,
+    borderRadius: 9,
+    background: '#382b20',
+    border: '1px solid #72542e',
+    color: '#f5d9a5',
+    display: 'flex',
+    alignItems: 'center',
+    gap: 9,
+    fontSize: 13
+  },
+  metric: {
+    padding: 15,
+    borderRadius: 10,
+    background: '#241a32',
+    border: '1px solid #49365f'
+  },
+  metricLabel: {
+    fontSize: 12,
+    color: '#b5a5c8',
+    marginBottom: 6
+  },
+  metricValue: {
+    fontSize: 21,
+    fontWeight: 700,
+    color: '#e8d5ff'
+  }
+};
+
 
   return (
    <div className="recipes-page" style={styles.page}>
