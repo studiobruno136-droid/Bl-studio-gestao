@@ -39,11 +39,41 @@ export default function Sales() {
     }
   });
 
+  const [events, setEvents] = useState([]);
+  const [loadingEvents, setLoadingEvents] = useState(false);
+  const [eventsError, setEventsError] = useState('');
+
   useEffect(() => {
     localStorage.setItem('bl_sales_mode', mode);
   }, [mode]);
 
+  useEffect(() => {
+    if (mode !== 'event') return;
+
+    async function loadEvents() {
+      setLoadingEvents(true);
+      setEventsError('');
+
+      const { data, error } = await supabase
+        .from('sales_events')
+        .select('id, name, location, start_date, end_date, status, notes')
+        .order('start_date', { ascending: false });
+
+      if (error) {
+        console.error('Erro ao carregar eventos:', error);
+        setEventsError('Não foi possível carregar os eventos.');
+      } else {
+        setEvents(data || []);
+      }
+
+      setLoadingEvents(false);
+    }
+
+    loadEvents();
+  }, [mode]);
+
   const isEvent = mode === 'event';
+
   const colors = isEvent
     ? {
         background: '#BD94FF',
@@ -137,9 +167,46 @@ export default function Sales() {
               : 'Área de vendas para clientes, com os preços e promoções do varejo.'}
         </p>
 
-        <div className="sales-coming">
-          A estrutura do caixa será construída nesta área.
-        </div>
+        {isEvent && (
+          <div className="sales-events-list">
+            <h3>Eventos cadastrados</h3>
+
+            {loadingEvents && (
+              <p>Carregando eventos...</p>
+            )}
+
+            {eventsError && (
+              <p>{eventsError}</p>
+            )}
+
+            {!loadingEvents && !eventsError && events.length === 0 && (
+              <p>Nenhum evento cadastrado ainda.</p>
+            )}
+
+            {!loadingEvents && events.length > 0 && (
+              <div>
+                {events.map((event) => (
+                  <div key={event.id}>
+                    <strong>{event.name}</strong>
+                    <p>
+                      {event.location || 'Local não informado'}
+                    </p>
+                    <small>
+                      {event.start_date} até {event.end_date}
+                    </small>
+                    <p>Status: {event.status}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {!isEvent && (
+          <div className="sales-coming">
+            A estrutura do caixa será construída nesta área.
+          </div>
+        )}
       </section>
     </div>
   );
