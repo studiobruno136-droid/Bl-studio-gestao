@@ -11,7 +11,8 @@ import {
   Plus,
   Pencil,
   X,
-  Power
+  Power,
+  Trash2
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from './supabase';
 
@@ -54,6 +55,7 @@ export default function Settings() {
   const [equipmentMessage, setEquipmentMessage] = useState('');
   const [editingEquipmentId, setEditingEquipmentId] = useState(null);
   const [showEquipmentForm, setShowEquipmentForm] = useState(false);
+  const [deletingEquipmentId, setDeletingEquipmentId] = useState(null);
 
   const sections = [
     { id: 'empresa', label: 'Dados da empresa', icon: Building2 },
@@ -294,13 +296,15 @@ export default function Settings() {
 
       if (result.error) throw result.error;
 
+      const wasEditing = Boolean(editingEquipmentId);
+
       await loadEquipment();
 
       setEquipmentForm(initialEquipment);
       setEditingEquipmentId(null);
       setShowEquipmentForm(false);
       setEquipmentMessage(
-        editingEquipmentId
+        wasEditing
           ? 'Equipamento atualizado com sucesso!'
           : 'Equipamento cadastrado com sucesso!'
       );
@@ -314,26 +318,99 @@ export default function Settings() {
 
   // Ativar ou desativar equipamento
   async function toggleEquipment(item) {
-    if (!supabase) return;
-
-    setEquipmentMessage('');
-
-    const { error } = await supabase
-      .from('itp_equipment')
-      .update({
-        is_operational: !item.is_operational,
-        updated_at: new Date().toISOString()
-      })
-      .eq('id', item.id);
-
-    if (error) {
-      console.error('Erro ao alterar equipamento:', error);
-      setEquipmentMessage(error.message || 'Não foi possível alterar o equipamento.');
+    if (!supabase || !isSupabaseConfigured) {
+      setEquipmentMessage('Supabase não está configurado.');
       return;
     }
 
-    await loadEquipment();
-    setEquipmentMessage('Status do equipamento atualizado.');
+    setEquipmentMessage('');
+
+    try {
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+
+      if (userError || !user) {
+        throw new Error('Usuário não autenticado. Entre novamente no sistema.');
+      }
+
+      const { error } = await supabase
+        .from('itp_equipment')
+        .update({
+          is_operational: !item.is_operational,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', item.id)
+        .eq('user_id', user.id);
+
+      if (error) throw error;
+
+      await loadEquipment();
+      setEquipmentMessage('Status do equipamento atualizado.');
+    } catch (error) {
+      console.error('Erro ao alterar equipamento:', error);
+      setEquipmentMessage(error.message || 'Não foi possível alterar o equipamento.');
+    }
+  }
+
+  // Excluir equipamento com proteção do histórico do ITP
+  async function deleteEquipment(item) {
+    if (!supabase || !isSupabaseConfigured) {
+      setEquipmentMessage('Supabase não está configurado.');
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Tem certeza que deseja excluir o equipamento "${item.name}"?\n\nEssa ação não poderá ser desfeita.`
+    );
+
+    if (!confirmed) return;
+
+    setDeletingEquipmentId(item.id);
+    setEquipmentMessage('');
+
+    try {
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+
+      if (userError || !user) {
+        throw new Error('Usuário não autenticado. Entre novamente no sistema.');
+      }
+
+      // Verifica se o equipamento já foi usado em algum perfil do ITP
+      const { data: linkedItems, error: linkedError } = await supabase
+        .from('itp_equipment_items')
+        .select('id')
+        .eq('equipment_id', item.id)
+        .eq('user_id', user.id)
+        .limit(1);
+
+      if (linkedError) {
+        throw new Error(
+          'Não foi possível verificar o histórico do equipamento. Nenhum dado foi excluído. Detalhe: ' +
+          linkedError.message
+        );
+      }
+
+      if (linkedItems && linkedItems.length > 0) {
+        throw new Error(
+          'Este equipamento já está vinculado a um cálculo do ITP. Para preservar o histórico, desative-o em vez de excluí-lo.'
+        );
+      }
+
+      const { error: deleteError } = await supabase
+        .from('itp_equipment')
+        .delete()
+        .eq('id', item.id)
+        .eq('user_id', user.id);
+
+      if (deleteError) throw deleteError;
+
+      await loadEquipment();
+      setEquipmentMessage(`Equipamento "${item.name}" excluído com sucesso!`);
+    } catch (error) {
+      console.error('Erro ao excluir equipamento:', error);
+      setEquipmentMessage(error.message || 'Não foi possível excluir o equipamento.');
+    } finally {
+      setDeletingEquipmentId(null);
+    }
   }
 
   return (
@@ -669,6 +746,15 @@ export default function Settings() {
                         >
                           <Power size={16} />
                           {item.is_operational ? 'Desativar' : 'Ativar'}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => deleteEquipment(item)}
+                          disabled={deletingEquipmentId === item.id}
+                        >
+                          <Trash2 size={16} />
+                          {deletingEquipmentId === item.id ? 'Excluindo...' : 'Excluir'}
                         </button>
                       </div>
                     </div>
