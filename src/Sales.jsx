@@ -11,7 +11,14 @@ import {
   CheckCircle2,
   LockKeyhole,
   Clock,
-  Wallet
+  Wallet,
+  CalendarPlus,
+  CalendarDays,
+  Search,
+  ArrowLeft,
+  MapPin,
+  Plus,
+  X
 } from 'lucide-react';
 
 import './Sales.css';
@@ -34,11 +41,25 @@ const MODES = {
   }
 };
 
+const EVENT_STATUS = {
+  planned: 'Planejado',
+  active: 'Ativo',
+  completed: 'Concluído',
+  cancelled: 'Cancelado'
+};
+
 function formatCurrency(value) {
   return Number(value || 0).toLocaleString('pt-BR', {
     style: 'currency',
     currency: 'BRL'
   });
+}
+
+function formatDate(value) {
+  if (!value) return 'Não informado';
+
+  const [year, month, day] = value.split('-');
+  return `${day}/${month}/${year}`;
 }
 
 function formatDateTime(value) {
@@ -49,6 +70,12 @@ function formatDateTime(value) {
     timeStyle: 'short'
   });
 }
+
+const SESSION_FIELDS =
+  'id, event_id, session_date, opened_at, closed_at, opening_cash, closing_cash_counted, status';
+
+const EVENT_FIELDS =
+  'id, name, location, start_date, end_date, status, notes';
 
 export default function Sales() {
   const [mode, setMode] = useState(() => {
@@ -63,13 +90,26 @@ export default function Sales() {
   const [events, setEvents] = useState([]);
   const [loadingEvents, setLoadingEvents] = useState(false);
   const [eventsError, setEventsError] = useState('');
+
+  const [eventView, setEventView] = useState('home');
   const [selectedEvent, setSelectedEvent] = useState(null);
 
-  const [openSession, setOpenSession] = useState(null);
-  const [closedSession, setClosedSession] = useState(null);
-  const [allowNewSession, setAllowNewSession] = useState(false);
+  const [searchName, setSearchName] = useState('');
+  const [searchDate, setSearchDate] = useState('');
 
-  const [loadingSession, setLoadingSession] = useState(false);
+  const [eventForm, setEventForm] = useState({
+    name: '',
+    location: '',
+    start_date: '',
+    end_date: '',
+    status: 'planned',
+    notes: ''
+  });
+
+  const [savingEvent, setSavingEvent] = useState(false);
+
+  const [sessions, setSessions] = useState([]);
+  const [loadingSessions, setLoadingSessions] = useState(false);
   const [sessionError, setSessionError] = useState('');
 
   const [openingCash, setOpeningCash] = useState('');
@@ -80,6 +120,7 @@ export default function Sales() {
     localStorage.setItem('bl_sales_mode', mode);
   }, [mode]);
 
+  // Carrega os eventos cadastrados.
   useEffect(() => {
     if (mode !== 'event') return;
 
@@ -89,7 +130,7 @@ export default function Sales() {
 
       const { data, error } = await supabase
         .from('sales_events')
-        .select('id, name, location, start_date, end_date, status, notes')
+        .select(EVENT_FIELDS)
         .order('start_date', { ascending: false });
 
       if (error) {
@@ -105,45 +146,94 @@ export default function Sales() {
     loadEvents();
   }, [mode]);
 
+  // Carrega todas as sessões do evento selecionado.
   useEffect(() => {
     if (!selectedEvent?.id || mode !== 'event') {
-      setOpenSession(null);
-      setClosedSession(null);
-      setAllowNewSession(false);
+      setSessions([]);
       return;
     }
 
-    async function loadSession() {
-      setLoadingSession(true);
+    async function loadSessions() {
+      setLoadingSessions(true);
       setSessionError('');
-      setOpenSession(null);
-      setClosedSession(null);
-      setAllowNewSession(false);
 
       const { data, error } = await supabase
         .from('sales_register_sessions')
-        .select(
-          'id, event_id, session_date, opened_at, closed_at, opening_cash, closing_cash_counted, status'
-        )
+        .select(SESSION_FIELDS)
         .eq('event_id', selectedEvent.id)
-        .order('opened_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
+        .order('opened_at', { ascending: false });
 
       if (error) {
-        console.error('Erro ao consultar caixa:', error);
-        setSessionError('Não foi possível consultar o caixa deste evento.');
-      } else if (data?.status === 'open') {
-        setOpenSession(data);
-      } else if (data?.status === 'closed') {
-        setClosedSession(data);
+        console.error('Erro ao carregar sessões:', error);
+        setSessionError('Não foi possível consultar o histórico de caixas.');
+      } else {
+        setSessions(data || []);
       }
 
-      setLoadingSession(false);
+      setLoadingSessions(false);
     }
 
-    loadSession();
+    loadSessions();
   }, [selectedEvent?.id, mode]);
+
+  async function handleCreateEvent(event) {
+    event.preventDefault();
+
+    if (
+      !eventForm.name.trim() ||
+      !eventForm.start_date ||
+      !eventForm.end_date
+    ) {
+      setEventsError('Preencha o nome e as datas do evento.');
+      return;
+    }
+
+    if (eventForm.end_date < eventForm.start_date) {
+      setEventsError('A data final não pode ser anterior à inicial.');
+      return;
+    }
+
+    setSavingEvent(true);
+    setEventsError('');
+
+    const { data, error } = await supabase
+      .from('sales_events')
+      .insert({
+        name: eventForm.name.trim(),
+        location: eventForm.location.trim() || null,
+        start_date: eventForm.start_date,
+        end_date: eventForm.end_date,
+        status: eventForm.status,
+        notes: eventForm.notes.trim() || null
+      })
+      .select(EVENT_FIELDS)
+      .single();
+
+    if (error) {
+      console.error('Erro ao cadastrar evento:', error);
+      setEventsError(error.message || 'Não foi possível cadastrar o evento.');
+    } else {
+      setEvents((current) =>
+        [data, ...current].sort((a, b) =>
+          b.start_date.localeCompare(a.start_date)
+        )
+      );
+
+      setEventForm({
+        name: '',
+        location: '',
+        start_date: '',
+        end_date: '',
+        status: 'planned',
+        notes: ''
+      });
+
+      setSelectedEvent(data);
+      setEventView('detail');
+    }
+
+    setSavingEvent(false);
+  }
 
   async function handleOpenRegister(event) {
     event.preventDefault();
@@ -155,7 +245,11 @@ export default function Sales() {
       return;
     }
 
-    if (openingCash.trim() === '' || !Number.isFinite(amount) || amount < 0) {
+    if (
+      openingCash.trim() === '' ||
+      !Number.isFinite(amount) ||
+      amount < 0
+    ) {
       setSessionError('Informe um valor inicial válido para o caixa.');
       return;
     }
@@ -169,9 +263,7 @@ export default function Sales() {
         event_id: selectedEvent.id,
         opening_cash: amount
       })
-      .select(
-        'id, event_id, session_date, opened_at, closed_at, opening_cash, closing_cash_counted, status'
-      )
+      .select(SESSION_FIELDS)
       .single();
 
     if (error) {
@@ -182,22 +274,18 @@ export default function Sales() {
           'Já existe um caixa aberto para este evento. Atualize a consulta.'
         );
       } else {
-        setSessionError(
-          error.message || 'Não foi possível abrir o caixa.'
-        );
+        setSessionError(error.message || 'Não foi possível abrir o caixa.');
       }
     } else {
-      setOpenSession(data);
-      setClosedSession(null);
-      setAllowNewSession(false);
+      setSessions((current) => [data, ...current]);
       setOpeningCash('');
     }
 
     setOpeningLoading(false);
   }
 
-  async function handleCloseRegister() {
-    if (!openSession?.id || closingLoading) return;
+  async function handleCloseRegister(session) {
+    if (!session?.id || closingLoading) return;
 
     const confirmed = window.confirm(
       'Deseja realmente confirmar o fechamento deste caixa?'
@@ -210,29 +298,53 @@ export default function Sales() {
 
     const { data, error } = await supabase
       .from('sales_register_sessions')
-      .update({
-        status: 'closed'
-      })
-      .eq('id', openSession.id)
+      .update({ status: 'closed' })
+      .eq('id', session.id)
       .eq('status', 'open')
-      .select(
-        'id, event_id, session_date, opened_at, closed_at, opening_cash, closing_cash_counted, status'
-      )
+      .select(SESSION_FIELDS)
       .single();
 
     if (error) {
       console.error('Erro ao fechar caixa:', error);
-      setSessionError(
-        error.message || 'Não foi possível fechar o caixa.'
-      );
+      setSessionError(error.message || 'Não foi possível fechar o caixa.');
     } else {
-      setOpenSession(null);
-      setClosedSession(data);
-      setAllowNewSession(false);
+      setSessions((current) =>
+        current.map((item) => item.id === data.id ? data : item)
+      );
     }
 
     setClosingLoading(false);
   }
+
+  function openEvent(event) {
+    setSelectedEvent(event);
+    setSessionError('');
+    setEventView('detail');
+  }
+
+  function backToEvents() {
+    setSelectedEvent(null);
+    setSessions([]);
+    setSessionError('');
+    setEventView('list');
+  }
+
+  const filteredEvents = events.filter((event) => {
+    const matchesName = event.name
+      .toLowerCase()
+      .includes(searchName.trim().toLowerCase());
+
+    const matchesDate = !searchDate ||
+      (
+        event.start_date <= searchDate &&
+        event.end_date >= searchDate
+      );
+
+    return matchesName && matchesDate;
+  });
+
+  const openSession = sessions.find((session) => session.status === 'open');
+  const closedSessions = sessions.filter((session) => session.status === 'closed');
 
   const isEvent = mode === 'event';
 
@@ -275,7 +387,6 @@ export default function Sales() {
           </div>
 
           <h1>Venda</h1>
-
           <p>Registre e acompanhe suas vendas.</p>
         </div>
 
@@ -303,7 +414,14 @@ export default function Sales() {
                 key={id}
                 type="button"
                 className={`sales-mode-card ${active ? 'active' : ''} ${id === 'event' ? 'event-option' : ''}`}
-                onClick={() => setMode(id)}
+                onClick={() => {
+                  setMode(id);
+
+                  if (id === 'event') {
+                    setEventView('home');
+                    setSelectedEvent(null);
+                  }
+                }}
                 aria-pressed={active}
               >
                 <Icon size={25} />
@@ -325,7 +443,7 @@ export default function Sales() {
 
         <p>
           {isEvent
-            ? 'Área exclusiva para registrar as vendas de eventos e acompanhar o total arrecadado.'
+            ? 'Gerencie seus eventos e caixas da B&L Studio.'
             : mode === 'wholesale'
               ? 'Área de vendas para lojistas, com as condições comerciais do atacado.'
               : 'Área de vendas para clientes, com os preços e promoções do varejo.'}
@@ -333,233 +451,452 @@ export default function Sales() {
 
         {isEvent && (
           <div className="sales-events-list">
-            <h3>Selecione o evento</h3>
 
-            <p>
-              Escolha o evento em que você está trabalhando para continuar.
-            </p>
+            {eventView === 'home' && (
+              <div className="sales-event-home">
+                <h3>Gerenciamento de eventos</h3>
+                <p>Cadastre um novo evento ou consulte os eventos já registrados.</p>
 
-            {loadingEvents && <p>Carregando eventos...</p>}
+                <div className="sales-event-home-grid">
+                  <button
+                    type="button"
+                    className="sales-event-action-card"
+                    onClick={() => {
+                      setEventsError('');
+                      setEventView('create');
+                    }}
+                  >
+                    <CalendarPlus size={30} />
+                    <strong>Novo Evento</strong>
+                    <span>Cadastre um evento na B&L Studio.</span>
+                    <small><Plus size={15} /> Cadastrar evento</small>
+                  </button>
 
-            {eventsError && <p>{eventsError}</p>}
-
-            {!loadingEvents && !eventsError && events.length === 0 && (
-              <p>Nenhum evento cadastrado ainda.</p>
-            )}
-
-            {!loadingEvents && !eventsError && events.length > 0 && (
-              <div className="sales-events-grid">
-                {events.map((event) => {
-                  const active = selectedEvent?.id === event.id;
-
-                  return (
-                    <button
-                      key={event.id}
-                      type="button"
-                      className={`sales-event-card ${active ? 'active' : ''}`}
-                      onClick={() => setSelectedEvent(event)}
-                      aria-pressed={active}
-                    >
-                      <div>
-                        <strong>{event.name}</strong>
-                        {active && <CheckCircle2 size={20} />}
-                      </div>
-
-                      <span>
-                        {event.location || 'Local não informado'}
-                      </span>
-
-                      <small>
-                        {event.start_date} até {event.end_date}
-                      </small>
-
-                      <small>Status: {event.status}</small>
-
-                      {active && <strong>EVENTO SELECIONADO</strong>}
-                    </button>
-                  );
-                })}
+                  <button
+                    type="button"
+                    className="sales-event-action-card"
+                    onClick={() => {
+                      setEventsError('');
+                      setEventView('list');
+                    }}
+                  >
+                    <CalendarDays size={30} />
+                    <strong>Eventos cadastrados</strong>
+                    <span>Pesquise, consulte e entre nos seus eventos.</span>
+                    <small>Consultar eventos</small>
+                  </button>
+                </div>
               </div>
             )}
 
-            {selectedEvent && (
-              <div className="sales-selected-event">
-                <h3>Evento selecionado</h3>
+            {eventView === 'create' && (
+              <div className="sales-event-panel">
+                <button
+                  type="button"
+                  className="sales-back-button"
+                  onClick={() => setEventView('home')}
+                >
+                  <ArrowLeft size={17} />
+                  Voltar
+                </button>
 
-                <strong>{selectedEvent.name}</strong>
+                <h3><CalendarPlus size={21} /> Novo Evento</h3>
+                <p>Informe os dados do evento que deseja cadastrar.</p>
 
-                <p>
-                  Local: {selectedEvent.location || 'Não informado'}
-                </p>
-
-                <p>
-                  Período: {selectedEvent.start_date} até {selectedEvent.end_date}
-                </p>
-
-                <p>Status: {selectedEvent.status}</p>
-              </div>
-            )}
-
-            {selectedEvent && (
-              <div className="sales-register-area">
-                <h3>
-                  <Wallet size={20} />
-                  Caixa do evento
-                </h3>
-
-                {loadingSession && (
-                  <p>Verificando se existe um caixa aberto...</p>
+                {eventsError && (
+                  <p className="sales-error">{eventsError}</p>
                 )}
 
-                {sessionError && (
-                  <p className="sales-error">{sessionError}</p>
-                )}
-
-                {!loadingSession && !openSession && !closedSession && (
-                  <form onSubmit={handleOpenRegister}>
-                    <p>
-                      Não existe um caixa aberto para este evento.
-                      Informe o dinheiro disponível no início do dia.
-                    </p>
-
-                    <label htmlFor="openingCash">
-                      Dinheiro inicial do caixa (R$)
-                    </label>
-
+                <form
+                  className="sales-event-form"
+                  onSubmit={handleCreateEvent}
+                >
+                  <div className="sales-form-field">
+                    <label htmlFor="eventName">Nome do evento *</label>
                     <input
-                      id="openingCash"
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={openingCash}
-                      onChange={(event) => setOpeningCash(event.target.value)}
-                      placeholder="Ex.: 100,00"
+                      id="eventName"
+                      value={eventForm.name}
+                      onChange={(e) => setEventForm({
+                        ...eventForm,
+                        name: e.target.value
+                      })}
+                      placeholder="Ex.: Expogames 2027"
                       required
                     />
+                  </div>
 
-                    <button
-                      type="submit"
-                      disabled={openingLoading}
+                  <div className="sales-form-field">
+                    <label htmlFor="eventLocation">Local do evento</label>
+                    <input
+                      id="eventLocation"
+                      value={eventForm.location}
+                      onChange={(e) => setEventForm({
+                        ...eventForm,
+                        location: e.target.value
+                      })}
+                      placeholder="Ex.: Mogi Mirim - SP"
+                    />
+                  </div>
+
+                  <div className="sales-form-grid">
+                    <div className="sales-form-field">
+                      <label htmlFor="eventStart">Data inicial *</label>
+                      <input
+                        id="eventStart"
+                        type="date"
+                        value={eventForm.start_date}
+                        onChange={(e) => setEventForm({
+                          ...eventForm,
+                          start_date: e.target.value
+                        })}
+                        required
+                      />
+                    </div>
+
+                    <div className="sales-form-field">
+                      <label htmlFor="eventEnd">Data final *</label>
+                      <input
+                        id="eventEnd"
+                        type="date"
+                        min={eventForm.start_date || undefined}
+                        value={eventForm.end_date}
+                        onChange={(e) => setEventForm({
+                          ...eventForm,
+                          end_date: e.target.value
+                        })}
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div className="sales-form-field">
+                    <label htmlFor="eventStatus">Status do evento</label>
+                    <select
+                      id="eventStatus"
+                      value={eventForm.status}
+                      onChange={(e) => setEventForm({
+                        ...eventForm,
+                        status: e.target.value
+                      })}
                     >
-                      <LockKeyhole size={18} />
-                      {openingLoading ? 'Abrindo caixa...' : 'Abrir caixa'}
-                    </button>
-                  </form>
-                )}
+                      <option value="planned">Planejado</option>
+                      <option value="active">Ativo</option>
+                      <option value="completed">Concluído</option>
+                      <option value="cancelled">Cancelado</option>
+                    </select>
+                  </div>
 
-                {!loadingSession && openSession && (
-                  <div className="sales-open-register">
-                    <h4>
-                      <CheckCircle2 size={20} />
-                      CAIXA ABERTO
-                    </h4>
+                  <div className="sales-form-field">
+                    <label htmlFor="eventNotes">Observações</label>
+                    <textarea
+                      id="eventNotes"
+                      rows="3"
+                      value={eventForm.notes}
+                      onChange={(e) => setEventForm({
+                        ...eventForm,
+                        notes: e.target.value
+                      })}
+                      placeholder="Informações adicionais sobre o evento..."
+                    />
+                  </div>
 
-                    <p>
-                      <Wallet size={17} />
-                      Valor inicial: {formatCurrency(openSession.opening_cash)}
-                    </p>
+                  <button
+                    type="submit"
+                    className="sales-primary-button"
+                    disabled={savingEvent}
+                  >
+                    <CalendarPlus size={18} />
+                    {savingEvent ? 'Cadastrando...' : 'Cadastrar evento'}
+                  </button>
+                </form>
+              </div>
+            )}
 
-                    <p>
-                      <Clock size={17} />
-                      Abertura: {formatDateTime(openSession.opened_at)}
-                    </p>
-
-                    <p>
-                      Data da sessão: {openSession.session_date}
-                    </p>
-
-                    <small>
-                      O caixa está vinculado ao evento selecionado.
-                    </small>
-
+            {eventView === 'list' && (
+              <div className="sales-event-panel">
+                <div className="sales-panel-heading">
+                  <div>
                     <button
                       type="button"
-                      onClick={handleCloseRegister}
-                      disabled={closingLoading}
+                      className="sales-back-button"
+                      onClick={() => setEventView('home')}
                     >
-                      <LockKeyhole size={18} />
-                      {closingLoading
-                        ? 'Fechando caixa...'
-                        : 'Confirmar fechamento'}
+                      <ArrowLeft size={17} />
+                      Voltar
                     </button>
+
+                    <h3><CalendarDays size={21} /> Eventos cadastrados</h3>
+                    <p>Pesquise pelo nome ou encontre eventos por data.</p>
                   </div>
-                )}
 
-                {!loadingSession && closedSession && (
-                  <div className="sales-open-register">
-                    <h4>
-                      <LockKeyhole size={20} />
-                      CAIXA FECHADO
-                    </h4>
+                  <button
+                    type="button"
+                    className="sales-primary-button"
+                    onClick={() => {
+                      setEventsError('');
+                      setEventView('create');
+                    }}
+                  >
+                    <Plus size={18} />
+                    Novo Evento
+                  </button>
+                </div>
 
-                    <p>
-                      <Wallet size={17} />
-                      Valor inicial: {formatCurrency(closedSession.opening_cash)}
-                    </p>
-
-                    <p>
-                      <Clock size={17} />
-                      Abertura: {formatDateTime(closedSession.opened_at)}
-                    </p>
-
-                    <p>
-                      <Clock size={17} />
-                      Fechamento: {formatDateTime(closedSession.closed_at)}
-                    </p>
-
-                    <p>
-                      Data da sessão: {closedSession.session_date}
-                    </p>
-
-                    <small>
-                      Esta sessão foi encerrada e não pode ser reaberta.
-                    </small>
-
-                    {!allowNewSession && (
+                <div className="sales-event-toolbar">
+                  <div className="sales-search-field">
+                    <Search size={19} />
+                    <input
+                      value={searchName}
+                      onChange={(e) => setSearchName(e.target.value)}
+                      placeholder="Buscar evento pelo nome..."
+                    />
+                    {searchName && (
                       <button
                         type="button"
-                        onClick={() => {
-                          setAllowNewSession(true);
-                          setSessionError('');
-                        }}
+                        onClick={() => setSearchName('')}
+                        aria-label="Limpar busca"
                       >
-                        <LockKeyhole size={18} />
-                        Abrir novo caixa
+                        <X size={16} />
                       </button>
                     )}
                   </div>
-                )}
 
-                {!loadingSession && closedSession && allowNewSession && (
-                  <form onSubmit={handleOpenRegister}>
-                    <p>
-                      Informe o dinheiro disponível no início da nova sessão.
-                    </p>
-
-                    <label htmlFor="openingCash">
-                      Dinheiro inicial do caixa (R$)
-                    </label>
-
+                  <div className="sales-search-field sales-date-search">
+                    <CalendarDays size={19} />
                     <input
-                      id="openingCash"
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={openingCash}
-                      onChange={(event) => setOpeningCash(event.target.value)}
-                      placeholder="Ex.: 100,00"
-                      required
+                      type="date"
+                      value={searchDate}
+                      onChange={(e) => setSearchDate(e.target.value)}
+                      aria-label="Buscar pela data do evento"
                     />
+                    {searchDate && (
+                      <button
+                        type="button"
+                        onClick={() => setSearchDate('')}
+                        aria-label="Limpar data"
+                      >
+                        <X size={16} />
+                      </button>
+                    )}
+                  </div>
+                </div>
 
-                    <button
-                      type="submit"
-                      disabled={openingLoading}
-                    >
-                      <LockKeyhole size={18} />
-                      {openingLoading ? 'Abrindo caixa...' : 'Abrir novo caixa'}
-                    </button>
-                  </form>
+                {eventsError && (
+                  <p className="sales-error">{eventsError}</p>
                 )}
+
+                {loadingEvents && <p>Carregando eventos...</p>}
+
+                {!loadingEvents && filteredEvents.length === 0 && (
+                  <div className="sales-empty-state">
+                    <CalendarDays size={32} />
+                    <strong>Nenhum evento encontrado</strong>
+                    <span>Experimente mudar sua busca ou cadastrar um novo evento.</span>
+                  </div>
+                )}
+
+                {!loadingEvents && filteredEvents.length > 0 && (
+                  <div className="sales-event-list-grid">
+                    {filteredEvents.map((event) => (
+                      <button
+                        key={event.id}
+                        type="button"
+                        className="sales-event-list-card"
+                        onClick={() => openEvent(event)}
+                      >
+                        <div className="sales-event-card-heading">
+                          <strong>{event.name}</strong>
+                          <span className={`sales-status-pill ${event.status}`}>
+                            {EVENT_STATUS[event.status] || event.status}
+                          </span>
+                        </div>
+
+                        <span>
+                          <MapPin size={15} />
+                          {event.location || 'Local não informado'}
+                        </span>
+
+                        <small>
+                          <CalendarDays size={15} />
+                          {formatDate(event.start_date)} até {formatDate(event.end_date)}
+                        </small>
+
+                        <small className="sales-open-event-link">
+                          Entrar no evento →
+                        </small>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {eventView === 'detail' && selectedEvent && (
+              <div className="sales-event-panel">
+                <button
+                  type="button"
+                  className="sales-back-button"
+                  onClick={backToEvents}
+                >
+                  <ArrowLeft size={17} />
+                  Voltar para eventos
+                </button>
+
+                <div className="sales-event-detail-heading">
+                  <div>
+                    <h3>{selectedEvent.name}</h3>
+                    <span className={`sales-status-pill ${selectedEvent.status}`}>
+                      {EVENT_STATUS[selectedEvent.status] || selectedEvent.status}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="sales-selected-event">
+                  <p>
+                    <MapPin size={17} />
+                    Local: {selectedEvent.location || 'Não informado'}
+                  </p>
+
+                  <p>
+                    <CalendarDays size={17} />
+                    Período: {formatDate(selectedEvent.start_date)} até {formatDate(selectedEvent.end_date)}
+                  </p>
+
+                  {selectedEvent.notes && (
+                    <p>Observações: {selectedEvent.notes}</p>
+                  )}
+                </div>
+
+                <div className="sales-register-area">
+                  <h3><Wallet size={20} /> Caixa do evento</h3>
+
+                  {sessionError && (
+                    <p className="sales-error">{sessionError}</p>
+                  )}
+
+                  {loadingSessions && (
+                    <p>Consultando sessões de caixa...</p>
+                  )}
+
+                  {!loadingSessions && openSession && (
+                    <div className="sales-open-register">
+                      <h4>
+                        <CheckCircle2 size={20} />
+                        CAIXA ABERTO
+                      </h4>
+
+                      <p>
+                        <Wallet size={17} />
+                        Valor inicial: {formatCurrency(openSession.opening_cash)}
+                      </p>
+
+                      <p>
+                        <Clock size={17} />
+                        Abertura: {formatDateTime(openSession.opened_at)}
+                      </p>
+
+                      <p>
+                        Data da sessão: {formatDate(openSession.session_date)}
+                      </p>
+
+                      <small>
+                        Este caixa já está aberto. Ao continuar, você permanece na mesma sessão.
+                      </small>
+
+                      <button
+                        type="button"
+                        onClick={() => handleCloseRegister(openSession)}
+                        disabled={closingLoading}
+                      >
+                        <LockKeyhole size={18} />
+                        {closingLoading ? 'Fechando caixa...' : 'Confirmar fechamento'}
+                      </button>
+                    </div>
+                  )}
+
+                  {!loadingSessions && !openSession && (
+                    <form
+                      className="sales-register-form"
+                      onSubmit={handleOpenRegister}
+                    >
+                      <p>
+                        {sessions.length === 0
+                          ? 'Este evento ainda não possui caixa. Informe o dinheiro disponível para iniciar.'
+                          : 'O último caixa foi fechado. Para continuar o evento, abra uma nova sessão e informe o dinheiro inicial.'}
+                      </p>
+
+                      <label htmlFor="openingCash">
+                        Dinheiro inicial do caixa (R$)
+                      </label>
+
+                      <input
+                        id="openingCash"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={openingCash}
+                        onChange={(e) => setOpeningCash(e.target.value)}
+                        placeholder="Ex.: 100,00"
+                        required
+                      />
+
+                      <button
+                        type="submit"
+                        className="sales-primary-button"
+                        disabled={openingLoading}
+                      >
+                        <LockKeyhole size={18} />
+                        {openingLoading ? 'Abrindo caixa...' : 'Abrir novo caixa'}
+                      </button>
+                    </form>
+                  )}
+                </div>
+
+                <div className="sales-session-history">
+                  <h3><Clock size={20} /> Histórico de caixas</h3>
+
+                  {loadingSessions && <p>Carregando histórico...</p>}
+
+                  {!loadingSessions && sessions.length === 0 && (
+                    <p className="sales-history-empty">
+                      Nenhuma sessão de caixa registrada neste evento.
+                    </p>
+                  )}
+
+                  {!loadingSessions && sessions.map((session) => (
+                    <div
+                      className="sales-session-card"
+                      key={session.id}
+                    >
+                      <div className="sales-session-heading">
+                        <strong>
+                          {formatDate(session.session_date)}
+                        </strong>
+
+                        <span className={`sales-status-pill ${session.status}`}>
+                          {session.status === 'open' ? 'Aberto' : 'Fechado'}
+                        </span>
+                      </div>
+
+                      <p>
+                        <Wallet size={16} />
+                        Valor inicial: {formatCurrency(session.opening_cash)}
+                      </p>
+
+                      <p>
+                        <Clock size={16} />
+                        Abertura: {formatDateTime(session.opened_at)}
+                      </p>
+
+                      {session.closed_at && (
+                        <p>
+                          <Clock size={16} />
+                          Fechamento: {formatDateTime(session.closed_at)}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
           </div>
