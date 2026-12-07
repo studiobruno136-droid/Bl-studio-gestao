@@ -1,6 +1,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { supabase } from './supabase';
+import './Recipes.css';
 import {
   Plus,
   RefreshCw,
