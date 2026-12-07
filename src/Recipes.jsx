@@ -110,7 +110,7 @@ export default function Recipes({ notify }) {
         supabase
           .from('itp_equipment')
           .select('*')
-          .eq('is_active', true)
+          .eq('is_operational', true)
           .eq('include_in_itp', true),
 
         supabase
