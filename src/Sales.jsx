@@ -7,8 +7,10 @@ import {
   Package,
   Ticket,
   ShoppingCart,
-  Sparkles
+  Sparkles,
+  CheckCircle2
 } from 'lucide-react';
+
 import './Sales.css';
 
 const MODES = {
@@ -42,6 +44,7 @@ export default function Sales() {
   const [events, setEvents] = useState([]);
   const [loadingEvents, setLoadingEvents] = useState(false);
   const [eventsError, setEventsError] = useState('');
+  const [selectedEvent, setSelectedEvent] = useState(null);
 
   useEffect(() => {
     localStorage.setItem('bl_sales_mode', mode);
@@ -111,7 +114,9 @@ export default function Sales() {
           <div className="sales-eyebrow">
             B&L STUDIO · PONTO DE VENDA
           </div>
+
           <h1>Venda</h1>
+
           <p>Registre e acompanhe suas vendas.</p>
         </div>
 
@@ -143,8 +148,11 @@ export default function Sales() {
                 aria-pressed={active}
               >
                 <Icon size={25} />
+
                 <strong>{item.label}</strong>
+
                 <span>{item.description}</span>
+
                 {active && <small>MODO SELECIONADO</small>}
               </button>
             );
@@ -169,7 +177,11 @@ export default function Sales() {
 
         {isEvent && (
           <div className="sales-events-list">
-            <h3>Eventos cadastrados</h3>
+            <h3>Selecione o evento</h3>
+
+            <p>
+              Escolha o evento em que você está trabalhando para continuar.
+            </p>
 
             {loadingEvents && (
               <p>Carregando eventos...</p>
@@ -183,20 +195,65 @@ export default function Sales() {
               <p>Nenhum evento cadastrado ainda.</p>
             )}
 
-            {!loadingEvents && events.length > 0 && (
-              <div>
-                {events.map((event) => (
-                  <div key={event.id}>
-                    <strong>{event.name}</strong>
-                    <p>
-                      {event.location || 'Local não informado'}
-                    </p>
-                    <small>
-                      {event.start_date} até {event.end_date}
-                    </small>
-                    <p>Status: {event.status}</p>
-                  </div>
-                ))}
+            {!loadingEvents && !eventsError && events.length > 0 && (
+              <div className="sales-events-grid">
+                {events.map((event) => {
+                  const active = selectedEvent?.id === event.id;
+
+                  return (
+                    <button
+                      key={event.id}
+                      type="button"
+                      className={`sales-event-card ${active ? 'active' : ''}`}
+                      onClick={() => setSelectedEvent(event)}
+                      aria-pressed={active}
+                    >
+                      <div>
+                        <strong>{event.name}</strong>
+
+                        {active && (
+                          <CheckCircle2 size={20} />
+                        )}
+                      </div>
+
+                      <span>
+                        {event.location || 'Local não informado'}
+                      </span>
+
+                      <small>
+                        {event.start_date} até {event.end_date}
+                      </small>
+
+                      <small>
+                        Status: {event.status}
+                      </small>
+
+                      {active && (
+                        <strong>EVENTO SELECIONADO</strong>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {selectedEvent && (
+              <div className="sales-selected-event">
+                <h3>Evento selecionado</h3>
+
+                <strong>{selectedEvent.name}</strong>
+
+                <p>
+                  Local: {selectedEvent.location || 'Não informado'}
+                </p>
+
+                <p>
+                  Período: {selectedEvent.start_date} até {selectedEvent.end_date}
+                </p>
+
+                <p>
+                  Status: {selectedEvent.status}
+                </p>
               </div>
             )}
           </div>
