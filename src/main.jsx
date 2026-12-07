@@ -79,7 +79,7 @@ function App() {
       { id: 'stock', label: 'Estoque', icon: Boxes },
       { id: 'materials', label: 'Matérias-primas', icon: PackagePlus },
       { id: 'production', label: 'Produção', icon: Factory },
-      { id: 'recipes', label: 'Receitas', icon: ClipboardList },
+      { id: 'recipes', label: 'ITP', icon: ClipboardList },
       { id: 'purchases', label: 'Compras', icon: ShoppingCart },
       { id: 'attributes', label: 'Atributos', icon: Tags }
     ]},
