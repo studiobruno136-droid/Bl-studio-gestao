@@ -1,1 +1,448 @@
 
+
+/* =========================================
+   B&L STUDIO — CONFIGURAÇÕES
+   Visual escuro com detalhes roxos e lilás
+========================================= */
+
+.settings-layout {
+  display: grid;
+  grid-template-columns: 245px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+  margin-top: 22px;
+}
+
+/* MENU LATERAL DAS CONFIGURAÇÕES */
+
+.settings-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 12px;
+  background: #15101e;
+  border: 1px solid #30243f;
+  border-radius: 14px;
+  position: sticky;
+  top: 88px;
+}
+
+.settings-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 47px;
+  padding: 11px 13px;
+  color: #b9acc9;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 500;
+  transition: all .2s ease;
+}
+
+.settings-menu-item svg {
+  width: 19px;
+  height: 19px;
+  color: #a98bcf;
+  flex-shrink: 0;
+}
+
+.settings-menu-item:hover {
+  color: #fff;
+  background: #261c35;
+  border-color: #443354;
+}
+
+.settings-menu-item.active {
+  color: #eadcff;
+  background: linear-gradient(100deg, #3d2859, #292039);
+  border-color: #594176;
+  box-shadow: inset 3px 0 #bd94ff;
+}
+
+.settings-menu-item.active svg {
+  color: #d0b1ff;
+}
+
+/* ÁREA PRINCIPAL */
+
+.settings-content {
+  min-width: 0;
+}
+
+.settings-card {
+  padding: 25px;
+  background: #1a1424;
+  border: 1px solid #382a49;
+  border-radius: 15px;
+  box-shadow: 0 10px 30px #00000012;
+  animation: settingsFade .25s ease;
+}
+
+@keyframes settingsFade {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.settings-card > h2,
+.settings-section-header h2 {
+  margin: 0;
+  color: #f4edf9;
+  font-family: Manrope, sans-serif;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -.3px;
+}
+
+.settings-card > p,
+.settings-section-header p {
+  margin: 7px 0 22px;
+  color: #a99bb9;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.settings-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  padding-bottom: 19px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid #382a49;
+}
+
+.settings-section-header p {
+  margin-bottom: 0;
+}
+
+/* FORMULÁRIOS */
+
+.settings-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 17px;
+  margin-top: 20px;
+}
+
+.settings-form > h3 {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding-bottom: 13px;
+  color: #e8dafa;
+  font-family: Manrope, sans-serif;
+  font-size: 15px;
+  border-bottom: 1px solid #382a49;
+}
+
+.settings-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.settings-field > label {
+  color: #d3c6df;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.settings-field input:not([type="checkbox"]),
+.settings-field textarea,
+.settings-field select {
+  width: 100%;
+  min-height: 42px;
+  padding: 11px 12px;
+  color: #f2eafa;
+  background: #100c17;
+  border: 1px solid #463653;
+  border-radius: 8px;
+  outline: none;
+  font-size: 12px;
+  transition: border-color .2s, box-shadow .2s;
+}
+
+.settings-field textarea {
+  min-height: 90px;
+  resize: vertical;
+}
+
+.settings-field input::placeholder,
+.settings-field textarea::placeholder {
+  color: #776985;
+}
+
+.settings-field input:focus,
+.settings-field textarea:focus,
+.settings-field select:focus {
+  border-color: #bd94ff;
+  box-shadow: 0 0 0 3px #bd94ff18;
+}
+
+.settings-field small {
+  color: #a394b2;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+/* CHECKBOXES */
+
+.settings-field label:has(input[type="checkbox"]) {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 10px 12px;
+  color: #d3c6df;
+  background: #21192d;
+  border: 1px solid #443354;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.settings-field input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: #a477ed;
+  cursor: pointer;
+}
+
+/* BOTÕES */
+
+.settings-card button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 9px 13px;
+  color: #e4d4f6;
+  background: #30223f;
+  border: 1px solid #594171;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  transition: all .2s ease;
+}
+
+.settings-card button:hover:not(:disabled) {
+  background: #403052;
+  border-color: #9c75ce;
+  color: #fff;
+  transform: translateY(-1px);
+}
+
+.settings-card button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.settings-form > button[type="submit"],
+.settings-section-header > button,
+.settings-form-actions button[type="submit"] {
+  color: #fff;
+  background: linear-gradient(135deg, #a477ed, #794bc0);
+  border-color: #aa83e8;
+  box-shadow: 0 5px 18px #8055b333;
+}
+
+.settings-form > button[type="submit"] {
+  grid-column: 1 / -1;
+  justify-self: start;
+  min-height: 42px;
+  padding: 11px 17px;
+}
+
+.settings-form-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 15px;
+  border-top: 1px solid #382a49;
+}
+
+/* EQUIPAMENTOS */
+
+.settings-equipment-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+  margin-top: 20px;
+}
+
+.settings-equipment-item {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 17px;
+  min-width: 0;
+  padding: 17px;
+  background: #21192d;
+  border: 1px solid #443354;
+  border-radius: 12px;
+  transition: border-color .2s, transform .2s;
+}
+
+.settings-equipment-item:hover {
+  border-color: #8060a5;
+  transform: translateY(-2px);
+}
+
+.settings-equipment-item h3 {
+  margin: 0 0 10px;
+  color: #f1e9f8;
+  font-family: Manrope, sans-serif;
+  font-size: 14px;
+}
+
+.settings-equipment-item p {
+  margin: 6px 0;
+  color: #b5a8c2;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.settings-equipment-item > div:first-child > span {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 9px;
+  padding: 5px 9px;
+  color: #a9e5c7;
+  background: #203b31;
+  border: 1px solid #315c49;
+  border-radius: 20px;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.settings-equipment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding-top: 13px;
+  border-top: 1px solid #443354;
+}
+
+.settings-equipment-actions button {
+  flex: 1;
+  min-width: 75px;
+  padding: 8px 9px;
+  font-size: 10px;
+}
+
+.settings-equipment-actions button:last-child {
+  color: #f0aaaa;
+  background: #382027;
+  border-color: #633742;
+}
+
+.settings-equipment-actions button:last-child:hover:not(:disabled) {
+  background: #512832;
+  border-color: #a45b69;
+}
+
+/* MENSAGENS E ESTADOS VAZIOS */
+
+.settings-message {
+  margin: 15px 0;
+  padding: 12px 14px;
+  color: #d8c5f3;
+  background: #2b2039;
+  border: 1px solid #594171;
+  border-radius: 9px;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.settings-empty {
+  padding: 35px 20px;
+  color: #a99bb9;
+  background: #15101e;
+  border: 1px dashed #514064;
+  border-radius: 11px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+/* RESPONSIVIDADE */
+
+@media (max-width: 1000px) {
+  .settings-layout {
+    grid-template-columns: 205px minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .settings-equipment-list {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 700px) {
+  .settings-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-menu {
+    position: static;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .settings-menu-item {
+    min-height: 43px;
+    padding: 9px;
+    font-size: 10px;
+  }
+
+  .settings-menu-item svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .settings-card {
+    padding: 17px;
+  }
+
+  .settings-form {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .settings-form > button[type="submit"] {
+    grid-column: 1;
+  }
+
+  .settings-section-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .settings-section-header > button {
+    width: 100%;
+  }
+}
+
+@media (max-width: 400px) {
+  .settings-menu {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-equipment-actions button {
+    min-width: 100%;
+  }
+}
