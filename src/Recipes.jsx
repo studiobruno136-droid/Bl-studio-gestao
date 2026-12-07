@@ -880,43 +880,45 @@ const styles = {
           </div>
         )}
 
-        {currentVariant && (
-          <div
-            style={{
-              ...styles.row,
-              padding: '12px 14px',
-              background: '#f1effb',
-              border: '1px solid #ded7f8',
-              borderRadius: 9
-            }}
-          >
-            <div>
-              <div style={{ fontWeight: 700 }}>
-                {products.find(
-                  product => product.id === selectedProduct
-                )?.name}
-              </div>
+     
+{currentVariant && (
+  <div
+    style={{
+      ...styles.row,
+      padding: '12px 14px',
+      background: '#241a32',
+      border: '1px solid #49365f',
+      borderRadius: 9
+    }}
+  >
+    <div>
+      <div style={{ fontWeight: 700, color: '#f4eaff' }}>
+        {products.find(
+          product => product.id === selectedProduct
+        )?.name}
+      </div>
 
-              <div style={styles.muted}>
-                {variantLabel(currentVariant)}
-              </div>
-            </div>
+      <div style={styles.muted}>
+        {variantLabel(currentVariant)}
+      </div>
+    </div>
 
-            <span
-              style={{
-                fontSize: 12,
-                color: '#176b43',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 5,
-                fontWeight: 600
-              }}
-            >
-              <CheckCircle2 size={15} />
-              Ficha técnica selecionada
-            </span>
-          </div>
-        )}
+    <span
+      style={{
+        fontSize: 12,
+        color: '#176b43',
+        display: 'flex',
+        alignItems: 'center',
+        gap: 5,
+        fontWeight: 600
+      }}
+    >
+      <CheckCircle2 size={15} />
+      Ficha técnica selecionada
+    </span>
+  </div>
+)}
+
       </section>
 
       {selectedVariant && (
