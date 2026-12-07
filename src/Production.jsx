@@ -27,35 +27,52 @@ const quantity = value => Number(value || 0).toLocaleString('pt-BR', {
   maximumFractionDigits: 2
 });
 
+
 const styles = {
-  page: { display: 'flex', flexDirection: 'column', gap: 18, color: '#20202a' },
+  page: { display: 'flex', flexDirection: 'column', gap: 18, color: '#eee6f8' },
   header: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' },
-  title: { margin: 0, fontSize: 24, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 10 },
-  muted: { color: '#777786', fontSize: 13 },
-  button: { border: 0, borderRadius: 9, padding: '10px 14px', background: '#6d3ac7', color: '#fff', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8 },
-  secondary: { border: '1px solid #ddd9e7', borderRadius: 9, padding: '9px 12px', background: '#fff', color: '#393344', fontWeight: 650, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 7 },
-  panel: { background: '#fff', border: '1px solid #e8e5ee', borderRadius: 13, padding: 16, boxShadow: '0 2px 8px #21133a08' },
+  title: { margin: 0, fontSize: 24, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 10, color: '#f3eaff' },
+  muted: { color: '#a99bb9', fontSize: 13 },
+  button: { border: 0, borderRadius: 9, padding: '10px 14px', background: '#8958c7', color: '#fff', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8 },
+  secondary: { border: '1px solid #49365f', borderRadius: 9, padding: '9px 12px', background: '#241a30', color: '#e8d5ff', fontWeight: 650, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 7 },
+  panel: { background: '#1a1424', border: '1px solid #352747', borderRadius: 13, padding: 16, boxShadow: '0 2px 8px #0003' },
   stats: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(145px,1fr))', gap: 10 },
-  stat: { background: '#fff', border: '1px solid #e8e5ee', borderRadius: 12, padding: 14 },
-  statValue: { fontSize: 23, fontWeight: 800, marginTop: 5 },
-  label: { display: 'block', fontSize: 12, color: '#666273', fontWeight: 700, marginBottom: 6 },
-  input: { width: '100%', boxSizing: 'border-box', border: '1px solid #dcd8e5', borderRadius: 8, padding: '10px 11px', background: '#fff', color: '#252330', fontSize: 14 },
+  stat: { background: '#1a1424', border: '1px solid #352747', borderRadius: 12, padding: 14 },
+  statValue: { fontSize: 23, fontWeight: 800, marginTop: 5, color: '#e8d5ff' },
+  label: { display: 'block', fontSize: 12, color: '#c7b5da', fontWeight: 700, marginBottom: 6 },
+  input: { width: '100%', boxSizing: 'border-box', border: '1px solid #49365f', borderRadius: 8, padding: '10px 11px', background: '#110d19', color: '#eee6f8', fontSize: 14 },
   grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 12 },
   tableWrap: { overflowX: 'auto' },
   table: { width: '100%', borderCollapse: 'collapse', minWidth: 720 },
-  th: { textAlign: 'left', fontSize: 11, color: '#777486', padding: '10px 9px', borderBottom: '1px solid #e9e6ef', whiteSpace: 'nowrap' },
-  td: { padding: '11px 9px', borderBottom: '1px solid #f0eef4', fontSize: 13, verticalAlign: 'middle' },
-  pill: { display: 'inline-flex', padding: '5px 8px', borderRadius: 20, fontSize: 11, fontWeight: 750, background: '#f0edf7', color: '#60409b', whiteSpace: 'nowrap' },
-  modalShade: { position: 'fixed', inset: 0, background: '#17122280', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 },
-  modal: { width: 'min(760px,100%)', maxHeight: '90vh', overflowY: 'auto', background: '#fff', borderRadius: 15, padding: 20, boxShadow: '0 15px 50px #0003' },
+  th: { textAlign: 'left', fontSize: 11, color: '#bd94ff', padding: '10px 9px', borderBottom: '1px solid #352747', whiteSpace: 'nowrap' },
+  td: { padding: '11px 9px', borderBottom: '1px solid #30243e', fontSize: 13, verticalAlign: 'middle', color: '#e8e0f0' },
+  pill: { display: 'inline-flex', padding: '5px 8px', borderRadius: 20, fontSize: 11, fontWeight: 750, background: '#302440', color: '#e8d5ff', whiteSpace: 'nowrap' },
+  modalShade: { position: 'fixed', inset: 0, background: '#090610cc', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 },
+  modal: { width: 'min(760px,100%)', maxHeight: '90vh', overflowY: 'auto', background: '#1a1424', border: '1px solid #49365f', borderRadius: 15, padding: 20, boxShadow: '0 15px 50px #0008' },
 };
 
+
+
 function statusStyle(status) {
-  if (status === 'ready' || status === 'delivered') return { background: '#e8f7ee', color: '#207344' };
-  if (status === 'in_production') return { background: '#fff3df', color: '#9a5a00' };
-  if (status === 'cancelled') return { background: '#fdeaea', color: '#a33434' };
-  return { background: '#f0edf7', color: '#60409b' };
+  if (status === 'ready') {
+    return { background: '#183b2b', color: '#8ee0ae' };
+  }
+
+  if (status === 'delivered') {
+    return { background: '#1c3440', color: '#9bdcf2' };
+  }
+
+  if (status === 'in_production') {
+    return { background: '#49351d', color: '#ffd18a' };
+  }
+
+  if (status === 'cancelled') {
+    return { background: '#48252d', color: '#ffabb5' };
+  }
+
+  return { background: '#302440', color: '#d9baff' };
 }
+
 
 export default function Production({ notify = () => {} }) {
   const [orders, setOrders] = useState([]);
