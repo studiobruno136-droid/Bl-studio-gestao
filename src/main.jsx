@@ -1,9 +1,10 @@
+
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   Activity, ArrowDownToLine, ArrowLeftRight, Boxes, BriefcaseBusiness, ChartNoAxesCombined,
   Check, ChevronDown, CircleDollarSign, ClipboardList, Cloud, Factory, FileText, LayoutDashboard,
-  LogOut, Menu, Package, Plus, Search, Settings, ShoppingBag, ShoppingCart, Sparkles, Truck,
+  LogOut, Menu, Package, Plus, Search, Settings as SettingsIcon, ShoppingBag, ShoppingCart, Sparkles, Truck,
   Users, Wallet, X, AlertTriangle, RefreshCw, PackagePlus, ScanBarcode, Tags
 } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from './supabase';
@@ -93,7 +94,7 @@ function App() {
     { label: 'Gestão', items: [
       { id: 'finance', label: 'Financeiro', icon: Wallet },
       { id: 'reports', label: 'Relatórios', icon: ChartNoAxesCombined },
-      { id: 'settings', label: 'Configurações', icon: Settings }
+      { id: 'settings', label: 'Configurações', icon: SettingsIcon }
     ]}
   ];
 
@@ -151,7 +152,9 @@ function App() {
                       ? <Production notify={notify}/>
                       : page === 'purchases'
                         ? <Purchases notify={notify}/>
-                        : <ModulePage page={page} />}
+                        : page === 'settings'
+                          ? <Settings />
+                          : <ModulePage page={page} />}
       </div>
     </main>
 
