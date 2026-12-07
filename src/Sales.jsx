@@ -8,7 +8,10 @@ import {
   Ticket,
   ShoppingCart,
   Sparkles,
-  CheckCircle2
+  CheckCircle2,
+  LockKeyhole,
+  Clock,
+  Wallet
 } from 'lucide-react';
 
 import './Sales.css';
@@ -31,6 +34,22 @@ const MODES = {
   }
 };
 
+function formatCurrency(value) {
+  return Number(value || 0).toLocaleString('pt-BR', {
+    style: 'currency',
+    currency: 'BRL'
+  });
+}
+
+function formatDateTime(value) {
+  if (!value) return 'Não informado';
+
+  return new Date(value).toLocaleString('pt-BR', {
+    dateStyle: 'short',
+    timeStyle: 'short'
+  });
+}
+
 export default function Sales() {
   const [mode, setMode] = useState(() => {
     try {
@@ -45,6 +64,12 @@ export default function Sales() {
   const [loadingEvents, setLoadingEvents] = useState(false);
   const [eventsError, setEventsError] = useState('');
   const [selectedEvent, setSelectedEvent] = useState(null);
+
+  const [openSession, setOpenSession] = useState(null);
+  const [loadingSession, setLoadingSession] = useState(false);
+  const [sessionError, setSessionError] = useState('');
+  const [openingCash, setOpeningCash] = useState('');
+  const [openingLoading, setOpeningLoading] = useState(false);
 
   useEffect(() => {
     localStorage.setItem('bl_sales_mode', mode);
@@ -74,6 +99,90 @@ export default function Sales() {
 
     loadEvents();
   }, [mode]);
+
+  useEffect(() => {
+    if (!selectedEvent?.id || mode !== 'event') {
+      setOpenSession(null);
+      return;
+    }
+
+    async function loadOpenSession() {
+      setLoadingSession(true);
+      setSessionError('');
+      setOpenSession(null);
+
+      const { data, error } = await supabase
+        .from('sales_register_sessions')
+        .select(
+          'id, event_id, session_date, opened_at, opening_cash, status'
+        )
+        .eq('event_id', selectedEvent.id)
+        .eq('status', 'open')
+        .order('opened_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (error) {
+        console.error('Erro ao consultar caixa:', error);
+        setSessionError('Não foi possível consultar o caixa deste evento.');
+      } else {
+        setOpenSession(data);
+      }
+
+      setLoadingSession(false);
+    }
+
+    loadOpenSession();
+  }, [selectedEvent?.id, mode]);
+
+  async function handleOpenRegister(event) {
+    event.preventDefault();
+
+    const amount = Number(openingCash.replace(',', '.'));
+
+    if (!selectedEvent) {
+      setSessionError('Selecione um evento primeiro.');
+      return;
+    }
+
+    if (openingCash.trim() === '' || !Number.isFinite(amount) || amount < 0) {
+      setSessionError('Informe um valor inicial válido para o caixa.');
+      return;
+    }
+
+    setOpeningLoading(true);
+    setSessionError('');
+
+    const { data, error } = await supabase
+      .from('sales_register_sessions')
+      .insert({
+        event_id: selectedEvent.id,
+        opening_cash: amount
+      })
+      .select(
+        'id, event_id, session_date, opened_at, opening_cash, status'
+      )
+      .single();
+
+    if (error) {
+      console.error('Erro ao abrir caixa:', error);
+
+      if (error.code === '23505') {
+        setSessionError(
+          'Já existe um caixa aberto para este evento. Atualize a consulta.'
+        );
+      } else {
+        setSessionError(
+          error.message || 'Não foi possível abrir o caixa.'
+        );
+      }
+    } else {
+      setOpenSession(data);
+      setOpeningCash('');
+    }
+
+    setOpeningLoading(false);
+  }
 
   const isEvent = mode === 'event';
 
@@ -148,11 +257,8 @@ export default function Sales() {
                 aria-pressed={active}
               >
                 <Icon size={25} />
-
                 <strong>{item.label}</strong>
-
                 <span>{item.description}</span>
-
                 {active && <small>MODO SELECIONADO</small>}
               </button>
             );
@@ -183,13 +289,9 @@ export default function Sales() {
               Escolha o evento em que você está trabalhando para continuar.
             </p>
 
-            {loadingEvents && (
-              <p>Carregando eventos...</p>
-            )}
+            {loadingEvents && <p>Carregando eventos...</p>}
 
-            {eventsError && (
-              <p>{eventsError}</p>
-            )}
+            {eventsError && <p>{eventsError}</p>}
 
             {!loadingEvents && !eventsError && events.length === 0 && (
               <p>Nenhum evento cadastrado ainda.</p>
@@ -210,10 +312,7 @@ export default function Sales() {
                     >
                       <div>
                         <strong>{event.name}</strong>
-
-                        {active && (
-                          <CheckCircle2 size={20} />
-                        )}
+                        {active && <CheckCircle2 size={20} />}
                       </div>
 
                       <span>
@@ -224,13 +323,9 @@ export default function Sales() {
                         {event.start_date} até {event.end_date}
                       </small>
 
-                      <small>
-                        Status: {event.status}
-                      </small>
+                      <small>Status: {event.status}</small>
 
-                      {active && (
-                        <strong>EVENTO SELECIONADO</strong>
-                      )}
+                      {active && <strong>EVENTO SELECIONADO</strong>}
                     </button>
                   );
                 })}
@@ -251,9 +346,83 @@ export default function Sales() {
                   Período: {selectedEvent.start_date} até {selectedEvent.end_date}
                 </p>
 
-                <p>
-                  Status: {selectedEvent.status}
-                </p>
+                <p>Status: {selectedEvent.status}</p>
+              </div>
+            )}
+
+            {selectedEvent && (
+              <div className="sales-register-area">
+                <h3>
+                  <Wallet size={20} />
+                  Caixa do evento
+                </h3>
+
+                {loadingSession && (
+                  <p>Verificando se existe um caixa aberto...</p>
+                )}
+
+                {sessionError && (
+                  <p className="sales-error">{sessionError}</p>
+                )}
+
+                {!loadingSession && !openSession && (
+                  <form onSubmit={handleOpenRegister}>
+                    <p>
+                      Não existe um caixa aberto para este evento.
+                      Informe o dinheiro disponível no início do dia.
+                    </p>
+
+                    <label htmlFor="openingCash">
+                      Dinheiro inicial do caixa (R$)
+                    </label>
+
+                    <input
+                      id="openingCash"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={openingCash}
+                      onChange={(event) => setOpeningCash(event.target.value)}
+                      placeholder="Ex.: 100,00"
+                      required
+                    />
+
+                    <button
+                      type="submit"
+                      disabled={openingLoading}
+                    >
+                      <LockKeyhole size={18} />
+                      {openingLoading ? 'Abrindo caixa...' : 'Abrir caixa'}
+                    </button>
+                  </form>
+                )}
+
+                {!loadingSession && openSession && (
+                  <div className="sales-open-register">
+                    <h4>
+                      <CheckCircle2 size={20} />
+                      CAIXA ABERTO
+                    </h4>
+
+                    <p>
+                      <Wallet size={17} />
+                      Valor inicial: {formatCurrency(openSession.opening_cash)}
+                    </p>
+
+                    <p>
+                      <Clock size={17} />
+                      Abertura: {formatDateTime(openSession.opened_at)}
+                    </p>
+
+                    <p>
+                      Data da sessão: {openSession.session_date}
+                    </p>
+
+                    <small>
+                      O caixa está vinculado ao evento selecionado.
+                    </small>
+                  </div>
+                )}
               </div>
             )}
           </div>
