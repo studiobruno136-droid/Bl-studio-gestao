@@ -368,7 +368,7 @@ export default function Production({ notify = () => {} }) {
 
             <div style={{ marginTop: 20, marginBottom: 10, fontWeight: 800 }}>Itens da ordem</div>
             {(itemsByOrder[selectedOrder.id] || []).length === 0 ? (
-              <div style={{ ...styles.muted, padding: 12, background: '#faf9fc', borderRadius: 8 }}>Ainda não há produtos nesta ordem.</div>
+              <div style={{ ...styles.muted, padding: 12, background: '#17111f', borderRadius: 8 }}>Ainda não há produtos nesta ordem.</div>
             ) : (
               <div style={styles.tableWrap}>
                 <table style={{ ...styles.table, minWidth: 620 }}>
@@ -401,7 +401,7 @@ export default function Production({ notify = () => {} }) {
               </div>
             )}
 
-            <form onSubmit={addItem} style={{ ...styles.panel, marginTop: 18, background: '#faf9fc' }}>
+            <form onSubmit={addItem} style={{ ...styles.panel, marginTop: 18, background: '#17111f' }}>
               <div style={{ fontWeight: 800, marginBottom: 12, display: 'flex', alignItems: 'center', gap: 7 }}><Plus size={16} /> Adicionar produto</div>
               <div style={styles.grid}>
                 <div style={{ gridColumn: 'span 2' }}>
@@ -426,7 +426,7 @@ export default function Production({ notify = () => {} }) {
               <button type="submit" style={{ ...styles.button, marginTop: 12 }} disabled={saving}><Plus size={15} /> Adicionar item</button>
             </form>
 
-            <div style={{ marginTop: 14, padding: 11, borderRadius: 9, background: '#f2effa', color: '#59418a', fontSize: 12, display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+            <div style={{ marginTop: 14, padding: 11, borderRadius: 9, background: '#302440', color: '#e8d5ff', fontSize: 12, display: 'flex', gap: 8, alignItems: 'flex-start' }}>
               <AlertCircle size={16} />
               <span>Ao registrar a quantidade produzida, as automações do banco atualizam o estoque de produtos e registram o consumo de matérias-primas conforme a ficha técnica. Informe somente o que foi realmente produzido.</span>
             </div>
