@@ -151,12 +151,13 @@ function App() {
                     ? <Recipes notify={notify}/>
                     : page === 'production'
                       ? <Production notify={notify}/>
-                     : page === 'purchases'
+                    : page === 'purchases'
   ? <Purchases notify={notify}/>
   : page === 'sales'
     ? <Sales />
     : page === 'settings'
-                          : <ModulePage page={page} />}
+      ? <Settings />
+      : <ModulePage page={page} />}
       </div>
     </main>
 
