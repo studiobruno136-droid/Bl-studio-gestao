@@ -33,42 +33,61 @@ export default function Recipes({ notify }) {
     currency: 'BRL'
   });
 
-  const loadData = async () => {
+ 
+const loadData = async () => {
+  try {
     setLoading(true);
     setError('');
 
     const [
-      productsResult,
-      variantsResult,
-      materialsResult,
-      recipesResult,
-      costItemsResult,
-      settingsResult
+      productsRes,
+      variantsRes,
+      materialsRes,
+      recipesRes,
+      settingsRes,
+      costItemsRes,
+      equipmentRes,
+      equipmentLinksRes,
+      calculationsRes
     ] = await Promise.all([
-      supabase.from('products')
-        .select('id, name, code, production_type')
-        .order('name'),
-
-      supabase.from('product_variants')
-        .select('*')
-        .order('sku'),
-
-      supabase.from('raw_materials')
-        .select('id, name, unit, stock_quantity, is_active, package_price, package_quantity')
-        .eq('is_active', true)
-        .order('name'),
-
-      supabase.from('product_bom_items')
-        .select('*'),
-
-      supabase.from('itp_cost_items')
-        .select('*')
-        .eq('cost_type', 'labor'),
-
-      supabase.from('itp_settings')
-        .select('hourly_labor_rate')
-        .maybeSingle()
+      supabase.from('products').select('id, name, code, production_type').order('name'),
+      supabase.from('product_variants').select('*'),
+      supabase.from('raw_materials').select('*').eq('is_active', true),
+      supabase.from('product_bom_items').select('*'),
+      supabase.from('itp_settings').select('hourly_labor_rate').maybeSingle(),
+      supabase.from('itp_cost_items').select('*').neq('cost_type', 'labor'),
+      supabase.from('itp_equipment').select('*').eq('is_active', true).eq('include_in_itp', true),
+      supabase.from('itp_equipment_items').select('*'),
+      supabase.from('itp_variant_cost_calculation').select('*')
     ]);
+
+    const results = [
+      productsRes, variantsRes, materialsRes, recipesRes,
+      settingsRes, costItemsRes, equipmentRes,
+      equipmentLinksRes, calculationsRes
+    ];
+
+    const failed = results.find(result => result.error);
+    if (failed) throw failed.error;
+
+    setProducts(productsRes.data || []);
+    setVariants(variantsRes.data || []);
+    setMaterials(materialsRes.data || []);
+    setRecipes(recipesRes.data || []);
+    setHourlyLaborRate(Number(settingsRes.data?.hourly_labor_rate || 15));
+    setCostItems(costItemsRes.data || []);
+    setEquipment(equipmentRes.data || []);
+    setEquipmentLinks(equipmentLinksRes.data || []);
+    setCalculations(calculationsRes.data || []);
+
+  } catch (err) {
+    console.error('Erro ao carregar dados do ITP:', err);
+    setError(err.message || 'Não foi possível carregar os dados do ITP.');
+  } finally {
+    setLoading(false);
+  }
+};
+
 
     const failed = [
       productsResult.error,
