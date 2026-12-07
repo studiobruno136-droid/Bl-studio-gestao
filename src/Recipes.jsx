@@ -1,7 +1,8 @@
+
 import React, { useEffect, useMemo, useState } from 'react';
 import { supabase } from './supabase';
 import {
-  BookOpen, Plus, RefreshCw, Save, Trash2, Package,
+  Plus, RefreshCw, Save, Trash2, Package,
   AlertCircle, CheckCircle2, TrendingUp, Calculator
 } from 'lucide-react';
 
@@ -10,17 +11,24 @@ export default function Recipes({ notify }) {
   const [variants, setVariants] = useState([]);
   const [materials, setMaterials] = useState([]);
   const [recipes, setRecipes] = useState([]);
+  const [profiles, setProfiles] = useState([]);
   const [costItems, setCostItems] = useState([]);
+  const [equipment, setEquipment] = useState([]);
+  const [equipmentLinks, setEquipmentLinks] = useState([]);
+  const [calculations, setCalculations] = useState([]);
   const [hourlyLaborRate, setHourlyLaborRate] = useState(15);
-  const [laborEditing, setLaborEditing] = useState({});
+
   const [selectedProduct, setSelectedProduct] = useState('');
   const [selectedVariant, setSelectedVariant] = useState('');
   const [selectedMaterial, setSelectedMaterial] = useState('');
   const [quantity, setQuantity] = useState('1');
   const [marginInput, setMarginInput] = useState('30');
+  const [productionTime, setProductionTime] = useState('0');
+  const [batchQuantity, setBatchQuantity] = useState('1');
+
+  const [editing, setEditing] = useState({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [editing, setEditing] = useState({});
   const [error, setError] = useState('');
 
   const message = (text, type = 'success') => {
@@ -33,111 +41,97 @@ export default function Recipes({ notify }) {
     currency: 'BRL'
   });
 
- 
-const loadData = async () => {
-  try {
-    setLoading(true);
-    setError('');
+  const loadData = async () => {
+    try {
+      setLoading(true);
+      setError('');
 
-    const [
-      productsRes,
-      variantsRes,
-      materialsRes,
-      recipesRes,
-      settingsRes,
-      costItemsRes,
-      equipmentRes,
-      equipmentLinksRes,
-      calculationsRes
-    ] = await Promise.all([
-      supabase.from('products').select('id, name, code, production_type').order('name'),
-      supabase.from('product_variants').select('*'),
-      supabase.from('raw_materials').select('*').eq('is_active', true),
-      supabase.from('product_bom_items').select('*'),
-      supabase.from('itp_settings').select('hourly_labor_rate').maybeSingle(),
-      supabase.from('itp_cost_items').select('*').neq('cost_type', 'labor'),
-      supabase.from('itp_equipment').select('*').eq('is_active', true).eq('include_in_itp', true),
-      supabase.from('itp_equipment_items').select('*'),
-      supabase.from('itp_variant_cost_calculation').select('*')
-    ]);
+      const [
+        productsRes,
+        variantsRes,
+        materialsRes,
+        recipesRes,
+        settingsRes,
+        profilesRes,
+        costItemsRes,
+        equipmentRes,
+        equipmentLinksRes,
+        calculationsRes
+      ] = await Promise.all([
+        supabase.from('products')
+          .select('id, name, code, production_type')
+          .order('name'),
+        supabase.from('product_variants').select('*'),
+        supabase.from('raw_materials')
+          .select('*')
+          .eq('is_active', true),
+        supabase.from('product_bom_items').select('*'),
+        supabase.from('itp_settings')
+          .select('hourly_labor_rate')
+          .maybeSingle(),
+        supabase.from('itp_profiles').select('*'),
+        supabase.from('itp_cost_items')
+          .select('*')
+          .neq('cost_type', 'labor'),
+        supabase.from('itp_equipment')
+          .select('*')
+          .eq('is_active', true)
+          .eq('include_in_itp', true),
+        supabase.from('itp_equipment_items').select('*'),
+        supabase.from('itp_variant_cost_calculation').select('*')
+      ]);
 
-    const results = [
-      productsRes, variantsRes, materialsRes, recipesRes,
-      settingsRes, costItemsRes, equipmentRes,
-      equipmentLinksRes, calculationsRes
-    ];
+      const results = [
+        productsRes, variantsRes, materialsRes, recipesRes,
+        settingsRes, profilesRes, costItemsRes, equipmentRes,
+        equipmentLinksRes, calculationsRes
+      ];
 
-    const failed = results.find(result => result.error);
-    if (failed) throw failed.error;
+      const failed = results.find(result => result.error);
+      if (failed) throw failed.error;
 
-    setProducts(productsRes.data || []);
-    setVariants(variantsRes.data || []);
-    setMaterials(materialsRes.data || []);
-    setRecipes(recipesRes.data || []);
-    setHourlyLaborRate(Number(settingsRes.data?.hourly_labor_rate || 15));
-    setCostItems(costItemsRes.data || []);
-    setEquipment(equipmentRes.data || []);
-    setEquipmentLinks(equipmentLinksRes.data || []);
-    setCalculations(calculationsRes.data || []);
+      const productRows = productsRes.data || [];
+      const variantRows = variantsRes.data || [];
 
-  } catch (err) {
-    console.error('Erro ao carregar dados do ITP:', err);
-    setError(err.message || 'Não foi possível carregar os dados do ITP.');
-  } finally {
-    setLoading(false);
-  }
-};
+      setProducts(productRows);
+      setVariants(variantRows);
+      setMaterials(materialsRes.data || []);
+      setRecipes(recipesRes.data || []);
+      setHourlyLaborRate(Number(settingsRes.data?.hourly_labor_rate ?? 15));
+      setProfiles(profilesRes.data || []);
+      setCostItems(costItemsRes.data || []);
+      setEquipment(equipmentRes.data || []);
+      setEquipmentLinks(equipmentLinksRes.data || []);
+      setCalculations(calculationsRes.data || []);
 
+      if (!selectedProduct && productRows.length) {
+        const firstProduct = productRows[0];
+        setSelectedProduct(firstProduct.id);
 
-    const failed = [
-      productsResult.error,
-      variantsResult.error,
-      materialsResult.error,
-      recipesResult.error,
-      costItemsResult.error,
-      settingsResult.error
-    ].find(Boolean);
-
-    if (failed) {
-      setError(failed.message || 'Não foi possível carregar os dados.');
-      setLoading(false);
-      return;
-    }
-
-    const productRows = productsResult.data || [];
-    const variantRows = variantsResult.data || [];
-
-    setProducts(productRows);
-    setVariants(variantRows);
-    setMaterials(materialsResult.data || []);
-    setRecipes(recipesResult.data || []);
-    setCostItems(costItemsResult.data || []);
-    setHourlyLaborRate(Number(settingsResult.data?.hourly_labor_rate ?? 15));
-
-    if (!selectedProduct && productRows.length) {
-      setSelectedProduct(productRows[0].id);
-
-      const firstVariant = variantRows.find(
-        v => v.product_id === productRows[0].id
-      );
-
-      if (firstVariant) setSelectedVariant(firstVariant.id);
-    } else if (selectedProduct) {
-      const currentVariant = variantRows.find(
-        v => v.id === selectedVariant &&
-        v.product_id === selectedProduct
-      );
-
-      if (!currentVariant) {
         const firstVariant = variantRows.find(
-          v => v.product_id === selectedProduct
+          v => v.product_id === firstProduct.id
         );
 
         setSelectedVariant(firstVariant?.id || '');
-      }
-    }
+      } else if (selectedProduct) {
+        const validVariant = variantRows.find(
+          v => v.id === selectedVariant &&
+          v.product_id === selectedProduct
+        );
 
-    setLoading(false);
+        if (!validVariant) {
+          const firstVariant = variantRows.find(
+            v => v.product_id === selectedProduct
+          );
+          setSelectedVariant(firstVariant?.id || '');
+        }
+      }
+    } catch (err) {
+      console.error('Erro ao carregar ITP:', err);
+      setError(err.message || 'Não foi possível carregar os dados do ITP.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -149,21 +143,41 @@ const loadData = async () => {
     [variants, selectedProduct]
   );
 
-  const currentVariant = variants.find(
-    v => v.id === selectedVariant
+  const currentVariant = variants.find(v => v.id === selectedVariant);
+
+  const currentProfile = profiles.find(
+    p => p.id === currentVariant?.itp_profile_id
   );
+
+  const currentProfileId = currentProfile?.id || '';
 
   const currentRecipe = recipes.filter(
     r => r.variant_id === selectedVariant
   );
 
+  const currentCalculation = calculations.find(
+    c => c.variant_id === selectedVariant
+  );
+
+  const currentCostItems = costItems.filter(
+    item => item.itp_profile_id === currentProfileId
+  );
+
+  const currentEquipmentLinks = equipmentLinks.filter(
+    item => item.itp_profile_id === currentProfileId
+  );
+
+  const currentEquipment = currentEquipmentLinks
+    .filter(link => link.include_in_itp !== false)
+    .map(link => ({
+      ...link,
+      equipment: equipment.find(e => e.id === link.equipment_id)
+    }))
+    .filter(item => item.equipment);
+
   const materialById = useMemo(() => {
     const map = {};
-
-    materials.forEach(m => {
-      map[m.id] = m;
-    });
-
+    materials.forEach(m => { map[m.id] = m; });
     return map;
   }, [materials]);
 
@@ -173,7 +187,6 @@ const loadData = async () => {
 
   const variantLabel = variant => {
     if (!variant) return '';
-
     return [
       variant.sku,
       variant.size,
@@ -193,59 +206,35 @@ const loadData = async () => {
       !Number.isFinite(amount) ||
       price < 0 ||
       amount <= 0
-    ) {
-      return null;
-    }
+    ) return null;
 
     return price / amount;
   };
 
-  const costCalculation = useMemo(() => {
-    let total = 0;
-    let incomplete = false;
+  const materialCost = currentRecipe.reduce((total, item) => {
+    const unitCost = getMaterialUnitCost(
+      materialById[item.raw_material_id]
+    );
 
-    currentRecipe.forEach(item => {
-      const material = materialById[item.raw_material_id];
-      const unitCost = getMaterialUnitCost(material);
+    if (unitCost === null) return total;
 
-      if (unitCost === null) {
-        incomplete = true;
-        return;
-      }
-
-      total += Number(item.quantity_required || 0) * unitCost;
-    });
-
-    return {
-      total,
-      incomplete,
-      count: currentRecipe.length
-    };
-  }, [currentRecipe, materialById]);
-
-  const currentProfileId = currentVariant?.itp_profile_id || '';
-  const currentLaborItems = costItems.filter(
-    item => item.itp_profile_id === currentProfileId
-  );
-
-  const laborCost = currentLaborItems.reduce((total, item) => {
-    const minutes = Number(item.duration_minutes || 0);
-    const rate = Number(item.hourly_rate ?? hourlyLaborRate ?? 0);
-
-    if (item.calculation_method === 'per_hour') {
-      return total + (minutes / 60) * rate;
-    }
-
-    return total + Number(item.quantity || 0) * Number(item.unit_cost || 0);
+    return total + Number(item.quantity_required || 0) * unitCost;
   }, 0);
 
-  const currentCost = costCalculation.total + laborCost;
+  const profileTime = Number(currentProfile?.production_time_minutes || 0);
+  const profileBatch = Number(currentProfile?.production_batch_quantity || 1);
+
+  const laborCost = profileBatch > 0
+    ? (profileTime / profileBatch / 60) * hourlyLaborRate
+    : 0;
+
+  const currentCost = Number(currentCalculation?.total_unit_cost ?? 0);
 
   const frozenCost = currentVariant?.itp_unit_cost != null
     ? Number(currentVariant.itp_unit_cost)
     : null;
 
-  const minimumMargin = Number(marginInput.replace(',', '.'));
+  const minimumMargin = Number(String(marginInput).replace(',', '.'));
 
   const currentPrice = Number(currentVariant?.retail_price || 0);
 
@@ -265,21 +254,32 @@ const loadData = async () => {
     currentCost > frozenCost + 0.000001;
 
   useEffect(() => {
-    if (currentVariant) {
-      setMarginInput(
-        currentVariant.itp_min_margin != null
-          ? String(currentVariant.itp_min_margin)
-          : '30'
-      );
-    }
-  }, [selectedVariant, currentVariant?.itp_min_margin]);
+    if (!currentVariant) return;
+
+    setMarginInput(
+      currentProfile?.min_margin != null
+        ? String(currentProfile.min_margin)
+        : '30'
+    );
+
+    setProductionTime(String(
+      currentProfile?.production_time_minutes ?? 0
+    ));
+
+    setBatchQuantity(String(
+      currentProfile?.production_batch_quantity ?? 1
+    ));
+  }, [
+    selectedVariant,
+    currentProfile?.min_margin,
+    currentProfile?.production_time_minutes,
+    currentProfile?.production_batch_quantity
+  ]);
 
   const handleProductChange = productId => {
     setSelectedProduct(productId);
 
-    const first = variants.find(
-      v => v.product_id === productId
-    );
+    const first = variants.find(v => v.product_id === productId);
 
     setSelectedVariant(first?.id || '');
     setSelectedMaterial('');
@@ -322,15 +322,12 @@ const loadData = async () => {
 
     setSaving(false);
 
-    if (saveError) {
-      return message(saveError.message, 'error');
-    }
+    if (saveError) return message(saveError.message, 'error');
 
     setSelectedMaterial('');
     setQuantity('1');
 
     await loadData();
-
     message('Matéria-prima adicionada à receita.');
   };
 
@@ -352,9 +349,7 @@ const loadData = async () => {
 
     setSaving(false);
 
-    if (updateError) {
-      return message(updateError.message, 'error');
-    }
+    if (updateError) return message(updateError.message, 'error');
 
     setEditing(prev => {
       const next = { ...prev };
@@ -363,7 +358,6 @@ const loadData = async () => {
     });
 
     await loadData();
-
     message('Quantidade atualizada.');
   };
 
@@ -381,40 +375,50 @@ const loadData = async () => {
 
     setSaving(false);
 
-    if (deleteError) {
-      return message(deleteError.message, 'error');
-    }
+    if (deleteError) return message(deleteError.message, 'error');
 
     await loadData();
-
     message('Matéria-prima removida da receita.');
   };
 
-  const updateLaborDuration = async itemId => {
-    const rawValue = String(laborEditing[itemId] ?? '').replace(',', '.');
-    const minutes = Number(rawValue);
+  const saveProfileSettings = async () => {
+    if (!currentProfileId) {
+      return message('Esta variação não possui ficha técnica vinculada.', 'error');
+    }
 
-    if (!Number.isFinite(minutes) || minutes < 0) {
-      return message('Informe um tempo válido, igual ou maior que zero.', 'error');
+    const time = Number(String(productionTime).replace(',', '.'));
+    const batch = Number(String(batchQuantity).replace(',', '.'));
+    const margin = Number(String(marginInput).replace(',', '.'));
+
+    if (!Number.isFinite(time) || time < 0) {
+      return message('Informe um tempo de produção válido.', 'error');
+    }
+
+    if (!Number.isFinite(batch) || batch <= 0) {
+      return message('A quantidade do lote deve ser maior que zero.', 'error');
+    }
+
+    if (!Number.isFinite(margin) || margin < 0 || margin >= 100) {
+      return message('A margem deve estar entre 0% e 99,99%.', 'error');
     }
 
     setSaving(true);
+
     const { error: updateError } = await supabase
-      .from('itp_cost_items')
-      .update({ duration_minutes: minutes })
-      .eq('id', itemId);
+      .from('itp_profiles')
+      .update({
+        production_time_minutes: time,
+        production_batch_quantity: batch,
+        min_margin: margin
+      })
+      .eq('id', currentProfileId);
+
     setSaving(false);
 
     if (updateError) return message(updateError.message, 'error');
 
-    setLaborEditing(prev => {
-      const next = { ...prev };
-      delete next[itemId];
-      return next;
-    });
-
     await loadData();
-    message('Tempo da etapa atualizado.');
+    message('Tempo de produção e margem atualizados.');
   };
 
   const saveITP = async () => {
@@ -422,15 +426,8 @@ const loadData = async () => {
       return message('Selecione uma variação.', 'error');
     }
 
-    if (!currentRecipe.length) {
-      return message('Cadastre os materiais da receita antes de salvar o ITP.', 'error');
-    }
-
-    if (costCalculation.incomplete) {
-      return message(
-        'Preencha o preço e a quantidade da embalagem de todas as matérias-primas.',
-        'error'
-      );
+    if (!currentProfileId) {
+      return message('Esta variação não possui ficha técnica vinculada.', 'error');
     }
 
     const margin = Number(String(marginInput).replace(',', '.'));
@@ -441,24 +438,30 @@ const loadData = async () => {
 
     setSaving(true);
 
-    const { error: saveError } = await supabase
+    const { error: updateError } = await supabase
+      .from('itp_profiles')
+      .update({ min_margin: margin })
+      .eq('id', currentProfileId);
+
+    if (updateError) {
+      setSaving(false);
+      return message(updateError.message, 'error');
+    }
+
+    const { error: frozenError } = await supabase
       .from('product_variants')
       .update({
         itp_unit_cost: currentCost,
-        itp_min_margin: margin,
         itp_updated_at: new Date().toISOString()
       })
       .eq('id', selectedVariant);
 
     setSaving(false);
 
-    if (saveError) {
-      return message(saveError.message, 'error');
-    }
+    if (frozenError) return message(frozenError.message, 'error');
 
     await loadData();
-
-    message('ITP atualizado. O custo técnico foi congelado.');
+    message('ITP atualizado com sucesso.');
   };
 
   const styles = {
@@ -484,10 +487,7 @@ const loadData = async () => {
       gap: 10,
       color: '#202033'
     },
-    muted: {
-      color: '#626276',
-      fontSize: 13
-    },
+    muted: { color: '#626276', fontSize: 13 },
     panel: {
       background: '#fff',
       color: '#202033',
@@ -530,10 +530,7 @@ const loadData = async () => {
       cursor: 'pointer',
       fontWeight: 600
     },
-    primary: {
-      background: '#6d4aff',
-      color: '#fff'
-    },
+    primary: { background: '#6d4aff', color: '#fff' },
     secondary: {
       background: '#eeeef5',
       color: '#303044',
@@ -556,9 +553,7 @@ const loadData = async () => {
       gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
       gap: 14
     },
-    tableWrap: {
-      overflowX: 'auto'
-    },
+    tableWrap: { overflowX: 'auto' },
     table: {
       width: '100%',
       borderCollapse: 'collapse',
@@ -640,7 +635,6 @@ const loadData = async () => {
         <div style={{ ...styles.grid, marginBottom: 16 }}>
           <div style={styles.field}>
             <label style={styles.label}>Produto</label>
-
             <select
               style={styles.input}
               value={selectedProduct}
@@ -648,7 +642,6 @@ const loadData = async () => {
               disabled={loading}
             >
               <option value="">Selecione um produto</option>
-
               {products.map(p => (
                 <option key={p.id} value={p.id}>
                   {p.code ? `${p.code} - ` : ''}{p.name}
@@ -659,7 +652,6 @@ const loadData = async () => {
 
           <div style={styles.field}>
             <label style={styles.label}>Variação / acabamento</label>
-
             <select
               style={styles.input}
               value={selectedVariant}
@@ -670,7 +662,6 @@ const loadData = async () => {
               disabled={!productVariants.length}
             >
               <option value="">Selecione uma variação</option>
-
               {productVariants.map(v => (
                 <option key={v.id} value={v.id}>
                   {variantLabel(v)}
@@ -703,7 +694,6 @@ const loadData = async () => {
                 {variantLabel(currentVariant)}
               </div>
             </div>
-
             <span style={{
               fontSize: 12,
               color: '#176b43',
@@ -712,7 +702,7 @@ const loadData = async () => {
               gap: 5,
               fontWeight: 600
             }}>
-              <CheckCircle2 size={15} /> Receita por 1 unidade
+              <CheckCircle2 size={15} /> Ficha técnica selecionada
             </span>
           </div>
         )}
@@ -721,10 +711,7 @@ const loadData = async () => {
       {selectedVariant && (
         <>
           <section style={styles.panel}>
-            <h2 style={{
-              margin: '0 0 14px',
-              fontSize: 17
-            }}>
+            <h2 style={{ margin: '0 0 14px', fontSize: 17 }}>
               Composição da produção
             </h2>
 
@@ -735,19 +722,14 @@ const loadData = async () => {
               </div>
             ) : (
               <div style={{ ...styles.grid, alignItems: 'end' }}>
-                <div style={{
-                  ...styles.field,
-                  gridColumn: 'span 2'
-                }}>
+                <div style={{ ...styles.field, gridColumn: 'span 2' }}>
                   <label style={styles.label}>Matéria-prima</label>
-
                   <select
                     style={styles.input}
                     value={selectedMaterial}
                     onChange={e => setSelectedMaterial(e.target.value)}
                   >
                     <option value="">Selecione um material</option>
-
                     {availableMaterials.map(m => (
                       <option key={m.id} value={m.id}>
                         {m.name} ({m.unit || 'unidade'})
@@ -758,9 +740,8 @@ const loadData = async () => {
 
                 <div style={styles.field}>
                   <label style={styles.label}>
-                    Quantidade por quadro
+                    Quantidade por unidade
                   </label>
-
                   <input
                     style={styles.input}
                     type="number"
@@ -793,25 +774,17 @@ const loadData = async () => {
               <h2 style={{ margin: 0, fontSize: 17 }}>
                 Materiais desta receita
               </h2>
-
               <span style={styles.muted}>
                 {currentRecipe.length} material(is)
               </span>
             </div>
 
-            {loading ? (
-              <div style={styles.muted}>Carregando receita...</div>
-            ) : currentRecipe.length === 0 ? (
-              <div style={{
-                textAlign: 'center',
-                padding: '30px 12px'
-              }}>
+            {currentRecipe.length === 0 ? (
+              <div style={{ textAlign: 'center', padding: '25px 12px' }}>
                 <Package size={32} color="#77778b" />
-
                 <div style={{ fontWeight: 600, marginTop: 8 }}>
                   Receita ainda não cadastrada
                 </div>
-
                 <div style={styles.muted}>
                   Adicione os materiais usados para produzir esta variação.
                 </div>
@@ -826,15 +799,11 @@ const loadData = async () => {
                       <th style={styles.th}>Unidade</th>
                       <th style={styles.th}>Custo unitário</th>
                       <th style={styles.th}>Custo utilizado</th>
-                      <th style={{
-                        ...styles.th,
-                        textAlign: 'right'
-                      }}>
+                      <th style={{ ...styles.th, textAlign: 'right' }}>
                         Ações
                       </th>
                     </tr>
                   </thead>
-
                   <tbody>
                     {currentRecipe.map(item => {
                       const material = materialById[item.raw_material_id];
@@ -842,27 +811,19 @@ const loadData = async () => {
                       const usedCost = unitCost === null
                         ? null
                         : Number(item.quantity_required) * unitCost;
-
                       const isEditing = Object.prototype.hasOwnProperty.call(
-                        editing,
-                        item.id
+                        editing, item.id
                       );
 
                       return (
                         <tr key={item.id}>
                           <td style={styles.td}>
-                            <div style={{ fontWeight: 600 }}>
-                              {material?.name || 'Material não encontrado'}
-                            </div>
+                            {material?.name || 'Material não encontrado'}
                           </td>
-
                           <td style={styles.td}>
                             {isEditing ? (
                               <input
-                                style={{
-                                  ...styles.input,
-                                  maxWidth: 110
-                                }}
+                                style={{ ...styles.input, maxWidth: 110 }}
                                 type="number"
                                 min="0.0001"
                                 step="any"
@@ -874,23 +835,13 @@ const loadData = async () => {
                               />
                             ) : item.quantity_required}
                           </td>
-
+                          <td style={styles.td}>{material?.unit || '—'}</td>
                           <td style={styles.td}>
-                            {material?.unit || '—'}
+                            {unitCost === null ? 'Não cadastrado' : money(unitCost)}
                           </td>
-
                           <td style={styles.td}>
-                            {unitCost === null
-                              ? 'Custo não cadastrado'
-                              : money(unitCost)}
+                            {usedCost === null ? '—' : money(usedCost)}
                           </td>
-
-                          <td style={styles.td}>
-                            {usedCost === null
-                              ? '—'
-                              : money(usedCost)}
-                          </td>
-
                           <td style={{
                             ...styles.td,
                             textAlign: 'right',
@@ -907,11 +858,9 @@ const loadData = async () => {
                                   }}
                                   onClick={() => updateRecipeQuantity(item.id)}
                                   disabled={saving}
-                                  title="Salvar quantidade"
                                 >
                                   <Save size={15} />
                                 </button>
-
                                 <button
                                   style={{
                                     ...styles.button,
@@ -945,7 +894,6 @@ const loadData = async () => {
                                 >
                                   Editar
                                 </button>
-
                                 <button
                                   style={{
                                     ...styles.button,
@@ -956,7 +904,6 @@ const loadData = async () => {
                                   }}
                                   onClick={() => removeRecipeItem(item.id)}
                                   disabled={saving}
-                                  title="Remover da receita"
                                 >
                                   <Trash2 size={15} />
                                 </button>
@@ -973,165 +920,183 @@ const loadData = async () => {
           </section>
 
           <section style={styles.panel}>
-            <div style={{ ...styles.row, marginBottom: 12 }}>
-              <h2 style={{ margin: 0, fontSize: 17 }}>
-                Etapas de produção e mão de obra
-              </h2>
-              <span style={styles.muted}>Valor por hora: {money(hourlyLaborRate)}</span>
-            </div>
+            <h2 style={{ margin: '0 0 14px', fontSize: 17 }}>
+              Tempo total de produção e mão de obra
+            </h2>
 
             {!currentProfileId ? (
               <div style={styles.alert}>
                 <AlertCircle size={18} />
                 Esta variação ainda não está vinculada a uma ficha técnica.
               </div>
-            ) : currentLaborItems.length === 0 ? (
-              <div style={styles.alert}>
-                <AlertCircle size={18} />
-                Nenhuma etapa de mão de obra encontrada para esta ficha técnica.
-              </div>
             ) : (
               <>
-                <div style={styles.tableWrap}>
-                  <table style={styles.table}>
-                    <thead>
-                      <tr>
-                        <th style={styles.th}>Etapa</th>
-                        <th style={styles.th}>Tempo (minutos)</th>
-                        <th style={styles.th}>Custo da etapa</th>
-                        <th style={{ ...styles.th, textAlign: 'right' }}>Ação</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {currentLaborItems.map(item => {
-                        const isEditing = Object.prototype.hasOwnProperty.call(laborEditing, item.id);
-                        const minutes = Number(item.duration_minutes || 0);
-                        const rate = Number(item.hourly_rate ?? hourlyLaborRate ?? 0);
-                        const itemLaborCost = item.calculation_method === 'per_hour'
-                          ? (minutes / 60) * rate
-                          : Number(item.quantity || 0) * Number(item.unit_cost || 0);
+                <div style={styles.grid}>
+                  <div style={styles.field}>
+                    <label style={styles.label}>
+                      Tempo total de produção (minutos)
+                    </label>
+                    <input
+                      style={styles.input}
+                      type="number"
+                      min="0"
+                      step="0.1"
+                      value={productionTime}
+                      onChange={e => setProductionTime(e.target.value)}
+                    />
+                  </div>
 
-                        return (
-                          <tr key={item.id}>
-                            <td style={styles.td}>
-                              <div style={{ fontWeight: 600 }}>{item.description}</div>
-                            </td>
-                            <td style={styles.td}>
-                              {isEditing ? (
-                                <input
-                                  style={{ ...styles.input, maxWidth: 130 }}
-                                  type="number"
-                                  min="0"
-                                  step="0.1"
-                                  value={laborEditing[item.id]}
-                                  onChange={e => setLaborEditing(prev => ({
-                                    ...prev,
-                                    [item.id]: e.target.value
-                                  }))}
-                                />
-                              ) : `${minutes.toLocaleString('pt-BR')} min`}
-                            </td>
-                            <td style={styles.td}>{money(itemLaborCost)}</td>
-                            <td style={{ ...styles.td, textAlign: 'right', whiteSpace: 'nowrap' }}>
-                              {isEditing ? (
-                                <>
-                                  <button
-                                    style={{ ...styles.button, ...styles.primary, minHeight: 34, padding: '6px 9px' }}
-                                    onClick={() => updateLaborDuration(item.id)}
-                                    disabled={saving}
-                                    title="Salvar tempo"
-                                  >
-                                    <Save size={15} />
-                                  </button>
-                                  <button
-                                    style={{ ...styles.button, ...styles.secondary, minHeight: 34, padding: '6px 9px', marginLeft: 5 }}
-                                    onClick={() => setLaborEditing(prev => {
-                                      const next = { ...prev };
-                                      delete next[item.id];
-                                      return next;
-                                    })}
-                                    disabled={saving}
-                                  >
-                                    Cancelar
-                                  </button>
-                                </>
-                              ) : (
-                                <button
-                                  style={{ ...styles.button, ...styles.secondary, minHeight: 34, padding: '6px 9px' }}
-                                  onClick={() => setLaborEditing(prev => ({
-                                    ...prev,
-                                    [item.id]: String(minutes)
-                                  }))}
-                                >
-                                  Editar tempo
-                                </button>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                  <div style={styles.field}>
+                    <label style={styles.label}>
+                      Quantidade produzida nesse tempo
+                    </label>
+                    <input
+                      style={styles.input}
+                      type="number"
+                      min="1"
+                      step="1"
+                      value={batchQuantity}
+                      onChange={e => setBatchQuantity(e.target.value)}
+                    />
+                  </div>
+
+                  <div style={styles.metric}>
+                    <div style={styles.metricLabel}>
+                      Valor da mão de obra por hora
+                    </div>
+                    <div style={styles.metricValue}>
+                      {money(hourlyLaborRate)}
+                    </div>
+                  </div>
+
+                  <div style={styles.metric}>
+                    <div style={styles.metricLabel}>
+                      Tempo médio por unidade
+                    </div>
+                    <div style={styles.metricValue}>
+                      {Number(batchQuantity) > 0
+                        ? `${(Number(productionTime) / Number(batchQuantity)).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} min`
+                        : '—'}
+                    </div>
+                  </div>
                 </div>
-                <div style={{ ...styles.row, marginTop: 12 }}>
+
+                <div style={{ ...styles.row, marginTop: 14 }}>
                   <span style={styles.muted}>
-                    Tempo total: {currentLaborItems.reduce(
-                      (sum, item) => sum + Number(item.duration_minutes || 0), 0
-                    ).toLocaleString('pt-BR')} minutos
+                    Custo estimado de mão de obra por unidade: {money(laborCost)}
                   </span>
-                  <strong>Custo total da mão de obra: {money(laborCost)}</strong>
+                  <button
+                    style={{ ...styles.button, ...styles.primary }}
+                    onClick={saveProfileSettings}
+                    disabled={saving}
+                  >
+                    <Save size={16} /> Salvar tempo e margem
+                  </button>
                 </div>
               </>
             )}
           </section>
 
           <section style={styles.panel}>
-            <h2 style={{
-              margin: '0 0 16px',
-              fontSize: 18,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8
-            }}>
-              <Calculator size={20} />
-              Análise técnica e financeira
+            <h2 style={{ margin: '0 0 14px', fontSize: 17 }}>
+              Equipamentos vinculados
+            </h2>
+
+            {!currentProfileId || currentEquipment.length === 0 ? (
+              <div style={styles.muted}>
+                Nenhum equipamento incluído nesta ficha técnica.
+              </div>
+            ) : (
+              <div style={styles.tableWrap}>
+                <table style={styles.table}>
+                  <thead>
+                    <tr>
+                      <th style={styles.th}>Equipamento</th>
+                      <th style={styles.th}>Energia</th>
+                      <th style={styles.th}>Manutenção</th>
+                      <th style={styles.th}>Depreciação</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {currentEquipment.map(link => (
+                      <tr key={link.id}>
+                        <td style={styles.td}>
+                          {link.equipment.name}
+                        </td>
+                        <td style={styles.td}>
+                          {link.include_energy ? 'Incluída' : 'Não incluída'}
+                        </td>
+                        <td style={styles.td}>
+                          {link.include_maintenance ? 'Incluída' : 'Não incluída'}
+                        </td>
+                        <td style={styles.td}>
+                          {link.include_depreciation ? 'Incluída' : 'Não incluída'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          <section style={styles.panel}>
+            <h2 style={{ margin: '0 0 16px', fontSize: 18 }}>
+              <Calculator size={20} /> Análise técnica e financeira
             </h2>
 
             <div style={styles.grid}>
               <div style={styles.metric}>
-                <div style={styles.metricLabel}>
-                  Custo total de produção
-                </div>
+                <div style={styles.metricLabel}>Materiais por unidade</div>
                 <div style={styles.metricValue}>
-                  {money(currentCost)}
-                </div>
-                <div style={{ ...styles.muted, marginTop: 5 }}>
-                  Materiais: {money(costCalculation.total)} · Mão de obra: {money(laborCost)}
+                  {money(currentCalculation?.material_cost ?? materialCost)}
                 </div>
               </div>
 
               <div style={styles.metric}>
-                <div style={styles.metricLabel}>
-                  Custo técnico congelado
+                <div style={styles.metricLabel}>Mão de obra por unidade</div>
+                <div style={styles.metricValue}>
+                  {money(currentCalculation?.labor_cost ?? laborCost)}
                 </div>
+              </div>
+
+              <div style={styles.metric}>
+                <div style={styles.metricLabel}>Equipamentos por unidade</div>
+                <div style={styles.metricValue}>
+                  {money(currentCalculation?.equipment_cost ?? 0)}
+                </div>
+              </div>
+
+              <div style={styles.metric}>
+                <div style={styles.metricLabel}>Custos adicionais por unidade</div>
+                <div style={styles.metricValue}>
+                  {money(currentCalculation?.additional_cost ?? 0)}
+                </div>
+              </div>
+
+              <div style={styles.metric}>
+                <div style={styles.metricLabel}>Custo total de produção</div>
+                <div style={styles.metricValue}>
+                  {money(currentCost)}
+                </div>
+              </div>
+
+              <div style={styles.metric}>
+                <div style={styles.metricLabel}>Custo técnico congelado</div>
                 <div style={styles.metricValue}>
                   {frozenCost === null ? 'Não definido' : money(frozenCost)}
                 </div>
               </div>
 
               <div style={styles.metric}>
-                <div style={styles.metricLabel}>
-                  Preço de venda atual
-                </div>
+                <div style={styles.metricLabel}>Preço de venda atual</div>
                 <div style={styles.metricValue}>
                   {money(currentPrice)}
                 </div>
               </div>
 
               <div style={styles.metric}>
-                <div style={styles.metricLabel}>
-                  Margem atual estimada
-                </div>
+                <div style={styles.metricLabel}>Margem atual estimada</div>
                 <div style={styles.metricValue}>
                   {currentMargin === null
                     ? '—'
@@ -1140,19 +1105,18 @@ const loadData = async () => {
               </div>
             </div>
 
-            {costCalculation.incomplete && (
+            {currentCalculation?.is_cost_complete === false && (
               <div style={{ ...styles.alert, marginTop: 15 }}>
                 <AlertCircle size={18} />
-                Existem matérias-primas sem preço ou quantidade de embalagem válida.
-                O custo total ainda está incompleto.
+                Existem dados de custo pendentes nesta ficha técnica.
+                Confira os materiais, equipamentos e custos adicionais.
               </div>
             )}
 
             {costIncreased && (
               <div style={{ ...styles.alert, marginTop: 15 }}>
                 <TrendingUp size={18} />
-                O custo atual dos materiais aumentou em relação ao custo técnico congelado.
-                Avalie a margem e o preço de venda.
+                O custo atual aumentou em relação ao custo técnico congelado.
               </div>
             )}
 
@@ -1172,9 +1136,8 @@ const loadData = async () => {
             }}>
               <div style={styles.field}>
                 <label style={styles.label}>
-                  Margem mínima desejada (%)
+                  Margem desejada sobre o preço de venda (%)
                 </label>
-
                 <input
                   style={styles.input}
                   type="number"
@@ -1187,48 +1150,38 @@ const loadData = async () => {
               </div>
 
               <div style={styles.metric}>
-                <div style={styles.metricLabel}>
-                  Preço sugerido para essa margem
-                </div>
-
+                <div style={styles.metricLabel}>Preço sugerido</div>
                 <div style={styles.metricValue}>
-                  {suggestedPrice === null || costCalculation.incomplete
+                  {suggestedPrice === null ||
+                    currentCalculation?.is_cost_complete === false
                     ? '—'
                     : money(suggestedPrice)}
                 </div>
               </div>
+
+              <div style={styles.metric}>
+                <div style={styles.metricLabel}>Lucro estimado no preço sugerido</div>
+                <div style={styles.metricValue}>
+                  {suggestedPrice === null
+                    ? '—'
+                    : money(suggestedPrice - currentCost)}
+                </div>
+              </div>
             </div>
 
-            <div style={{
-              ...styles.row,
-              marginTop: 18
-            }}>
+            <div style={{ ...styles.row, marginTop: 18 }}>
               <div style={styles.muted}>
-                Ao salvar, o custo atual será registrado como novo custo técnico.
-                O preço de venda não será alterado.
+                O preço de venda cadastrado no produto não será alterado.
               </div>
-
               <button
                 style={{ ...styles.button, ...styles.primary }}
                 onClick={saveITP}
-                disabled={
-                  saving ||
-                  loading ||
-                  !currentRecipe.length ||
-                  costCalculation.incomplete
-                }
+                disabled={saving || loading || !currentProfileId}
               >
                 <Save size={17} />
                 {saving ? 'Salvando...' : 'Salvar / atualizar ITP'}
               </button>
             </div>
-
-            {currentVariant?.itp_updated_at && (
-              <div style={{ ...styles.muted, marginTop: 12 }}>
-                Última atualização do ITP:{' '}
-                {new Date(currentVariant.itp_updated_at).toLocaleString('pt-BR')}
-              </div>
-            )}
           </section>
         </>
       )}
