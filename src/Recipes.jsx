@@ -828,8 +828,11 @@ const styles = {
           <div style={styles.field}>
             <label style={styles.label}>Produto</label>
 
-            <select
-              style={styles.input}
+           <select
+  style={{
+    ...styles.input,
+    color: '#bd94ff',
+  }}
               value={selectedProduct}
               onChange={e => handleProductChange(e.target.value)}
               disabled={loading}
