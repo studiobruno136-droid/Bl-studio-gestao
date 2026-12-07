@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from './supabase';
 import Products from './Productos';
+import Settings from './Settings';
 import Stock from './Stock';
 import Recipes from './Recipes';
 import Production from './Production';
