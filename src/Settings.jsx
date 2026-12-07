@@ -1,5 +1,6 @@
 
 import React, { useEffect, useState } from 'react';
+import './Settings.css';
 import {
   Building2,
   Printer,
