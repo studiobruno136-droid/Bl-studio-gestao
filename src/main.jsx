@@ -23,7 +23,7 @@ function App() {
   if (session?.user?.id) {
     console.log('ID DO USUÁRIO:', session.user.id);
   }
-}, [session]);
+}, [session]); 
   const [authReady, setAuthReady] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
