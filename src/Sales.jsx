@@ -66,10 +66,15 @@ export default function Sales() {
   const [selectedEvent, setSelectedEvent] = useState(null);
 
   const [openSession, setOpenSession] = useState(null);
+  const [closedSession, setClosedSession] = useState(null);
+  const [allowNewSession, setAllowNewSession] = useState(false);
+
   const [loadingSession, setLoadingSession] = useState(false);
   const [sessionError, setSessionError] = useState('');
+
   const [openingCash, setOpeningCash] = useState('');
   const [openingLoading, setOpeningLoading] = useState(false);
+  const [closingLoading, setClosingLoading] = useState(false);
 
   useEffect(() => {
     localStorage.setItem('bl_sales_mode', mode);
@@ -103,21 +108,24 @@ export default function Sales() {
   useEffect(() => {
     if (!selectedEvent?.id || mode !== 'event') {
       setOpenSession(null);
+      setClosedSession(null);
+      setAllowNewSession(false);
       return;
     }
 
-    async function loadOpenSession() {
+    async function loadSession() {
       setLoadingSession(true);
       setSessionError('');
       setOpenSession(null);
+      setClosedSession(null);
+      setAllowNewSession(false);
 
       const { data, error } = await supabase
         .from('sales_register_sessions')
         .select(
-          'id, event_id, session_date, opened_at, opening_cash, status'
+          'id, event_id, session_date, opened_at, closed_at, opening_cash, closing_cash_counted, status'
         )
         .eq('event_id', selectedEvent.id)
-        .eq('status', 'open')
         .order('opened_at', { ascending: false })
         .limit(1)
         .maybeSingle();
@@ -125,14 +133,16 @@ export default function Sales() {
       if (error) {
         console.error('Erro ao consultar caixa:', error);
         setSessionError('Não foi possível consultar o caixa deste evento.');
-      } else {
+      } else if (data?.status === 'open') {
         setOpenSession(data);
+      } else if (data?.status === 'closed') {
+        setClosedSession(data);
       }
 
       setLoadingSession(false);
     }
 
-    loadOpenSession();
+    loadSession();
   }, [selectedEvent?.id, mode]);
 
   async function handleOpenRegister(event) {
@@ -160,7 +170,7 @@ export default function Sales() {
         opening_cash: amount
       })
       .select(
-        'id, event_id, session_date, opened_at, opening_cash, status'
+        'id, event_id, session_date, opened_at, closed_at, opening_cash, closing_cash_counted, status'
       )
       .single();
 
@@ -178,10 +188,50 @@ export default function Sales() {
       }
     } else {
       setOpenSession(data);
+      setClosedSession(null);
+      setAllowNewSession(false);
       setOpeningCash('');
     }
 
     setOpeningLoading(false);
+  }
+
+  async function handleCloseRegister() {
+    if (!openSession?.id || closingLoading) return;
+
+    const confirmed = window.confirm(
+      'Deseja realmente confirmar o fechamento deste caixa?'
+    );
+
+    if (!confirmed) return;
+
+    setClosingLoading(true);
+    setSessionError('');
+
+    const { data, error } = await supabase
+      .from('sales_register_sessions')
+      .update({
+        status: 'closed'
+      })
+      .eq('id', openSession.id)
+      .eq('status', 'open')
+      .select(
+        'id, event_id, session_date, opened_at, closed_at, opening_cash, closing_cash_counted, status'
+      )
+      .single();
+
+    if (error) {
+      console.error('Erro ao fechar caixa:', error);
+      setSessionError(
+        error.message || 'Não foi possível fechar o caixa.'
+      );
+    } else {
+      setOpenSession(null);
+      setClosedSession(data);
+      setAllowNewSession(false);
+    }
+
+    setClosingLoading(false);
   }
 
   const isEvent = mode === 'event';
@@ -365,7 +415,7 @@ export default function Sales() {
                   <p className="sales-error">{sessionError}</p>
                 )}
 
-                {!loadingSession && !openSession && (
+                {!loadingSession && !openSession && !closedSession && (
                   <form onSubmit={handleOpenRegister}>
                     <p>
                       Não existe um caixa aberto para este evento.
@@ -421,7 +471,94 @@ export default function Sales() {
                     <small>
                       O caixa está vinculado ao evento selecionado.
                     </small>
+
+                    <button
+                      type="button"
+                      onClick={handleCloseRegister}
+                      disabled={closingLoading}
+                    >
+                      <LockKeyhole size={18} />
+                      {closingLoading
+                        ? 'Fechando caixa...'
+                        : 'Confirmar fechamento'}
+                    </button>
                   </div>
+                )}
+
+                {!loadingSession && closedSession && (
+                  <div className="sales-open-register">
+                    <h4>
+                      <LockKeyhole size={20} />
+                      CAIXA FECHADO
+                    </h4>
+
+                    <p>
+                      <Wallet size={17} />
+                      Valor inicial: {formatCurrency(closedSession.opening_cash)}
+                    </p>
+
+                    <p>
+                      <Clock size={17} />
+                      Abertura: {formatDateTime(closedSession.opened_at)}
+                    </p>
+
+                    <p>
+                      <Clock size={17} />
+                      Fechamento: {formatDateTime(closedSession.closed_at)}
+                    </p>
+
+                    <p>
+                      Data da sessão: {closedSession.session_date}
+                    </p>
+
+                    <small>
+                      Esta sessão foi encerrada e não pode ser reaberta.
+                    </small>
+
+                    {!allowNewSession && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAllowNewSession(true);
+                          setSessionError('');
+                        }}
+                      >
+                        <LockKeyhole size={18} />
+                        Abrir novo caixa
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {!loadingSession && closedSession && allowNewSession && (
+                  <form onSubmit={handleOpenRegister}>
+                    <p>
+                      Informe o dinheiro disponível no início da nova sessão.
+                    </p>
+
+                    <label htmlFor="openingCash">
+                      Dinheiro inicial do caixa (R$)
+                    </label>
+
+                    <input
+                      id="openingCash"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={openingCash}
+                      onChange={(event) => setOpeningCash(event.target.value)}
+                      placeholder="Ex.: 100,00"
+                      required
+                    />
+
+                    <button
+                      type="submit"
+                      disabled={openingLoading}
+                    >
+                      <LockKeyhole size={18} />
+                      {openingLoading ? 'Abrindo caixa...' : 'Abrir novo caixa'}
+                    </button>
+                  </form>
                 )}
               </div>
             )}
