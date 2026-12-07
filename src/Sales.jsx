@@ -120,31 +120,56 @@ export default function Sales() {
     localStorage.setItem('bl_sales_mode', mode);
   }, [mode]);
 
-  // Carrega os eventos cadastrados.
-  useEffect(() => {
-    if (mode !== 'event') return;
 
-    async function loadEvents() {
+// Carrega e atualiza automaticamente os eventos cadastrados.
+useEffect(() => {
+  if (mode !== 'event') return;
+
+  let firstLoad = true;
+
+  async function loadEvents() {
+    if (firstLoad) {
       setLoadingEvents(true);
-      setEventsError('');
-
-      const { data, error } = await supabase
-        .from('sales_events')
-        .select(EVENT_FIELDS)
-        .order('start_date', { ascending: false });
-
-      if (error) {
-        console.error('Erro ao carregar eventos:', error);
-        setEventsError('Não foi possível carregar os eventos.');
-      } else {
-        setEvents(data || []);
-      }
-
-      setLoadingEvents(false);
     }
 
-    loadEvents();
-  }, [mode]);
+    const { data, error } = await supabase
+      .from('sales_events')
+      .select(EVENT_FIELDS)
+      .order('start_date', { ascending: false });
+
+    if (error) {
+      console.error('Erro ao carregar eventos:', error);
+      setEventsError('Não foi possível atualizar os eventos.');
+    } else {
+      const updatedEvents = data || [];
+
+      setEvents(updatedEvents);
+      setEventsError('');
+
+      // Atualiza também o evento que estiver aberto na tela.
+      setSelectedEvent((current) => {
+        if (!current) return current;
+
+        return updatedEvents.find(
+          (item) => item.id === current.id
+        ) || current;
+      });
+    }
+
+    if (firstLoad) {
+      firstLoad = false;
+      setLoadingEvents(false);
+    }
+  }
+
+  loadEvents();
+
+  // Consulta novamente a cada 60 segundos.
+  const interval = setInterval(loadEvents, 60000);
+
+  return () => clearInterval(interval);
+}, [mode]);
+
 
   // Carrega todas as sessões do evento selecionado.
   useEffect(() => {
