@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from './supabase';
 import Products from './Productos';
+import Sales from './Sales';
 import Settings from './Settings';
 import Stock from './Stock';
 import Recipes from './Recipes';
@@ -26,7 +27,7 @@ function App() {
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
-  const [page, setPage] = useState('dashboard');
+  const [page, setPage] = useState('sales');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [toast, setToast] = useState('');
   const [installPrompt, setInstallPrompt] = useState(null);
@@ -150,10 +151,11 @@ function App() {
                     ? <Recipes notify={notify}/>
                     : page === 'production'
                       ? <Production notify={notify}/>
-                      : page === 'purchases'
-                        ? <Purchases notify={notify}/>
-                        : page === 'settings'
-                          ? <Settings />
+                     : page === 'purchases'
+  ? <Purchases notify={notify}/>
+  : page === 'sales'
+    ? <Sales />
+    : page === 'settings'
                           : <ModulePage page={page} />}
       </div>
     </main>
