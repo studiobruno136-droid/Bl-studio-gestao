@@ -135,7 +135,20 @@ export default function Recipes({ notify }) {
         calculationsRes
       ];
 
-     results.forEach((result, index) => {
+    const queryNames = [
+  'products',
+  'product_variants',
+  'raw_materials',
+  'product_bom_items',
+  'itp_settings',
+  'itp_profiles',
+  'itp_cost_items',
+  'itp_equipment',
+  'itp_equipment_items',
+  'itp_variant_cost_calculation'
+];
+
+results.forEach((result, index) => {
   if (result.error) {
     console.error(
       `Erro na consulta ${queryNames[index]}:`,
