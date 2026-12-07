@@ -7,7 +7,11 @@ import {
   SlidersHorizontal,
   ShieldCheck,
   History,
-  Save
+  Save,
+  Plus,
+  Pencil,
+  X,
+  Power
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from './supabase';
 
@@ -21,12 +25,35 @@ const initialCompany = {
   logo_url: ''
 };
 
+const initialEquipment = {
+  name: '',
+  model: '',
+  purchase_date: '',
+  acquisition_cost: '',
+  useful_life_hours: '',
+  power_watts: '',
+  is_operational: true,
+  include_in_itp: false,
+  notes: ''
+};
+
 export default function Settings() {
   const [activeSection, setActiveSection] = useState('empresa');
+
+  // Dados da empresa
   const [company, setCompany] = useState(initialCompany);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
+
+  // Equipamentos
+  const [equipment, setEquipment] = useState([]);
+  const [equipmentForm, setEquipmentForm] = useState(initialEquipment);
+  const [equipmentLoading, setEquipmentLoading] = useState(false);
+  const [equipmentSaving, setEquipmentSaving] = useState(false);
+  const [equipmentMessage, setEquipmentMessage] = useState('');
+  const [editingEquipmentId, setEditingEquipmentId] = useState(null);
+  const [showEquipmentForm, setShowEquipmentForm] = useState(false);
 
   const sections = [
     { id: 'empresa', label: 'Dados da empresa', icon: Building2 },
@@ -37,6 +64,7 @@ export default function Settings() {
     { id: 'historico', label: 'Histórico de alterações', icon: History },
   ];
 
+  // Carregar dados da empresa
   useEffect(() => {
     async function loadCompany() {
       if (!isSupabaseConfigured || !supabase) {
@@ -80,12 +108,47 @@ export default function Settings() {
     loadCompany();
   }, []);
 
+  // Carregar equipamentos quando abrir a seção
+  useEffect(() => {
+    if (activeSection === 'equipamentos') {
+      loadEquipment();
+    }
+  }, [activeSection]);
+
+  async function loadEquipment() {
+    if (!isSupabaseConfigured || !supabase) {
+      setEquipmentMessage('Supabase não está configurado.');
+      return;
+    }
+
+    setEquipmentLoading(true);
+    setEquipmentMessage('');
+
+    try {
+      const { data, error } = await supabase
+        .from('itp_equipment')
+        .select('*')
+        .order('name', { ascending: true });
+
+      if (error) throw error;
+
+      setEquipment(data || []);
+    } catch (error) {
+      console.error('Erro ao carregar equipamentos:', error);
+      setEquipmentMessage(error.message || 'Não foi possível carregar os equipamentos.');
+    } finally {
+      setEquipmentLoading(false);
+    }
+  }
+
+  // Alterações nos dados da empresa
   function handleChange(event) {
     const { name, value } = event.target;
     setCompany(previous => ({ ...previous, [name]: value }));
     setMessage('');
   }
 
+  // Salvar dados da empresa
   async function saveCompany(event) {
     event.preventDefault();
     setSaving(true);
@@ -123,6 +186,156 @@ export default function Settings() {
     }
   }
 
+  // Alterações no formulário de equipamentos
+  function handleEquipmentChange(event) {
+    const { name, value, type, checked } = event.target;
+
+    setEquipmentForm(previous => ({
+      ...previous,
+      [name]: type === 'checkbox' ? checked : value
+    }));
+
+    setEquipmentMessage('');
+  }
+
+  // Abrir formulário para novo equipamento
+  function newEquipment() {
+    setEquipmentForm(initialEquipment);
+    setEditingEquipmentId(null);
+    setEquipmentMessage('');
+    setShowEquipmentForm(true);
+  }
+
+  // Abrir formulário para editar equipamento
+  function editEquipment(item) {
+    setEquipmentForm({
+      name: item.name || '',
+      model: item.model || '',
+      purchase_date: item.purchase_date || '',
+      acquisition_cost: item.acquisition_cost ?? '',
+      useful_life_hours: item.useful_life_hours ?? '',
+      power_watts: item.power_watts ?? '',
+      is_operational: item.is_operational,
+      include_in_itp: item.include_in_itp,
+      notes: item.notes || ''
+    });
+
+    setEditingEquipmentId(item.id);
+    setEquipmentMessage('');
+    setShowEquipmentForm(true);
+  }
+
+  // Cancelar formulário
+  function cancelEquipmentForm() {
+    setEquipmentForm(initialEquipment);
+    setEditingEquipmentId(null);
+    setShowEquipmentForm(false);
+    setEquipmentMessage('');
+  }
+
+  // Salvar equipamento
+  async function saveEquipment(event) {
+    event.preventDefault();
+    setEquipmentSaving(true);
+    setEquipmentMessage('');
+
+    try {
+      if (!isSupabaseConfigured || !supabase) {
+        throw new Error('Supabase não está configurado.');
+      }
+
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+
+      if (userError || !user) {
+        throw new Error('Usuário não autenticado. Entre novamente no sistema.');
+      }
+
+      const payload = {
+        user_id: user.id,
+        name: equipmentForm.name.trim(),
+        model: equipmentForm.model.trim() || null,
+        purchase_date: equipmentForm.purchase_date || null,
+        acquisition_cost: equipmentForm.acquisition_cost === ''
+          ? null
+          : Number(equipmentForm.acquisition_cost),
+        useful_life_hours: equipmentForm.useful_life_hours === ''
+          ? null
+          : Number(equipmentForm.useful_life_hours),
+        power_watts: equipmentForm.power_watts === ''
+          ? null
+          : Number(equipmentForm.power_watts),
+        is_operational: equipmentForm.is_operational,
+        include_in_itp: equipmentForm.include_in_itp,
+        notes: equipmentForm.notes.trim() || null,
+        updated_at: new Date().toISOString()
+      };
+
+      if (
+        (payload.acquisition_cost !== null && (!Number.isFinite(payload.acquisition_cost) || payload.acquisition_cost < 0)) ||
+        (payload.useful_life_hours !== null && (!Number.isFinite(payload.useful_life_hours) || payload.useful_life_hours < 0)) ||
+        (payload.power_watts !== null && (!Number.isFinite(payload.power_watts) || payload.power_watts < 0))
+      ) {
+        throw new Error('Confira os valores numéricos informados.');
+      }
+
+      let result;
+
+      if (editingEquipmentId) {
+        result = await supabase
+          .from('itp_equipment')
+          .update(payload)
+          .eq('id', editingEquipmentId)
+          .eq('user_id', user.id);
+      } else {
+        result = await supabase
+          .from('itp_equipment')
+          .insert(payload);
+      }
+
+      if (result.error) throw result.error;
+
+      await loadEquipment();
+
+      setEquipmentForm(initialEquipment);
+      setEditingEquipmentId(null);
+      setShowEquipmentForm(false);
+      setEquipmentMessage(
+        editingEquipmentId
+          ? 'Equipamento atualizado com sucesso!'
+          : 'Equipamento cadastrado com sucesso!'
+      );
+    } catch (error) {
+      console.error('Erro ao salvar equipamento:', error);
+      setEquipmentMessage(error.message || 'Erro ao salvar equipamento.');
+    } finally {
+      setEquipmentSaving(false);
+    }
+  }
+
+  // Ativar ou desativar equipamento
+  async function toggleEquipment(item) {
+    if (!supabase) return;
+
+    setEquipmentMessage('');
+
+    const { error } = await supabase
+      .from('itp_equipment')
+      .update({
+        is_operational: !item.is_operational,
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', item.id);
+
+    if (error) {
+      console.error('Erro ao alterar equipamento:', error);
+      setEquipmentMessage(error.message || 'Não foi possível alterar o equipamento.');
+      return;
+    }
+
+    await loadEquipment();
+    setEquipmentMessage('Status do equipamento atualizado.');
+  }
+
   return (
     <div className="module-page">
       <div className="page-header">
@@ -153,6 +366,8 @@ export default function Settings() {
         </div>
 
         <div className="settings-content">
+
+          {/* DADOS DA EMPRESA */}
           {activeSection === 'empresa' && (
             <div className="settings-card">
               <h2>Dados da empresa</h2>
@@ -248,16 +463,222 @@ export default function Settings() {
             </div>
           )}
 
+          {/* EQUIPAMENTOS */}
           {activeSection === 'equipamentos' && (
             <div className="settings-card">
-              <h2>Equipamentos</h2>
-              <p>Cadastre e gerencie os equipamentos utilizados na produção.</p>
-              <div className="settings-empty">
-                O cadastro e a edição de equipamentos serão adicionados aqui.
+              <div className="settings-section-header">
+                <div>
+                  <h2>Equipamentos</h2>
+                  <p>Gerencie os equipamentos utilizados na produção e seus consumos.</p>
+                </div>
+
+                {!showEquipmentForm && (
+                  <button type="button" onClick={newEquipment}>
+                    <Plus size={17} />
+                    Novo equipamento
+                  </button>
+                )}
               </div>
+
+              {equipmentMessage && (
+                <div className="settings-message">{equipmentMessage}</div>
+              )}
+
+              {showEquipmentForm && (
+                <form onSubmit={saveEquipment} className="settings-form">
+                  <h3>
+                    {editingEquipmentId ? 'Editar equipamento' : 'Cadastrar equipamento'}
+                  </h3>
+
+                  <div className="settings-field">
+                    <label>Nome do equipamento *</label>
+                    <input
+                      name="name"
+                      value={equipmentForm.name}
+                      onChange={handleEquipmentChange}
+                      placeholder="Ex.: Epson EcoTank L3250"
+                      required
+                    />
+                  </div>
+
+                  <div className="settings-field">
+                    <label>Modelo</label>
+                    <input
+                      name="model"
+                      value={equipmentForm.model}
+                      onChange={handleEquipmentChange}
+                      placeholder="Ex.: L3250"
+                    />
+                  </div>
+
+                  <div className="settings-field">
+                    <label>Data de aquisição</label>
+                    <input
+                      type="date"
+                      name="purchase_date"
+                      value={equipmentForm.purchase_date}
+                      onChange={handleEquipmentChange}
+                    />
+                  </div>
+
+                  <div className="settings-field">
+                    <label>Valor de aquisição (R$)</label>
+                    <input
+                      type="number"
+                      name="acquisition_cost"
+                      value={equipmentForm.acquisition_cost}
+                      onChange={handleEquipmentChange}
+                      min="0"
+                      step="0.01"
+                      placeholder="0,00"
+                    />
+                  </div>
+
+                  <div className="settings-field">
+                    <label>Vida útil estimada (horas)</label>
+                    <input
+                      type="number"
+                      name="useful_life_hours"
+                      value={equipmentForm.useful_life_hours}
+                      onChange={handleEquipmentChange}
+                      min="0"
+                      step="0.01"
+                      placeholder="Ex.: 5000"
+                    />
+                  </div>
+
+                  <div className="settings-field">
+                    <label>Potência / consumo elétrico (Watts) *</label>
+                    <input
+                      type="number"
+                      name="power_watts"
+                      value={equipmentForm.power_watts}
+                      onChange={handleEquipmentChange}
+                      min="0"
+                      step="0.01"
+                      placeholder="Ex.: 12"
+                      required
+                    />
+                    <small>
+                      Informe a potência em W. O sistema converterá para kWh
+                      conforme o tempo de utilização.
+                    </small>
+                  </div>
+
+                  <div className="settings-field">
+                    <label>
+                      <input
+                        type="checkbox"
+                        name="is_operational"
+                        checked={equipmentForm.is_operational}
+                        onChange={handleEquipmentChange}
+                      />
+                      Equipamento em funcionamento
+                    </label>
+                  </div>
+
+                  <div className="settings-field">
+                    <label>
+                      <input
+                        type="checkbox"
+                        name="include_in_itp"
+                        checked={equipmentForm.include_in_itp}
+                        onChange={handleEquipmentChange}
+                      />
+                      Incluir nos cálculos do ITP
+                    </label>
+                  </div>
+
+                  <div className="settings-field">
+                    <label>Observações</label>
+                    <textarea
+                      name="notes"
+                      value={equipmentForm.notes}
+                      onChange={handleEquipmentChange}
+                      placeholder="Informações adicionais sobre o equipamento"
+                      rows={3}
+                    />
+                  </div>
+
+                  <div className="settings-form-actions">
+                    <button type="submit" disabled={equipmentSaving}>
+                      <Save size={17} />
+                      {equipmentSaving ? 'Salvando...' : 'Salvar equipamento'}
+                    </button>
+
+                    <button type="button" onClick={cancelEquipmentForm}>
+                      <X size={17} />
+                      Cancelar
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {equipmentLoading ? (
+                <div className="settings-empty">Carregando equipamentos...</div>
+              ) : equipment.length === 0 ? (
+                <div className="settings-empty">
+                  Nenhum equipamento encontrado.
+                </div>
+              ) : (
+                <div className="settings-equipment-list">
+                  {equipment.map(item => (
+                    <div className="settings-equipment-item" key={item.id}>
+                      <div>
+                        <h3>{item.name}</h3>
+
+                        {item.model && <p>Modelo: {item.model}</p>}
+
+                        <p>
+                          Potência: {item.power_watts ?? 'Não informada'} W
+                        </p>
+
+                        <p>
+                          Consumo por hora: {
+                            item.power_watts == null
+                              ? 'Não calculado'
+                              : `${(Number(item.power_watts) / 1000).toFixed(4)} kWh`
+                          }
+                        </p>
+
+                        <p>
+                          Vida útil: {item.useful_life_hours ?? 'Não informada'} horas
+                        </p>
+
+                        <p>
+                          ITP: {item.include_in_itp ? 'Incluído' : 'Não incluído'}
+                        </p>
+
+                        <span>
+                          {item.is_operational ? 'Em funcionamento' : 'Desativado'}
+                        </span>
+                      </div>
+
+                      <div className="settings-equipment-actions">
+                        <button
+                          type="button"
+                          onClick={() => editEquipment(item)}
+                        >
+                          <Pencil size={16} />
+                          Editar
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => toggleEquipment(item)}
+                        >
+                          <Power size={16} />
+                          {item.is_operational ? 'Desativar' : 'Ativar'}
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
+          {/* PARÂMETROS DE CUSTOS */}
           {activeSection === 'custos' && (
             <div className="settings-card">
               <h2>Parâmetros de custos</h2>
@@ -268,6 +689,7 @@ export default function Settings() {
             </div>
           )}
 
+          {/* PREFERÊNCIAS */}
           {activeSection === 'preferencias' && (
             <div className="settings-card">
               <h2>Preferências do sistema</h2>
@@ -278,6 +700,7 @@ export default function Settings() {
             </div>
           )}
 
+          {/* SEGURANÇA */}
           {activeSection === 'seguranca' && (
             <div className="settings-card">
               <h2>Segurança</h2>
@@ -288,6 +711,7 @@ export default function Settings() {
             </div>
           )}
 
+          {/* HISTÓRICO */}
           {activeSection === 'historico' && (
             <div className="settings-card">
               <h2>Histórico de alterações</h2>
@@ -297,6 +721,7 @@ export default function Settings() {
               </div>
             </div>
           )}
+
         </div>
       </div>
     </div>
