@@ -180,6 +180,17 @@ export default function Sales() {
     address: ''
   });
 
+  // Consignação exclusiva do atacado.
+  const [wholesaleOperation, setWholesaleOperation] = useState('sale');
+  const [consignmentOrders, setConsignmentOrders] = useState([]);
+  const [loadingConsignments, setLoadingConsignments] = useState(false);
+  const [consignmentError, setConsignmentError] = useState('');
+  const [consignmentMessage, setConsignmentMessage] = useState('');
+  const [consignmentAdjustments, setConsignmentAdjustments] = useState({});
+  const [consignmentPaymentAmount, setConsignmentPaymentAmount] = useState('');
+  const [consignmentPaymentMethod, setConsignmentPaymentMethod] = useState('pix');
+  const [savingConsignment, setSavingConsignment] = useState(false);
+
   const [discount, setDiscount] = useState('0');
   const [discountReason, setDiscountReason] = useState('');
 
@@ -621,6 +632,45 @@ export default function Sales() {
     setEventView('list');
   }
 
+  // Carrega as consignações abertas e o histórico do lojista selecionado.
+  useEffect(() => {
+    if (mode !== 'wholesale' || !selectedWholesalePartner) {
+      setConsignmentOrders([]);
+      return;
+    }
+
+    let active = true;
+    async function loadConsignments() {
+      setLoadingConsignments(true);
+      setConsignmentError('');
+      const { data, error } = await supabase
+        .from('consignment_orders')
+        .select(`
+          id, status, notes, created_at,
+          consignment_items (
+            id, variant_id, product_name_snapshot, variant_description_snapshot,
+            quantity_delivered, quantity_sold, quantity_returned,
+            unit_price_snapshot, unit_cost_snapshot
+          ),
+          consignment_payments (id, sale_id, payment_method, amount, created_at)
+        `)
+        .eq('customer_id', selectedWholesalePartner.id)
+        .order('created_at', { ascending: false });
+
+      if (!active) return;
+      if (error) {
+        console.error('Erro ao carregar consignações:', error);
+        setConsignmentError('Não foi possível carregar o consignado. Execute primeiro o script SQL de consignação no Supabase.');
+        setConsignmentOrders([]);
+      } else {
+        setConsignmentOrders(data || []);
+      }
+      setLoadingConsignments(false);
+    }
+    loadConsignments();
+    return () => { active = false; };
+  }, [mode, selectedWholesalePartner]);
+
   function openPDV() {
     if (mode === 'event' && !openSession) {
       setSessionError('Abra o caixa antes de iniciar as vendas.');
@@ -683,6 +733,146 @@ export default function Sales() {
     }
 
     setSavingWholesalePartner(false);
+  }
+
+  async function refreshPDVProducts() {
+    const { data, error } = await supabase
+      .from('product_variants')
+      .select(`
+        id, sku, barcode, size, finish, style,
+        stock_quantity, retail_price, wholesale_price, unit_cost, itp_unit_cost,
+        products!inner (id, name, code)
+      `)
+      .order('sku', { ascending: true });
+    if (!error && data) setProducts(data);
+  }
+
+  async function handleCreateConsignment() {
+    if (mode !== 'wholesale' || !selectedWholesalePartner) {
+      setConsignmentError('Selecione uma loja antes de registrar a entrega.');
+      return;
+    }
+    if (!cart.length) {
+      setConsignmentError('Selecione os quadros que serão entregues em consignação.');
+      return;
+    }
+
+    setSavingConsignment(true);
+    setConsignmentError('');
+    setConsignmentMessage('');
+    try {
+      const { data, error } = await supabase.rpc('bl_create_consignment', {
+        p_customer_id: selectedWholesalePartner.id,
+        p_items: cart.map(item => ({ variant_id: item.id, quantity: Number(item.quantity) })),
+        p_notes: `Entrega consignada para ${selectedWholesalePartner.name}`
+      });
+      if (error) throw error;
+      setCart([]);
+      setConsignmentMessage('Entrega registrada! Os produtos saíram do estoque disponível e agora constam como consignados para esta loja.');
+      await Promise.all([refreshPDVProducts(), (async () => {
+        const { data: rows, error: loadError } = await supabase
+          .from('consignment_orders')
+          .select(`id, status, notes, created_at, consignment_items(id, variant_id, product_name_snapshot, variant_description_snapshot, quantity_delivered, quantity_sold, quantity_returned, unit_price_snapshot, unit_cost_snapshot), consignment_payments(id, sale_id, payment_method, amount, created_at)`)
+          .eq('customer_id', selectedWholesalePartner.id)
+          .order('created_at', { ascending: false });
+        if (loadError) throw loadError;
+        setConsignmentOrders(rows || []);
+      })()]);
+    } catch (error) {
+      console.error('Erro ao registrar consignação:', error);
+      setConsignmentError(error.message || 'Não foi possível registrar a entrega consignada.');
+    }
+    setSavingConsignment(false);
+  }
+
+  async function handleRegisterConsignmentPayment(order) {
+    const amount = Number(String(consignmentPaymentAmount || '0').replace(',', '.')) || 0;
+    if (amount <= 0) {
+      setConsignmentError('Informe o valor que a loja está pagando agora.');
+      return;
+    }
+    setSavingConsignment(true);
+    setConsignmentError('');
+    setConsignmentMessage('');
+    try {
+      const { data, error } = await supabase.rpc('bl_register_consignment_payment', {
+        p_consignment_id: order.id,
+        p_method: consignmentPaymentMethod,
+        p_amount: amount
+      });
+      if (error) throw error;
+      setConsignmentMessage(`Pagamento registrado: ${formatCurrency(data?.applied || 0)}. Saldo pendente desta consignação: ${formatCurrency(data?.pending || 0)}.`);
+      setConsignmentPaymentAmount('');
+      const { data: rows, error: loadError } = await supabase
+        .from('consignment_orders')
+        .select(`id, status, notes, created_at, consignment_items(id, variant_id, product_name_snapshot, variant_description_snapshot, quantity_delivered, quantity_sold, quantity_returned, unit_price_snapshot, unit_cost_snapshot), consignment_payments(id, sale_id, payment_method, amount, created_at)`)
+        .eq('customer_id', selectedWholesalePartner.id)
+        .order('created_at', { ascending: false });
+      if (loadError) throw loadError;
+      setConsignmentOrders(rows || []);
+    } catch (error) {
+      console.error('Erro ao registrar pagamento de consignação:', error);
+      setConsignmentError(error.message || 'Não foi possível registrar o pagamento.');
+    }
+    setSavingConsignment(false);
+  }
+
+  async function handleConsignmentAdjustment(order, action) {
+    if (savingConsignment) return;
+    const payload = (order.consignment_items || []).map(item => ({
+      item_id: item.id,
+      quantity: Math.max(0, Number(consignmentAdjustments[item.id]?.[action] || 0))
+    })).filter(item => item.quantity > 0);
+
+    if (!payload.length) {
+      setConsignmentError('Informe pelo menos uma quantidade para dar baixa.');
+      return;
+    }
+
+    const totalToSettle = payload.reduce((sum, entry) => {
+      const item = order.consignment_items.find(row => row.id === entry.item_id);
+      return sum + entry.quantity * Number(item?.unit_price_snapshot || 0);
+    }, 0);
+    const paid = action === 'sold' ? Number(String(consignmentPaymentAmount || '0').replace(',', '.')) || 0 : 0;
+    if (paid > totalToSettle + 0.009) {
+      setConsignmentError('O pagamento informado não pode ser maior que o valor dos quadros vendidos.');
+      return;
+    }
+
+    setSavingConsignment(true);
+    setConsignmentError('');
+    setConsignmentMessage('');
+    try {
+      const { data, error } = await supabase.rpc('bl_process_consignment', {
+        p_consignment_id: order.id,
+        p_action: action,
+        p_items: payload,
+        p_payments: action === 'sold' && paid > 0
+          ? [{ method: consignmentPaymentMethod, amount: paid }]
+          : []
+      });
+      if (error) throw error;
+      if (action === 'sold') {
+        const pending = Number(data?.pending || 0);
+        setConsignmentMessage(`Baixa registrada como venda${data?.sale_number ? ` nº ${data.sale_number}` : ''}. Recebido: ${formatCurrency(data?.paid || 0)}. ${pending > 0.009 ? `Pendente: ${formatCurrency(pending)}.` : 'Sem valor pendente.'}`);
+        setConsignmentPaymentAmount('');
+      } else {
+        setConsignmentMessage('Devolução registrada e produtos retornaram ao estoque disponível.');
+      }
+      setConsignmentAdjustments({});
+      await refreshPDVProducts();
+      const { data: rows, error: loadError } = await supabase
+        .from('consignment_orders')
+        .select(`id, status, notes, created_at, consignment_items(id, variant_id, product_name_snapshot, variant_description_snapshot, quantity_delivered, quantity_sold, quantity_returned, unit_price_snapshot, unit_cost_snapshot), consignment_payments(id, sale_id, payment_method, amount, created_at)`)
+        .eq('customer_id', selectedWholesalePartner.id)
+        .order('created_at', { ascending: false });
+      if (loadError) throw loadError;
+      setConsignmentOrders(rows || []);
+    } catch (error) {
+      console.error('Erro ao atualizar consignação:', error);
+      setConsignmentError(error.message || 'Não foi possível registrar a baixa.');
+    }
+    setSavingConsignment(false);
   }
 
   // Localiza o produto pelo código, tolerando UPC-A/EAN-13 com zero inicial.
@@ -1125,7 +1315,7 @@ export default function Sales() {
       return;
     }
 
-    if (mode === 'wholesale') {
+    if (mode === 'wholesale' && wholesaleOperation === 'sale') {
       const wholesaleQuantity = cart.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
       if (wholesaleQuantity < 15) {
         setSaleError(`O pedido atacadista precisa ter pelo menos 15 quadros. Atualmente há ${wholesaleQuantity}.`);
@@ -1420,6 +1610,11 @@ export default function Sales() {
                 onClick={() => {
                   stopCamera();
                   setMode(id);
+                  setWholesaleOperation('sale');
+                  setConsignmentOrders([]);
+                  setConsignmentAdjustments({});
+                  setConsignmentError('');
+                  setConsignmentMessage('');
 
                   setCart([]);
                   setSaleError('');
@@ -1928,6 +2123,110 @@ export default function Sales() {
                   </div>
                 )}
 
+                {mode === 'wholesale' && selectedWholesalePartner && (
+                  <div className="sales-pdv-products" style={{ marginBottom: 18 }}>
+                    <div className="sales-section-title">
+                      <h3>Operação com a loja</h3>
+                    </div>
+                    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 10 }}>
+                      <button type="button" className={wholesaleOperation === 'sale' ? 'sales-primary-button' : 'sales-primary-button'} onClick={() => { setWholesaleOperation('sale'); setCart([]); setConsignmentError(''); setConsignmentMessage(''); }}>
+                        Venda atacadista
+                      </button>
+                      <button type="button" className={wholesaleOperation === 'consignment' ? 'sales-primary-button' : 'sales-primary-button'} onClick={() => { setWholesaleOperation('consignment'); setCart([]); setConsignmentError(''); setConsignmentMessage(''); }}>
+                        <Package size={17} /> Consignação
+                      </button>
+                    </div>
+
+                    {wholesaleOperation === 'consignment' && (
+                      <>
+                        <p className="sales-payment-help" style={{ marginTop: 12 }}>
+                          Selecione os quadros específicos que serão entregues. Eles sairão do estoque disponível e ficarão vinculados a esta loja. A entrega não gera venda nem receita.
+                        </p>
+                        {consignmentError && <div className="sales-pdv-alert error"><AlertTriangle size={18} />{consignmentError}</div>}
+                        {consignmentMessage && <div className="sales-pdv-alert success"><CheckCircle2 size={18} />{consignmentMessage}</div>}
+                        <div style={{ marginTop: 16 }}>
+                          <h4>Consignações da loja</h4>
+                          {loadingConsignments ? <p>Carregando consignações...</p> : null}
+                          {!loadingConsignments && consignmentOrders.length === 0 && <p className="sales-pdv-empty">Esta loja ainda não possui entregas consignadas.</p>}
+                          {consignmentOrders.map(order => {
+                            const orderItems = order.consignment_items || [];
+                            const remainingTotal = orderItems.reduce((sum, item) => sum + Number(item.quantity_delivered || 0) - Number(item.quantity_sold || 0) - Number(item.quantity_returned || 0), 0);
+                            const orderTotal = orderItems.reduce((sum, item) => sum + (Number(item.quantity_delivered || 0) * Number(item.unit_price_snapshot || 0)), 0);
+                            const soldTotal = orderItems.reduce((sum, item) => sum + (Number(item.quantity_sold || 0) * Number(item.unit_price_snapshot || 0)), 0);
+                            const paidTotal = (order.consignment_payments || []).reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+                            const pendingTotal = Math.max(0, soldTotal - paidTotal);
+                            return (
+                              <div key={order.id} className="sales-pdv-product" style={{ display: 'block', marginTop: 12, padding: 14 }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+                                  <strong>Entrega de {formatDateTime(order.created_at)}</strong>
+                                  <span className="sales-status-pill">{remainingTotal} quadro(s) com a loja</span>
+                                </div>
+                                <small>Valor de referência da entrega: {formatCurrency(orderTotal)} · Vendido: {formatCurrency(soldTotal)} · Recebido: {formatCurrency(paidTotal)} · Pendente: {formatCurrency(pendingTotal)}</small>
+                                <div style={{ marginTop: 12, display: 'grid', gap: 10 }}>
+                                  {orderItems.map(item => {
+                                    const available = Number(item.quantity_delivered || 0) - Number(item.quantity_sold || 0) - Number(item.quantity_returned || 0);
+                                    return (
+                                      <div key={item.id} style={{ borderTop: '1px solid var(--sales-border)', paddingTop: 10 }}>
+                                        <strong>{item.product_name_snapshot}</strong>
+                                        <small style={{ display: 'block' }}>{item.variant_description_snapshot || 'Variação'} · Entregues: {item.quantity_delivered} · Vendidos: {item.quantity_sold} · Devolvidos: {item.quantity_returned} · Disponíveis com a loja: {available}</small>
+                                        {available > 0 && (
+                                          <div className="sales-form-grid" style={{ marginTop: 8 }}>
+                                            <div className="sales-form-field">
+                                              <label>Vendidos</label>
+                                              <input type="number" min="0" max={available} step="1" value={consignmentAdjustments[item.id]?.sold || ''} onChange={e => setConsignmentAdjustments(current => ({ ...current, [item.id]: { ...(current[item.id] || {}), sold: e.target.value } }))} />
+                                            </div>
+                                            <div className="sales-form-field">
+                                              <label>Devolvidos</label>
+                                              <input type="number" min="0" max={available} step="1" value={consignmentAdjustments[item.id]?.returned || ''} onChange={e => setConsignmentAdjustments(current => ({ ...current, [item.id]: { ...(current[item.id] || {}), returned: e.target.value } }))} />
+                                            </div>
+                                          </div>
+                                        )}
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                                {(remainingTotal > 0 || pendingTotal > 0.009) && (
+                                  <>
+                                    <div className="sales-form-grid" style={{ marginTop: 12 }}>
+                                      <div className="sales-form-field">
+                                        <label>Valor recebido agora (R$)</label>
+                                        <input type="number" min="0" step="0.01" placeholder="Pode ser parcial" value={consignmentPaymentAmount} onChange={e => setConsignmentPaymentAmount(e.target.value)} />
+                                      </div>
+                                      <div className="sales-form-field">
+                                        <label>Forma de pagamento</label>
+                                        <select value={consignmentPaymentMethod} onChange={e => setConsignmentPaymentMethod(e.target.value)}>
+                                          {PAYMENT_METHODS.map(method => <option key={method.value} value={method.value}>{method.label}</option>)}
+                                        </select>
+                                      </div>
+                                    </div>
+                                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
+                                      {remainingTotal > 0 && (
+                                        <>
+                                          <button type="button" className="sales-primary-button" disabled={savingConsignment} onClick={() => handleConsignmentAdjustment(order, 'sold')}>
+                                            {savingConsignment ? 'Salvando...' : 'Dar baixa nos vendidos'}
+                                          </button>
+                                          <button type="button" className="sales-primary-button" disabled={savingConsignment} onClick={() => handleConsignmentAdjustment(order, 'returned')}>
+                                            Registrar devoluções
+                                          </button>
+                                        </>
+                                      )}
+                                      {pendingTotal > 0.009 && (
+                                        <button type="button" className="sales-primary-button" disabled={savingConsignment} onClick={() => handleRegisterConsignmentPayment(order)}>
+                                          Registrar pagamento pendente
+                                        </button>
+                                      )}
+                                    </div>
+                                  </>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
+
                 {saleError && (
                   <div className="sales-pdv-alert error">
                     <AlertTriangle size={19} />
@@ -2259,6 +2558,16 @@ export default function Sales() {
                   </div>
                 </div>
 
+                {mode === 'wholesale' && wholesaleOperation === 'consignment' && (
+                  <div className="sales-pdv-payments">
+                    <p className="sales-payment-help">Confira os produtos e as quantidades selecionadas. Ao registrar a entrega, o estoque disponível será reduzido e os itens ficarão congelados no saldo consignado da loja.</p>
+                    <button type="button" className="sales-pdv-finish" onClick={handleCreateConsignment} disabled={savingConsignment || !selectedWholesalePartner || cart.length === 0}>
+                      {savingConsignment ? <><RefreshCw size={19} /> Registrando consignação...</> : <><Package size={19} /> Registrar entrega consignada · {wholesaleCartQuantity} quadro(s)</>}
+                    </button>
+                  </div>
+                )}
+
+                {(mode !== 'wholesale' || wholesaleOperation === 'sale') && (
                 <div className="sales-pdv-payments">
                   <div className="sales-pdv-section-heading">
                     <h3><Wallet size={20} /> Pagamento</h3>
@@ -2345,7 +2654,7 @@ export default function Sales() {
                     disabled={
                       savingSale ||
                       cart.length === 0 ||
-                      (mode === 'wholesale' && (!selectedWholesalePartner || wholesaleCartQuantity < 15)) ||
+                      (mode === 'wholesale' && wholesaleOperation === 'sale' && (!selectedWholesalePartner || wholesaleCartQuantity < 15)) ||
                       remaining > 0.009 ||
                       Boolean(paymentCalculation.invalidPayment) ||
                       payments.some(payment => parseMoney(payment.amount) <= 0)
@@ -2358,6 +2667,7 @@ export default function Sales() {
                     )}
                   </button>
                 </div>
+                )}
               </div>
             )}
           </div>
