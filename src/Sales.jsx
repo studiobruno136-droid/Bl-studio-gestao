@@ -201,64 +201,58 @@ useEffect(() => {
     loadSessions();
   }, [selectedEvent?.id, mode]);
 
-  async function handleCreateEvent(event) {
-    event.preventDefault();
+ 
+async function handleUpdateEvent(event) {
+  event.preventDefault();
 
-    if (
-      !eventForm.name.trim() ||
-      !eventForm.start_date ||
-      !eventForm.end_date
-    ) {
-      setEventsError('Preencha o nome e as datas do evento.');
-      return;
-    }
+  if (!selectedEvent?.id) return;
 
-    if (eventForm.end_date < eventForm.start_date) {
-      setEventsError('A data final não pode ser anterior à inicial.');
-      return;
-    }
-
-    setSavingEvent(true);
-    setEventsError('');
-
-    const { data, error } = await supabase
-      .from('sales_events')
-      .insert({
-        name: eventForm.name.trim(),
-        location: eventForm.location.trim() || null,
-        start_date: eventForm.start_date,
-        end_date: eventForm.end_date,
-        status: eventForm.status,
-        notes: eventForm.notes.trim() || null
-      })
-      .select(EVENT_FIELDS)
-      .single();
-
-    if (error) {
-      console.error('Erro ao cadastrar evento:', error);
-      setEventsError(error.message || 'Não foi possível cadastrar o evento.');
-    } else {
-      setEvents((current) =>
-        [data, ...current].sort((a, b) =>
-          b.start_date.localeCompare(a.start_date)
-        )
-      );
-
-      setEventForm({
-        name: '',
-        location: '',
-        start_date: '',
-        end_date: '',
-        status: 'planned',
-        notes: ''
-      });
-
-      setSelectedEvent(data);
-      setEventView('detail');
-    }
-
-    setSavingEvent(false);
+  if (
+    !eventForm.name.trim() ||
+    !eventForm.start_date ||
+    !eventForm.end_date
+  ) {
+    setEventsError('Preencha o nome e as datas do evento.');
+    return;
   }
+
+  if (eventForm.end_date < eventForm.start_date) {
+    setEventsError('A data final não pode ser anterior à inicial.');
+    return;
+  }
+
+  setSavingEvent(true);
+  setEventsError('');
+
+  const { data, error } = await supabase
+    .from('sales_events')
+    .update({
+      name: eventForm.name.trim(),
+      location: eventForm.location.trim() || null,
+      start_date: eventForm.start_date,
+      end_date: eventForm.end_date,
+      status: eventForm.status,
+      notes: eventForm.notes.trim() || null
+    })
+    .eq('id', selectedEvent.id)
+    .select(EVENT_FIELDS)
+    .single();
+
+  if (error) {
+    console.error('Erro ao atualizar evento:', error);
+    setEventsError(error.message || 'Não foi possível atualizar o evento.');
+  } else {
+    setEvents((current) =>
+      current.map((item) => item.id === data.id ? data : item)
+    );
+
+    setSelectedEvent(data);
+    setEventView('detail');
+  }
+
+  setSavingEvent(false);
+}
+
 
   async function handleOpenRegister(event) {
     event.preventDefault();
