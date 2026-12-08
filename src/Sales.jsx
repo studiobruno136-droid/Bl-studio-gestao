@@ -1731,29 +1731,129 @@ export default function Sales() {
                     </div>
                   )}
 
-                  {cameraOpen && (
-                    <div className="sales-camera-panel">
-                      <p>
-                        {cameraLoading
-                          ? 'Iniciando câmera...'
-                          : 'Aponte a câmera para o código de barras e mantenha-o dentro da imagem.'}
-                      </p>
-                      <video
-                        ref={videoRef}
-                        className="sales-camera-video"
-                        autoPlay
-                        muted
-                        playsInline
-                      />
-                      <button
-                        type="button"
-                        className="sales-primary-button"
-                        onClick={stopCamera}
-                      >
-                        <CameraOff size={18} /> Encerrar leitura
-                      </button>
-                    </div>
-                  )}
+               {cameraOpen && (
+  <div
+    style={{
+      position: 'fixed',
+      inset: 0,
+      zIndex: 99999,
+      background: 'rgba(5, 3, 10, 0.94)',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: '16px',
+      overflowY: 'auto'
+    }}
+  >
+    <div
+      style={{
+        width: '100%',
+        maxWidth: '520px',
+        background: '#1A1424',
+        border: '1px solid #49365F',
+        borderRadius: '18px',
+        padding: '18px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '14px',
+        boxShadow: '0 15px 60px rgba(0,0,0,0.6)'
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '12px'
+        }}
+      >
+        <div>
+          <strong style={{ color: '#F4EAFF', fontSize: '17px' }}>
+            Leitura de código de barras
+          </strong>
+          <p style={{ color: '#B5A5C8', fontSize: '13px', margin: '5px 0 0' }}>
+            Posicione o código dentro da imagem.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => stopCamera()}
+          aria-label="Fechar câmera"
+          style={{
+            background: '#352747',
+            border: '1px solid #49365F',
+            borderRadius: '10px',
+            color: '#F4EAFF',
+            padding: '10px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center'
+          }}
+        >
+          <X size={21} />
+        </button>
+      </div>
+
+      <div
+        style={{
+          width: '100%',
+          background: '#050505',
+          borderRadius: '12px',
+          overflow: 'hidden',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          minHeight: '220px'
+        }}
+      >
+        <video
+          ref={videoRef}
+          autoPlay
+          muted
+          playsInline
+          style={{
+            display: 'block',
+            width: '100%',
+            maxHeight: '55vh',
+            objectFit: 'contain',
+            background: '#050505'
+          }}
+        />
+      </div>
+
+      <div
+        style={{
+          background: '#110D19',
+          border: '1px solid #352747',
+          borderRadius: '10px',
+          padding: '12px',
+          color: '#B5A5C8',
+          fontSize: '13px',
+          textAlign: 'center'
+        }}
+      >
+        {cameraLoading
+          ? 'Iniciando câmera...'
+          : 'Aproxime ou afaste o celular até o código ficar nítido.'}
+      </div>
+
+      <button
+        type="button"
+        className="sales-primary-button"
+        onClick={() => stopCamera()}
+        style={{
+          width: '100%',
+          justifyContent: 'center',
+          minHeight: '46px'
+        }}
+      >
+        <CameraOff size={18} />
+        Encerrar leitura
+      </button>
+    </div>
+  </div>
+)}
 
                   <div className="sales-pdv-products">
                     <label htmlFor="productSearch">
