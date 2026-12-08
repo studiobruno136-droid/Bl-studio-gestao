@@ -18,7 +18,8 @@ import {
   ArrowLeft,
   MapPin,
   Plus,
-  X
+  X,
+  Pencil
 } from 'lucide-react';
 
 import './Sales.css';
@@ -77,6 +78,15 @@ const SESSION_FIELDS =
 const EVENT_FIELDS =
   'id, name, location, start_date, end_date, status, notes';
 
+const EMPTY_EVENT_FORM = {
+  name: '',
+  location: '',
+  start_date: '',
+  end_date: '',
+  status: 'planned',
+  notes: ''
+};
+
 export default function Sales() {
   const [mode, setMode] = useState(() => {
     try {
@@ -97,15 +107,7 @@ export default function Sales() {
   const [searchName, setSearchName] = useState('');
   const [searchDate, setSearchDate] = useState('');
 
-  const [eventForm, setEventForm] = useState({
-    name: '',
-    location: '',
-    start_date: '',
-    end_date: '',
-    status: 'planned',
-    notes: ''
-  });
-
+  const [eventForm, setEventForm] = useState(EMPTY_EVENT_FORM);
   const [savingEvent, setSavingEvent] = useState(false);
 
   const [sessions, setSessions] = useState([]);
@@ -117,59 +119,65 @@ export default function Sales() {
   const [closingLoading, setClosingLoading] = useState(false);
 
   useEffect(() => {
-    localStorage.setItem('bl_sales_mode', mode);
+    try {
+      localStorage.setItem('bl_sales_mode', mode);
+    } catch (error) {
+      console.error('Não foi possível salvar o modo de venda:', error);
+    }
   }, [mode]);
 
+  // Carrega e atualiza automaticamente os eventos cadastrados.
+  useEffect(() => {
+    if (mode !== 'event') return;
 
-// Carrega e atualiza automaticamente os eventos cadastrados.
-useEffect(() => {
-  if (mode !== 'event') return;
+    let firstLoad = true;
+    let active = true;
 
-  let firstLoad = true;
+    async function loadEvents() {
+      if (firstLoad) {
+        setLoadingEvents(true);
+      }
 
-  async function loadEvents() {
-    if (firstLoad) {
-      setLoadingEvents(true);
+      const { data, error } = await supabase
+        .from('sales_events')
+        .select(EVENT_FIELDS)
+        .order('start_date', { ascending: false });
+
+      if (!active) return;
+
+      if (error) {
+        console.error('Erro ao carregar eventos:', error);
+        setEventsError('Não foi possível atualizar os eventos.');
+      } else {
+        const updatedEvents = data || [];
+
+        setEvents(updatedEvents);
+        setEventsError('');
+
+        setSelectedEvent((current) => {
+          if (!current) return current;
+
+          return updatedEvents.find(
+            (item) => item.id === current.id
+          ) || current;
+        });
+      }
+
+      if (firstLoad) {
+        firstLoad = false;
+        setLoadingEvents(false);
+      }
     }
 
-    const { data, error } = await supabase
-      .from('sales_events')
-      .select(EVENT_FIELDS)
-      .order('start_date', { ascending: false });
+    loadEvents();
 
-    if (error) {
-      console.error('Erro ao carregar eventos:', error);
-      setEventsError('Não foi possível atualizar os eventos.');
-    } else {
-      const updatedEvents = data || [];
+    const interval = setInterval(loadEvents, 60000);
 
-      setEvents(updatedEvents);
-      setEventsError('');
-
-      // Atualiza também o evento que estiver aberto na tela.
-      setSelectedEvent((current) => {
-        if (!current) return current;
-
-        return updatedEvents.find(
-          (item) => item.id === current.id
-        ) || current;
-      });
-    }
-
-    if (firstLoad) {
-      firstLoad = false;
-      setLoadingEvents(false);
-    }
-  }
-
-  loadEvents();
-
-  // Consulta novamente a cada 60 segundos.
-  const interval = setInterval(loadEvents, 60000);
-
-  return () => clearInterval(interval);
-}, [mode]);
-
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, [mode]);
 
   // Carrega todas as sessões do evento selecionado.
   useEffect(() => {
@@ -177,6 +185,8 @@ useEffect(() => {
       setSessions([]);
       return;
     }
+
+    let active = true;
 
     async function loadSessions() {
       setLoadingSessions(true);
@@ -187,6 +197,8 @@ useEffect(() => {
         .select(SESSION_FIELDS)
         .eq('event_id', selectedEvent.id)
         .order('opened_at', { ascending: false });
+
+      if (!active) return;
 
       if (error) {
         console.error('Erro ao carregar sessões:', error);
@@ -199,60 +211,137 @@ useEffect(() => {
     }
 
     loadSessions();
+
+    return () => {
+      active = false;
+    };
   }, [selectedEvent?.id, mode]);
 
- 
-async function handleUpdateEvent(event) {
-  event.preventDefault();
+  // Cadastra um novo evento.
+  async function handleCreateEvent(event) {
+    event.preventDefault();
 
-  if (!selectedEvent?.id) return;
+    if (
+      !eventForm.name.trim() ||
+      !eventForm.start_date ||
+      !eventForm.end_date
+    ) {
+      setEventsError('Preencha o nome e as datas do evento.');
+      return;
+    }
 
-  if (
-    !eventForm.name.trim() ||
-    !eventForm.start_date ||
-    !eventForm.end_date
-  ) {
-    setEventsError('Preencha o nome e as datas do evento.');
-    return;
+    if (eventForm.end_date < eventForm.start_date) {
+      setEventsError('A data final não pode ser anterior à inicial.');
+      return;
+    }
+
+    setSavingEvent(true);
+    setEventsError('');
+
+    const { data, error } = await supabase
+      .from('sales_events')
+      .insert({
+        name: eventForm.name.trim(),
+        location: eventForm.location.trim() || null,
+        start_date: eventForm.start_date,
+        end_date: eventForm.end_date,
+        status: eventForm.status,
+        notes: eventForm.notes.trim() || null
+      })
+      .select(EVENT_FIELDS)
+      .single();
+
+    if (error) {
+      console.error('Erro ao cadastrar evento:', error);
+      setEventsError(error.message || 'Não foi possível cadastrar o evento.');
+    } else {
+      setEvents((current) =>
+        [data, ...current].sort((a, b) =>
+          b.start_date.localeCompare(a.start_date)
+        )
+      );
+
+      setEventForm(EMPTY_EVENT_FORM);
+      setSelectedEvent(data);
+      setEventView('detail');
+    }
+
+    setSavingEvent(false);
   }
 
-  if (eventForm.end_date < eventForm.start_date) {
-    setEventsError('A data final não pode ser anterior à inicial.');
-    return;
+  // Atualiza as informações de um evento existente.
+  async function handleUpdateEvent(event) {
+    event.preventDefault();
+
+    if (!selectedEvent?.id) {
+      setEventsError('Nenhum evento foi selecionado.');
+      return;
+    }
+
+    if (
+      !eventForm.name.trim() ||
+      !eventForm.start_date ||
+      !eventForm.end_date
+    ) {
+      setEventsError('Preencha o nome e as datas do evento.');
+      return;
+    }
+
+    if (eventForm.end_date < eventForm.start_date) {
+      setEventsError('A data final não pode ser anterior à inicial.');
+      return;
+    }
+
+    setSavingEvent(true);
+    setEventsError('');
+
+    const { data, error } = await supabase
+      .from('sales_events')
+      .update({
+        name: eventForm.name.trim(),
+        location: eventForm.location.trim() || null,
+        start_date: eventForm.start_date,
+        end_date: eventForm.end_date,
+        status: eventForm.status,
+        notes: eventForm.notes.trim() || null
+      })
+      .eq('id', selectedEvent.id)
+      .select(EVENT_FIELDS)
+      .single();
+
+    if (error) {
+      console.error('Erro ao atualizar evento:', error);
+      setEventsError(error.message || 'Não foi possível atualizar o evento.');
+    } else {
+      setEvents((current) =>
+        current
+          .map((item) => item.id === data.id ? data : item)
+          .sort((a, b) => b.start_date.localeCompare(a.start_date))
+      );
+
+      setSelectedEvent(data);
+      setEventView('detail');
+    }
+
+    setSavingEvent(false);
   }
 
-  setSavingEvent(true);
-  setEventsError('');
+  // Prepara o formulário com os dados do evento selecionado.
+  function startEditingEvent() {
+    if (!selectedEvent) return;
 
-  const { data, error } = await supabase
-    .from('sales_events')
-    .update({
-      name: eventForm.name.trim(),
-      location: eventForm.location.trim() || null,
-      start_date: eventForm.start_date,
-      end_date: eventForm.end_date,
-      status: eventForm.status,
-      notes: eventForm.notes.trim() || null
-    })
-    .eq('id', selectedEvent.id)
-    .select(EVENT_FIELDS)
-    .single();
+    setEventForm({
+      name: selectedEvent.name || '',
+      location: selectedEvent.location || '',
+      start_date: selectedEvent.start_date || '',
+      end_date: selectedEvent.end_date || '',
+      status: selectedEvent.status || 'planned',
+      notes: selectedEvent.notes || ''
+    });
 
-  if (error) {
-    console.error('Erro ao atualizar evento:', error);
-    setEventsError(error.message || 'Não foi possível atualizar o evento.');
-  } else {
-    setEvents((current) =>
-      current.map((item) => item.id === data.id ? data : item)
-    );
-
-    setSelectedEvent(data);
-    setEventView('detail');
+    setEventsError('');
+    setEventView('edit');
   }
-
-  setSavingEvent(false);
-}
-
 
   async function handleOpenRegister(event) {
     event.preventDefault();
@@ -338,6 +427,7 @@ async function handleUpdateEvent(event) {
   function openEvent(event) {
     setSelectedEvent(event);
     setSessionError('');
+    setEventsError('');
     setEventView('detail');
   }
 
@@ -345,6 +435,7 @@ async function handleUpdateEvent(event) {
     setSelectedEvent(null);
     setSessions([]);
     setSessionError('');
+    setEventsError('');
     setEventView('list');
   }
 
@@ -363,7 +454,6 @@ async function handleUpdateEvent(event) {
   });
 
   const openSession = sessions.find((session) => session.status === 'open');
-  const closedSessions = sessions.filter((session) => session.status === 'closed');
 
   const isEvent = mode === 'event';
 
@@ -481,6 +571,7 @@ async function handleUpdateEvent(event) {
                     type="button"
                     className="sales-event-action-card"
                     onClick={() => {
+                      setEventForm(EMPTY_EVENT_FORM);
                       setEventsError('');
                       setEventView('create');
                     }}
@@ -508,19 +599,32 @@ async function handleUpdateEvent(event) {
               </div>
             )}
 
-            {eventView === 'create' && (
+            {(eventView === 'create' || eventView === 'edit') && (
               <div className="sales-event-panel">
                 <button
                   type="button"
                   className="sales-back-button"
-                  onClick={() => setEventView('home')}
+                  onClick={() => {
+                    setEventsError('');
+                    setEventView(eventView === 'edit' ? 'detail' : 'home');
+                  }}
                 >
                   <ArrowLeft size={17} />
                   Voltar
                 </button>
 
-                <h3><CalendarPlus size={21} /> Novo Evento</h3>
-                <p>Informe os dados do evento que deseja cadastrar.</p>
+                <h3>
+                  {eventView === 'edit'
+                    ? <Pencil size={21} />
+                    : <CalendarPlus size={21} />}
+                  {eventView === 'edit' ? 'Editar Evento' : 'Novo Evento'}
+                </h3>
+
+                <p>
+                  {eventView === 'edit'
+                    ? 'Altere as informações do evento.'
+                    : 'Informe os dados do evento que deseja cadastrar.'}
+                </p>
 
                 {eventsError && (
                   <p className="sales-error">{eventsError}</p>
@@ -528,7 +632,11 @@ async function handleUpdateEvent(event) {
 
                 <form
                   className="sales-event-form"
-                  onSubmit={handleCreateEvent}
+                  onSubmit={
+                    eventView === 'edit'
+                      ? handleUpdateEvent
+                      : handleCreateEvent
+                  }
                 >
                   <div className="sales-form-field">
                     <label htmlFor="eventName">Nome do evento *</label>
@@ -624,8 +732,15 @@ async function handleUpdateEvent(event) {
                     className="sales-primary-button"
                     disabled={savingEvent}
                   >
-                    <CalendarPlus size={18} />
-                    {savingEvent ? 'Cadastrando...' : 'Cadastrar evento'}
+                    {eventView === 'edit'
+                      ? <Pencil size={18} />
+                      : <CalendarPlus size={18} />}
+
+                    {savingEvent
+                      ? 'Salvando...'
+                      : eventView === 'edit'
+                        ? 'Salvar alterações'
+                        : 'Cadastrar evento'}
                   </button>
                 </form>
               </div>
@@ -652,6 +767,7 @@ async function handleUpdateEvent(event) {
                     type="button"
                     className="sales-primary-button"
                     onClick={() => {
+                      setEventForm(EMPTY_EVENT_FORM);
                       setEventsError('');
                       setEventView('create');
                     }}
@@ -768,7 +884,20 @@ async function handleUpdateEvent(event) {
                       {EVENT_STATUS[selectedEvent.status] || selectedEvent.status}
                     </span>
                   </div>
+
+                  <button
+                    type="button"
+                    className="sales-primary-button"
+                    onClick={startEditingEvent}
+                  >
+                    <Pencil size={18} />
+                    Editar evento
+                  </button>
                 </div>
+
+                {eventsError && (
+                  <p className="sales-error">{eventsError}</p>
+                )}
 
                 <div className="sales-selected-event">
                   <p>
