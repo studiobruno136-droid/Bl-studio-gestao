@@ -139,7 +139,7 @@ export default function Sales() {
   const [loadingEvents, setLoadingEvents] = useState(false);
   const [eventsError, setEventsError] = useState('');
 
-  const [eventView, setEventView] = useState('home');
+  const [eventView, setEventView] = useState(() => mode === 'event' ? 'home' : 'pdv');
   const [selectedEvent, setSelectedEvent] = useState(null);
 
   const [searchName, setSearchName] = useState('');
@@ -163,6 +163,22 @@ export default function Sales() {
   const [productSearch, setProductSearch] = useState('');
   const [barcodeInput, setBarcodeInput] = useState('');
   const [cart, setCart] = useState([]);
+
+  // Parceiros/lojistas do atacado.
+  const [wholesalePartners, setWholesalePartners] = useState([]);
+  const [loadingWholesalePartners, setLoadingWholesalePartners] = useState(false);
+  const [selectedWholesalePartner, setSelectedWholesalePartner] = useState(null);
+  const [wholesalePartnerFormOpen, setWholesalePartnerFormOpen] = useState(false);
+  const [savingWholesalePartner, setSavingWholesalePartner] = useState(false);
+  const [wholesalePartnerError, setWholesalePartnerError] = useState('');
+  const [wholesalePartnerForm, setWholesalePartnerForm] = useState({
+    name: '',
+    store_name: '',
+    whatsapp: '',
+    city: '',
+    state: '',
+    address: ''
+  });
 
   const [discount, setDiscount] = useState('0');
   const [discountReason, setDiscountReason] = useState('');
@@ -301,9 +317,9 @@ export default function Sales() {
     };
   }, [selectedEvent?.id, mode]);
 
-  // Carrega produtos e variações para o PDV.
+  // Carrega produtos e variações para os três modos do PDV.
   useEffect(() => {
-    if (mode !== 'event' || eventView !== 'pdv') return;
+    if (mode === 'event' && eventView !== 'pdv') return;
 
     let active = true;
 
@@ -322,6 +338,7 @@ export default function Sales() {
           style,
           stock_quantity,
           retail_price,
+          wholesale_price,
           unit_cost,
           itp_unit_cost,
           products!inner (
@@ -352,6 +369,51 @@ export default function Sales() {
       active = false;
     };
   }, [mode, eventView]);
+
+  // No atacado, consulta somente os cadastros empresariais do usuário logado.
+  useEffect(() => {
+    if (mode !== 'wholesale') {
+      setWholesalePartners([]);
+      setSelectedWholesalePartner(null);
+      setWholesalePartnerError('');
+      setWholesalePartnerFormOpen(false);
+      return;
+    }
+
+    let active = true;
+
+    async function loadWholesalePartners() {
+      setLoadingWholesalePartners(true);
+      setWholesalePartnerError('');
+
+      const { data, error } = await supabase
+        .from('customers')
+        .select('id, name, customer_type, whatsapp, phone, city, state, address, notes')
+        .eq('customer_type', 'business')
+        .order('name', { ascending: true });
+
+      if (!active) return;
+
+      if (error) {
+        console.error('Erro ao carregar lojistas:', error);
+        setWholesalePartnerError('Não foi possível carregar os lojistas cadastrados.');
+      } else {
+        const partners = data || [];
+        setWholesalePartners(partners);
+        setSelectedWholesalePartner(current =>
+          current ? partners.find(partner => partner.id === current.id) || null : null
+        );
+      }
+
+      setLoadingWholesalePartners(false);
+    }
+
+    loadWholesalePartners();
+
+    return () => {
+      active = false;
+    };
+  }, [mode]);
 
   // Cadastro de evento.
   async function handleCreateEvent(event) {
@@ -560,7 +622,7 @@ export default function Sales() {
   }
 
   function openPDV() {
-    if (!openSession) {
+    if (mode === 'event' && !openSession) {
       setSessionError('Abra o caixa antes de iniciar as vendas.');
       return;
     }
@@ -577,6 +639,52 @@ export default function Sales() {
     setEventView('pdv');
   }
 
+  async function handleCreateWholesalePartner(event) {
+    event.preventDefault();
+
+    if (!wholesalePartnerForm.name.trim() || !wholesalePartnerForm.store_name.trim()) {
+      setWholesalePartnerError('Informe o nome do responsável e o nome da loja.');
+      return;
+    }
+
+    setSavingWholesalePartner(true);
+    setWholesalePartnerError('');
+
+    const notes = `Nome da loja: ${wholesalePartnerForm.store_name.trim()}`;
+    const { data, error } = await supabase
+      .from('customers')
+      .insert({
+        name: wholesalePartnerForm.name.trim(),
+        customer_type: 'business',
+        whatsapp: wholesalePartnerForm.whatsapp.trim() || null,
+        city: wholesalePartnerForm.city.trim() || null,
+        state: wholesalePartnerForm.state.trim().toUpperCase() || null,
+        address: wholesalePartnerForm.address.trim() || null,
+        notes
+      })
+      .select('id, name, customer_type, whatsapp, phone, city, state, address, notes')
+      .single();
+
+    if (error) {
+      console.error('Erro ao cadastrar lojista:', error);
+      setWholesalePartnerError(
+        error.message || 'Não foi possível cadastrar o lojista. Verifique as permissões do cadastro.'
+      );
+    } else {
+      setWholesalePartners(current =>
+        [...current, data].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
+      );
+      setSelectedWholesalePartner(data);
+      setWholesalePartnerForm({
+        name: '', store_name: '', whatsapp: '', city: '', state: '', address: ''
+      });
+      setWholesalePartnerFormOpen(false);
+      setWholesalePartnerError('');
+    }
+
+    setSavingWholesalePartner(false);
+  }
+
   // Localiza o produto pelo código, tolerando UPC-A/EAN-13 com zero inicial.
   function findProductByBarcode(code) {
     return products.find(product =>
@@ -588,11 +696,13 @@ export default function Sales() {
   function addToCart(product, options = {}) {
     if (!product) return;
 
-    const price = Number(product.retail_price || 0);
+    const priceField = mode === 'wholesale' ? 'wholesale_price' : 'retail_price';
+    const priceLabel = mode === 'wholesale' ? 'atacado' : 'varejo';
+    const price = Number(product[priceField] || 0);
 
     if (price <= 0) {
       setSaleError(
-        `O produto ${product.products?.name || product.sku} está sem preço de varejo cadastrado. Cadastre o preço antes de vender.`
+        `O produto ${product.products?.name || product.sku} está sem preço de ${priceLabel} cadastrado. Cadastre o preço antes de vender.`
       );
       return;
     }
@@ -1005,9 +1115,22 @@ export default function Sales() {
   async function handleCompleteSale() {
     if (savingSale) return;
 
-    if (!selectedEvent || !openSession) {
+    if (mode === 'event' && (!selectedEvent || !openSession)) {
       setSaleError('É necessário ter um evento selecionado e um caixa aberto.');
       return;
+    }
+
+    if (mode === 'wholesale' && !selectedWholesalePartner) {
+      setSaleError('Selecione ou cadastre o lojista antes de finalizar a venda.');
+      return;
+    }
+
+    if (mode === 'wholesale') {
+      const wholesaleQuantity = cart.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
+      if (wholesaleQuantity < 15) {
+        setSaleError(`O pedido atacadista precisa ter pelo menos 15 quadros. Atualmente há ${wholesaleQuantity}.`);
+        return;
+      }
     }
 
     if (cart.length === 0) {
@@ -1053,17 +1176,21 @@ export default function Sales() {
       const { data: sale, error: saleError } = await supabase
         .from('sales')
         .insert({
-          sale_mode: 'event',
-          event_id: selectedEvent.id,
-          register_session_id: openSession.id,
+          sale_mode: mode,
+          customer_id: mode === 'wholesale' ? selectedWholesalePartner.id : null,
+          ...(mode === 'event' ? {
+            event_id: selectedEvent.id,
+            register_session_id: openSession.id
+          } : {}),
           channel: 'in_person',
           status: 'draft',
           subtotal,
           discount: discountValue,
           total_amount: total,
-          notes: discountValue > 0
-            ? `Desconto: ${discountReason.trim()}`
-            : null
+          notes: [
+            mode === 'wholesale' ? `Venda atacadista · ${selectedWholesalePartner.name}` : null,
+            discountValue > 0 ? `Desconto: ${discountReason.trim()}` : null
+          ].filter(Boolean).join(' | ') || null
         })
         .select('id, sale_number')
         .single();
@@ -1173,7 +1300,7 @@ export default function Sales() {
         .from('product_variants')
         .select(`
           id, sku, barcode, size, finish, style,
-          stock_quantity, retail_price, unit_cost, itp_unit_cost,
+          stock_quantity, retail_price, wholesale_price, unit_cost, itp_unit_cost,
           products!inner (id, name, code)
         `)
         .order('sku', { ascending: true });
@@ -1208,6 +1335,9 @@ export default function Sales() {
 
   const openSession = sessions.find(session => session.status === 'open');
   const isEvent = mode === 'event';
+  const currentPriceField = mode === 'wholesale' ? 'wholesale_price' : 'retail_price';
+  const currentPriceLabel = mode === 'wholesale' ? 'Atacado' : 'Varejo';
+  const wholesaleCartQuantity = cart.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
 
   const filteredProducts = products.filter(product => {
     const query = productSearch.trim().toLowerCase();
@@ -1291,9 +1421,17 @@ export default function Sales() {
                   stopCamera();
                   setMode(id);
 
+                  setCart([]);
+                  setSaleError('');
+                  setSaleMessage('');
+                  setLastSale(null);
+                  setProductSearch('');
+                  setBarcodeInput('');
                   if (id === 'event') {
                     setEventView('home');
                     setSelectedEvent(null);
+                  } else {
+                    setEventView('pdv');
                   }
                 }}
                 aria-pressed={active}
@@ -1323,7 +1461,7 @@ export default function Sales() {
               : 'Área de vendas para clientes.'}
         </p>
 
-        {isEvent && (
+        {(isEvent || eventView === 'pdv') && (
           <div className="sales-events-list">
 
             {eventView === 'home' && (
@@ -1687,26 +1825,108 @@ export default function Sales() {
 
             {eventView === 'pdv' && (
               <div className="sales-event-panel sales-pdv">
-                <button
-                  type="button"
-                  className="sales-back-button"
-                  onClick={() => {
-                    stopCamera();
-                    setSaleError('');
-                    setSaleMessage('');
-                    setEventView('detail');
-                  }}
-                >
-                  <ArrowLeft size={17} /> Voltar ao evento
-                </button>
+                {isEvent && (
+                  <button
+                    type="button"
+                    className="sales-back-button"
+                    onClick={() => {
+                      stopCamera();
+                      setSaleError('');
+                      setSaleMessage('');
+                      setEventView('detail');
+                    }}
+                  >
+                    <ArrowLeft size={17} /> Voltar ao evento
+                  </button>
+                )}
 
                 <div className="sales-pdv-heading">
                   <div>
                     <h3><ShoppingCart size={23} /> Ponto de venda</h3>
-                    <p>{selectedEvent?.name} · Caixa aberto</p>
+                    <p>{isEvent ? `${selectedEvent?.name} · Caixa aberto` : mode === 'wholesale' ? 'Venda para lojistas' : 'Venda direta · Sem cadastro de cliente'}</p>
                   </div>
-                  <span className="sales-status-pill open">CAIXA ABERTO</span>
+                  {isEvent && <span className="sales-status-pill open">CAIXA ABERTO</span>}
                 </div>
+
+                {mode === 'wholesale' && (
+                  <div className="sales-pdv-products" style={{ marginBottom: 18 }}>
+                    <label htmlFor="wholesalePartner">Parceiro / lojista *</label>
+                    {loadingWholesalePartners ? (
+                      <p>Carregando lojistas cadastrados...</p>
+                    ) : (
+                      <select
+                        id="wholesalePartner"
+                        value={selectedWholesalePartner?.id || ''}
+                        onChange={event => {
+                          const partner = wholesalePartners.find(item => item.id === event.target.value) || null;
+                          setSelectedWholesalePartner(partner);
+                          setSaleError('');
+                        }}
+                      >
+                        <option value="">Selecione um lojista...</option>
+                        {wholesalePartners.map(partner => (
+                          <option key={partner.id} value={partner.id}>
+                            {partner.name}{partner.city ? ` · ${partner.city}` : ''}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    {selectedWholesalePartner && (
+                      <small style={{ display: 'block', marginTop: 8 }}>
+                        {selectedWholesalePartner.whatsapp || selectedWholesalePartner.phone || 'WhatsApp não informado'}
+                        {selectedWholesalePartner.city ? ` · ${selectedWholesalePartner.city}` : ''}
+                        {selectedWholesalePartner.notes ? ` · ${selectedWholesalePartner.notes}` : ''}
+                      </small>
+                    )}
+                    {wholesalePartnerError && <p className="sales-error">{wholesalePartnerError}</p>}
+                    <button
+                      type="button"
+                      className="sales-primary-button"
+                      style={{ marginTop: 10 }}
+                      onClick={() => {
+                        setWholesalePartnerFormOpen(value => !value);
+                        setWholesalePartnerError('');
+                      }}
+                    >
+                      <Plus size={17} /> {wholesalePartnerFormOpen ? 'Fechar cadastro' : 'Cadastrar novo lojista'}
+                    </button>
+
+                    {wholesalePartnerFormOpen && (
+                      <form className="sales-event-form" onSubmit={handleCreateWholesalePartner} style={{ marginTop: 14 }}>
+                        <div className="sales-form-field">
+                          <label htmlFor="wholesaleContactName">Nome completo do responsável *</label>
+                          <input id="wholesaleContactName" value={wholesalePartnerForm.name} onChange={e => setWholesalePartnerForm(current => ({ ...current, name: e.target.value }))} required />
+                        </div>
+                        <div className="sales-form-field">
+                          <label htmlFor="wholesaleStoreName">Nome da loja *</label>
+                          <input id="wholesaleStoreName" value={wholesalePartnerForm.store_name} onChange={e => setWholesalePartnerForm(current => ({ ...current, store_name: e.target.value }))} required />
+                        </div>
+                        <div className="sales-form-field">
+                          <label htmlFor="wholesaleWhatsapp">WhatsApp</label>
+                          <input id="wholesaleWhatsapp" value={wholesalePartnerForm.whatsapp} onChange={e => setWholesalePartnerForm(current => ({ ...current, whatsapp: e.target.value }))} />
+                        </div>
+                        <div className="sales-form-grid">
+                          <div className="sales-form-field">
+                            <label htmlFor="wholesaleCity">Cidade</label>
+                            <input id="wholesaleCity" value={wholesalePartnerForm.city} onChange={e => setWholesalePartnerForm(current => ({ ...current, city: e.target.value }))} />
+                          </div>
+                          <div className="sales-form-field">
+                            <label htmlFor="wholesaleState">Estado (UF)</label>
+                            <input id="wholesaleState" maxLength="2" value={wholesalePartnerForm.state} onChange={e => setWholesalePartnerForm(current => ({ ...current, state: e.target.value.toUpperCase() }))} />
+                          </div>
+                        </div>
+                        <div className="sales-form-field">
+                          <label htmlFor="wholesaleAddress">Endereço comercial</label>
+                          <input id="wholesaleAddress" value={wholesalePartnerForm.address} onChange={e => setWholesalePartnerForm(current => ({ ...current, address: e.target.value }))} />
+                        </div>
+                        {wholesalePartnerError && <p className="sales-error">{wholesalePartnerError}</p>}
+                        <button type="submit" className="sales-primary-button" disabled={savingWholesalePartner}>
+                          <Check size={17} /> {savingWholesalePartner ? 'Salvando lojista...' : 'Salvar e selecionar lojista'}
+                        </button>
+                      </form>
+                    )}
+                  </div>
+                )}
 
                 {saleError && (
                   <div className="sales-pdv-alert error">
@@ -1941,14 +2161,14 @@ export default function Sales() {
                               <span>{getVariantDescription(product)}</span>
                               <small>
                                 Estoque: {product.stock_quantity} ·
-                                {' '}{formatCurrency(product.retail_price)}
+                                {' '}{currentPriceLabel}: {formatCurrency(product[currentPriceField])}
                               </small>
                             </div>
                             <button
                               type="button"
                               onClick={() => addToCart(product)}
-                              disabled={Number(product.retail_price || 0) <= 0}
-                              title={Number(product.retail_price || 0) <= 0 ? 'Cadastre um preço para vender' : 'Adicionar ao carrinho'}
+                              disabled={Number(product[currentPriceField] || 0) <= 0}
+                              title={Number(product[currentPriceField] || 0) <= 0 ? `Cadastre um preço de ${currentPriceLabel.toLowerCase()} para vender` : 'Adicionar ao carrinho'}
                             >
                               <Plus size={18} />
                             </button>
@@ -1961,6 +2181,11 @@ export default function Sales() {
 
                 <div className="sales-pdv-cart">
                   <h3><ShoppingCart size={20} /> Carrinho</h3>
+                  {mode === 'wholesale' && (
+                    <p className="sales-payment-help">
+                      Pedido mínimo: 15 quadros · No carrinho: {wholesaleCartQuantity}
+                    </p>
+                  )}
 
                   {cart.length === 0 && (
                     <p className="sales-pdv-empty">
@@ -2120,6 +2345,7 @@ export default function Sales() {
                     disabled={
                       savingSale ||
                       cart.length === 0 ||
+                      (mode === 'wholesale' && (!selectedWholesalePartner || wholesaleCartQuantity < 15)) ||
                       remaining > 0.009 ||
                       Boolean(paymentCalculation.invalidPayment) ||
                       payments.some(payment => parseMoney(payment.amount) <= 0)
@@ -2137,11 +2363,6 @@ export default function Sales() {
           </div>
         )}
 
-        {!isEvent && (
-          <div className="sales-coming">
-            A estrutura deste modo será construída em uma próxima etapa.
-          </div>
-        )}
       </section>
     </div>
   );
