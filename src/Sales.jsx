@@ -726,7 +726,7 @@ export default function Sales() {
                 `Produto adicionado: ${found.products?.name || found.sku}`
               );
               setCameraStatus(
-                `✓ ${found.products?.name || found.sku} adicionado! Retire o código da imagem para ler o próximo.`
+                `✓ ${found.products?.name || found.sku} adicionado! Fechando câmera...`
               );
             } else {
               setBarcodeInput(code);
@@ -734,10 +734,13 @@ export default function Sales() {
                 `O código "${code}" foi lido, mas não foi encontrado no cadastro dos produtos.`
               );
               setCameraStatus(
-                `Código identificado: ${code}. Retire-o da imagem para continuar.`
+                `Código identificado: ${code}. Fechando câmera...`
               );
             }
 
+            // Fecha a câmera assim que um código é lido, evitando que ela
+            // permaneça aberta após adicionar o produto ou preencher o campo.
+            stopCamera();
             return;
           }
 
