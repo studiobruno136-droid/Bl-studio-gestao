@@ -1,6 +1,7 @@
 
 import React, { useEffect, useState, useRef } from 'react';
 import { supabase } from './supabase';
+import { BrowserMultiFormatReader } from '@zxing/browser';
 
 import {
   Store, Package, Ticket, ShoppingCart, Sparkles,
@@ -8,7 +9,7 @@ import {
   CalendarPlus, CalendarDays, Search, ArrowLeft,
   MapPin, Plus, X, Pencil, Barcode, Trash2,
   Minus, CreditCard, Banknote, QrCode, AlertTriangle,
-  Check, RefreshCw
+  Check, RefreshCw, Camera, CameraOff
 } from 'lucide-react';
 
 import './Sales.css';
@@ -139,8 +140,9 @@ export default function Sales() {
   const [discount, setDiscount] = useState('0');
   const [discountReason, setDiscountReason] = useState('');
 
+  // O valor informado é o valor recebido do cliente.
   const [payments, setPayments] = useState([
-    { id: 1, method: 'cash', amount: '', received: '' }
+    { id: 1, method: 'cash', amount: '' }
   ]);
 
   const [savingSale, setSavingSale] = useState(false);
@@ -148,7 +150,16 @@ export default function Sales() {
   const [saleError, setSaleError] = useState('');
   const [lastSale, setLastSale] = useState(null);
 
+  // Câmera
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [cameraError, setCameraError] = useState('');
+  const [cameraLoading, setCameraLoading] = useState(false);
+
   const barcodeRef = useRef(null);
+  const videoRef = useRef(null);
+  const cameraControlsRef = useRef(null);
+  const cameraReaderRef = useRef(null);
+  const cameraLockRef = useRef(false);
 
   useEffect(() => {
     try {
@@ -157,6 +168,17 @@ export default function Sales() {
       console.error('Não foi possível salvar o modo:', error);
     }
   }, [mode]);
+
+  // Encerra a câmera ao sair da tela ou desmontar o componente.
+  useEffect(() => {
+    return () => {
+      try {
+        cameraControlsRef.current?.stop();
+      } catch (error) {
+        console.warn('Não foi possível encerrar a câmera:', error);
+      }
+    };
+  }, []);
 
   // Carrega eventos e atualiza seus status.
   useEffect(() => {
@@ -182,7 +204,7 @@ export default function Sales() {
         const updatedEvents = data || [];
         setEvents(updatedEvents);
 
-        setSelectedEvent((current) => {
+        setSelectedEvent(current => {
           if (!current) return current;
           return updatedEvents.find(item => item.id === current.id) || current;
         });
@@ -491,6 +513,7 @@ export default function Sales() {
   }
 
   function backToEvents() {
+    stopCamera();
     setSelectedEvent(null);
     setSessions([]);
     setSessionError('');
@@ -509,7 +532,7 @@ export default function Sales() {
     setBarcodeInput('');
     setDiscount('0');
     setDiscountReason('');
-    setPayments([{ id: 1, method: 'cash', amount: '', received: '' }]);
+    setPayments([{ id: Date.now(), method: 'cash', amount: '' }]);
     setSaleError('');
     setSaleMessage('');
     setLastSale(null);
@@ -555,7 +578,10 @@ export default function Sales() {
 
     setProductSearch('');
     setBarcodeInput('');
-    barcodeRef.current?.focus();
+
+    if (!cameraOpen) {
+      setTimeout(() => barcodeRef.current?.focus(), 50);
+    }
   }
 
   function handleBarcodeSubmit(event) {
@@ -578,14 +604,108 @@ export default function Sales() {
     addToCart(found);
   }
 
+  // Leitura pela câmera do celular ou computador.
+  async function startCamera() {
+    setCameraError('');
+
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraError(
+        'Este navegador não disponibilizou acesso à câmera. Abra o site por HTTPS e permita o uso da câmera.'
+      );
+      return;
+    }
+
+    if (!products.length) {
+      setCameraError('Aguarde o carregamento dos produtos antes de abrir a câmera.');
+      return;
+    }
+
+    setCameraLoading(true);
+    setCameraOpen(true);
+    cameraLockRef.current = false;
+
+    try {
+      const reader = new BrowserMultiFormatReader();
+      cameraReaderRef.current = reader;
+
+      // Aguarda a montagem do elemento de vídeo.
+      await new Promise(resolve => setTimeout(resolve, 150));
+
+      if (!videoRef.current) {
+        throw new Error('Não foi possível iniciar a visualização da câmera.');
+      }
+
+      const controls = await reader.decodeFromVideoDevice(
+        undefined,
+        videoRef.current,
+        (result, error) => {
+          if (!result || cameraLockRef.current) return;
+
+          cameraLockRef.current = true;
+
+          const code = result.getText();
+          const found = products.find(
+            item => String(item.barcode || '').toLowerCase() === code.toLowerCase()
+          );
+
+          try {
+            cameraControlsRef.current?.stop();
+          } catch (stopError) {
+            console.warn(stopError);
+          }
+
+          cameraControlsRef.current = null;
+          setCameraOpen(false);
+          setCameraLoading(false);
+
+          if (found) {
+            setBarcodeInput(code);
+            addToCart(found);
+          } else {
+            setBarcodeInput(code);
+            setSaleError(`Código de barras "${code}" não encontrado no cadastro.`);
+          }
+        }
+      );
+
+      cameraControlsRef.current = controls;
+      setCameraLoading(false);
+    } catch (error) {
+      console.error('Erro ao iniciar câmera:', error);
+
+      setCameraLoading(false);
+      setCameraOpen(false);
+
+      setCameraError(
+        error?.name === 'NotAllowedError'
+          ? 'Acesso à câmera negado. Autorize a câmera nas permissões do navegador.'
+          : error?.name === 'NotFoundException'
+            ? 'Nenhuma câmera foi encontrada neste dispositivo.'
+            : error?.message || 'Não foi possível iniciar a câmera.'
+      );
+    }
+  }
+
+  function stopCamera() {
+    try {
+      cameraControlsRef.current?.stop();
+    } catch (error) {
+      console.warn('Erro ao encerrar câmera:', error);
+    }
+
+    cameraControlsRef.current = null;
+    setCameraOpen(false);
+    setCameraLoading(false);
+    cameraLockRef.current = false;
+  }
+
   function changeQuantity(id, amount) {
     setCart(current =>
-      current
-        .map(item =>
-          item.id === id
-            ? { ...item, quantity: Math.max(1, item.quantity + amount) }
-            : item
-        )
+      current.map(item =>
+        item.id === id
+          ? { ...item, quantity: Math.max(1, item.quantity + amount) }
+          : item
+      )
     );
   }
 
@@ -601,20 +721,83 @@ export default function Sales() {
   const discountValue = Math.max(0, Math.min(parseMoney(discount), subtotal));
   const total = Math.max(0, subtotal - discountValue);
 
-  const totalPaid = payments.reduce(
-    (sum, payment) => sum + Math.max(0, parseMoney(payment.amount)),
-    0
-  );
+  // Calcula quanto cada pagamento cobre da venda.
+  // Dinheiro pode exceder o saldo e gerar troco.
+  // Outros métodos não podem ultrapassar o saldo restante.
+  const paymentCalculation = (() => {
+    let remainingValue = total;
+    let appliedTotal = 0;
+    let cashChange = 0;
+    let invalidPayment = '';
 
-  const changeDue = payments.reduce((sum, payment) => {
-    if (payment.method !== 'cash') return sum;
-    return sum + Math.max(
-      0,
-      parseMoney(payment.received) - parseMoney(payment.amount)
-    );
-  }, 0);
+    const rows = payments.map(payment => {
+      const received = Math.max(0, parseMoney(payment.amount));
 
-  const remaining = Math.max(0, total - totalPaid);
+      if (received <= 0) {
+        return {
+          ...payment,
+          received,
+          applied: 0,
+          change: 0
+        };
+      }
+
+      if (remainingValue <= 0.009) {
+        invalidPayment = 'Há pagamentos adicionais depois de quitar o total da venda.';
+        return {
+          ...payment,
+          received,
+          applied: 0,
+          change: 0
+        };
+      }
+
+      if (payment.method === 'cash') {
+        const applied = Math.min(received, remainingValue);
+        const change = Math.max(0, received - applied);
+
+        remainingValue = Math.max(0, remainingValue - applied);
+        appliedTotal += applied;
+        cashChange += change;
+
+        return {
+          ...payment,
+          received,
+          applied,
+          change
+        };
+      }
+
+      if (received > remainingValue + 0.009) {
+        invalidPayment =
+          'PIX, cartões e transferências não podem ultrapassar o valor que falta pagar.';
+      }
+
+      const applied = Math.min(received, remainingValue);
+
+      remainingValue = Math.max(0, remainingValue - applied);
+      appliedTotal += applied;
+
+      return {
+        ...payment,
+        received,
+        applied,
+        change: 0
+      };
+    });
+
+    return {
+      rows,
+      remaining: remainingValue,
+      appliedTotal,
+      change: cashChange,
+      invalidPayment
+    };
+  })();
+
+  const totalPaid = paymentCalculation.appliedTotal;
+  const changeDue = paymentCalculation.change;
+  const remaining = paymentCalculation.remaining;
 
   function updatePayment(id, field, value) {
     setPayments(current =>
@@ -625,13 +808,19 @@ export default function Sales() {
   }
 
   function addPayment() {
+    if (paymentCalculation.remaining <= 0.009) {
+      setSaleError('A venda já está totalmente paga.');
+      return;
+    }
+
+    setSaleError('');
+
     setPayments(current => [
       ...current,
       {
         id: Date.now(),
         method: 'pix',
-        amount: '',
-        received: ''
+        amount: ''
       }
     ]);
   }
@@ -641,7 +830,7 @@ export default function Sales() {
       const next = current.filter(item => item.id !== id);
       return next.length
         ? next
-        : [{ id: Date.now(), method: 'cash', amount: '', received: '' }];
+        : [{ id: Date.now(), method: 'cash', amount: '' }];
     });
   }
 
@@ -669,27 +858,21 @@ export default function Sales() {
       return;
     }
 
-    if (Math.abs(totalPaid - total) > 0.009) {
-      setSaleError('A soma dos pagamentos precisa ser igual ao total da venda.');
+    if (payments.some(payment => parseMoney(payment.amount) <= 0)) {
+      setSaleError('Todos os pagamentos precisam ter um valor maior que zero.');
       return;
     }
 
-    for (const payment of payments) {
-      const amount = parseMoney(payment.amount);
+    if (paymentCalculation.invalidPayment) {
+      setSaleError(paymentCalculation.invalidPayment);
+      return;
+    }
 
-      if (amount <= 0) {
-        setSaleError('Todos os pagamentos precisam ter um valor maior que zero.');
-        return;
-      }
-
-      if (payment.method === 'cash') {
-        const received = parseMoney(payment.received);
-
-        if (received < amount) {
-          setSaleError('O valor recebido em dinheiro não pode ser menor que o valor aplicado.');
-          return;
-        }
-      }
+    if (remaining > 0.009) {
+      setSaleError(
+        `Ainda falta receber ${formatCurrency(remaining)} para finalizar a venda.`
+      );
+      return;
     }
 
     setSavingSale(true);
@@ -742,15 +925,17 @@ export default function Sales() {
 
       if (itemsError) throw itemsError;
 
-      // 3. Registra os pagamentos.
-      const paymentRows = payments.map(payment => ({
-        sale_id: saleId,
-        payment_method: payment.method,
-        amount: parseMoney(payment.amount),
-        notes: payment.method === 'cash'
-          ? `Recebido: ${formatCurrency(parseMoney(payment.received))}; Troco: ${formatCurrency(Math.max(0, parseMoney(payment.received) - parseMoney(payment.amount)))}`
-          : null
-      }));
+      // 3. Registra somente o valor efetivamente aplicado à venda.
+      const paymentRows = paymentCalculation.rows
+        .filter(payment => payment.applied > 0)
+        .map(payment => ({
+          sale_id: saleId,
+          payment_method: payment.method,
+          amount: Number(payment.applied.toFixed(2)),
+          notes: payment.method === 'cash' && payment.change > 0
+            ? `Recebido: ${formatCurrency(payment.received)}; Troco: ${formatCurrency(payment.change)}`
+            : null
+        }));
 
       const { error: paymentsError } = await supabase
         .from('sale_payments')
@@ -767,16 +952,36 @@ export default function Sales() {
 
       if (completeError) throw completeError;
 
-      const soldItems = cart.map(item => ({
-        id: item.id,
-        name: item.products?.name || item.sku,
-        sku: item.sku,
-        quantity: item.quantity,
-        previousStock: Number(item.stock_quantity || 0),
-        newStock: Number(item.stock_quantity || 0) - item.quantity
-      }));
+      // 5. Consulta o estoque real atualizado pelo gatilho do banco.
+      const soldVariantIds = [...new Set(cart.map(item => item.id))];
 
-      const negativeItems = soldItems.filter(item => item.newStock < 0);
+      const { data: updatedStock, error: stockError } = await supabase
+        .from('product_variants')
+        .select('id, stock_quantity')
+        .in('id', soldVariantIds);
+
+      if (stockError) {
+        console.error('Não foi possível consultar o estoque atualizado:', stockError);
+      }
+
+      const stockById = new Map(
+        (updatedStock || []).map(item => [
+          item.id,
+          Number(item.stock_quantity || 0)
+        ])
+      );
+
+      const negativeItems = cart
+        .map(item => ({
+          id: item.id,
+          name: item.products?.name || item.sku,
+          sku: item.sku,
+          quantity: item.quantity,
+          newStock: stockById.has(item.id)
+            ? stockById.get(item.id)
+            : null
+        }))
+        .filter(item => item.newStock !== null && item.newStock < 0);
 
       setLastSale({
         number: sale.sale_number,
@@ -794,10 +999,10 @@ export default function Sales() {
       setCart([]);
       setDiscount('0');
       setDiscountReason('');
-      setPayments([{ id: Date.now(), method: 'cash', amount: '', received: '' }]);
+      setPayments([{ id: Date.now(), method: 'cash', amount: '' }]);
 
-      // Atualiza a consulta de produtos para refletir o estoque.
-      const { data: updatedProducts } = await supabase
+      // Atualiza os produtos exibidos no PDV.
+      const { data: updatedProducts, error: productsError } = await supabase
         .from('product_variants')
         .select(`
           id, sku, barcode, size, finish, style,
@@ -806,7 +1011,9 @@ export default function Sales() {
         `)
         .order('sku', { ascending: true });
 
-      if (updatedProducts) setProducts(updatedProducts);
+      if (!productsError && updatedProducts) {
+        setProducts(updatedProducts);
+      }
 
     } catch (error) {
       console.error('Erro ao finalizar venda:', error);
@@ -914,7 +1121,9 @@ export default function Sales() {
                 type="button"
                 className={`sales-mode-card ${active ? 'active' : ''} ${id === 'event' ? 'event-option' : ''}`}
                 onClick={() => {
+                  stopCamera();
                   setMode(id);
+
                   if (id === 'event') {
                     setEventView('home');
                     setSelectedEvent(null);
@@ -1315,6 +1524,7 @@ export default function Sales() {
                   type="button"
                   className="sales-back-button"
                   onClick={() => {
+                    stopCamera();
                     setSaleError('');
                     setSaleMessage('');
                     setEventView('detail');
@@ -1357,7 +1567,7 @@ export default function Sales() {
                         <strong><AlertTriangle size={17} /> Conferir estoque negativo</strong>
                         {lastSale.negativeItems.map(item => (
                           <p key={item.id}>
-                            {item.name} ({item.sku}): estoque estimado {item.newStock}
+                            {item.name} ({item.sku}): estoque atual {item.newStock}
                           </p>
                         ))}
                       </div>
@@ -1368,7 +1578,7 @@ export default function Sales() {
                 <div className="sales-pdv-scanner">
                   <form onSubmit={handleBarcodeSubmit}>
                     <label htmlFor="barcodeInput">
-                      <Barcode size={19} /> Leitura de código de barras
+                      <Barcode size={19} /> Leitura com leitor USB
                     </label>
                     <div className="sales-pdv-search-row">
                       <input
@@ -1384,6 +1594,58 @@ export default function Sales() {
                       </button>
                     </div>
                   </form>
+
+                  <div className="sales-camera-actions">
+                    {!cameraOpen ? (
+                      <button
+                        type="button"
+                        className="sales-primary-button"
+                        onClick={startCamera}
+                        disabled={loadingProducts || products.length === 0}
+                      >
+                        <Camera size={18} /> Ler pela câmera
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="sales-primary-button"
+                        onClick={stopCamera}
+                      >
+                        <CameraOff size={18} /> Fechar câmera
+                      </button>
+                    )}
+                  </div>
+
+                  {cameraError && (
+                    <div className="sales-pdv-alert error">
+                      <AlertTriangle size={18} />
+                      {cameraError}
+                    </div>
+                  )}
+
+                  {cameraOpen && (
+                    <div className="sales-camera-panel">
+                      <p>
+                        {cameraLoading
+                          ? 'Iniciando câmera...'
+                          : 'Aponte a câmera para o código de barras.'}
+                      </p>
+                      <video
+                        ref={videoRef}
+                        className="sales-camera-video"
+                        autoPlay
+                        muted
+                        playsInline
+                      />
+                      <button
+                        type="button"
+                        className="sales-primary-button"
+                        onClick={stopCamera}
+                      >
+                        <CameraOff size={18} /> Encerrar leitura
+                      </button>
+                    </div>
+                  )}
 
                   <div className="sales-pdv-products">
                     <label htmlFor="productSearch">
@@ -1409,9 +1671,7 @@ export default function Sales() {
                           <div className="sales-pdv-product" key={product.id}>
                             <div>
                               <strong>{product.products?.name || 'Produto'}</strong>
-                              <span>
-                                {getVariantDescription(product)}
-                              </span>
+                              <span>{getVariantDescription(product)}</span>
                               <small>
                                 Estoque: {product.stock_quantity} ·
                                 {' '}{formatCurrency(product.retail_price)}
@@ -1510,10 +1770,18 @@ export default function Sales() {
                 <div className="sales-pdv-payments">
                   <div className="sales-pdv-section-heading">
                     <h3><Wallet size={20} /> Pagamento</h3>
-                    <button type="button" onClick={addPayment}>
+                    <button
+                      type="button"
+                      onClick={addPayment}
+                      disabled={remaining <= 0.009}
+                    >
                       <Plus size={16} /> Adicionar forma
                     </button>
                   </div>
+
+                  <p className="sales-payment-help">
+                    Informe quanto recebeu em cada forma de pagamento. O sistema calcula o troco automaticamente para dinheiro.
+                  </p>
 
                   {payments.map(payment => (
                     <div className="sales-pdv-payment-row" key={payment.id}>
@@ -1532,27 +1800,17 @@ export default function Sales() {
                         type="number"
                         min="0.01"
                         step="0.01"
-                        placeholder="Valor aplicado"
+                        placeholder="Valor recebido (R$)"
                         value={payment.amount}
                         onChange={e => updatePayment(payment.id, 'amount', e.target.value)}
                       />
-
-                      {payment.method === 'cash' && (
-                        <input
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          placeholder="Valor recebido"
-                          value={payment.received}
-                          onChange={e => updatePayment(payment.id, 'received', e.target.value)}
-                        />
-                      )}
 
                       {payments.length > 1 && (
                         <button
                           type="button"
                           className="sales-pdv-remove"
                           onClick={() => removePayment(payment.id)}
+                          title="Remover pagamento"
                         >
                           <Trash2 size={17} />
                         </button>
@@ -1560,20 +1818,45 @@ export default function Sales() {
                     </div>
                   ))}
 
-                  <div className="sales-pdv-payment-summary">
-                    <div><span>Total da venda</span><strong>{formatCurrency(total)}</strong></div>
-                    <div><span>Total aplicado</span><strong>{formatCurrency(totalPaid)}</strong></div>
-                    <div>
-                      <span>{remaining > 0.009 ? 'Falta pagar' : 'Troco'}</span>
-                      <strong>{remaining > 0.009 ? formatCurrency(remaining) : formatCurrency(changeDue)}</strong>
+                  {paymentCalculation.invalidPayment && (
+                    <div className="sales-pdv-alert error">
+                      <AlertTriangle size={18} />
+                      {paymentCalculation.invalidPayment}
                     </div>
+                  )}
+
+                  <div className="sales-pdv-payment-summary">
+                    <div>
+                      <span>Total da venda</span>
+                      <strong>{formatCurrency(total)}</strong>
+                    </div>
+                    <div>
+                      <span>Total aplicado</span>
+                      <strong>{formatCurrency(totalPaid)}</strong>
+                    </div>
+                    <div>
+                      <span>Falta pagar</span>
+                      <strong>{formatCurrency(remaining)}</strong>
+                    </div>
+                    {changeDue > 0 && (
+                      <div>
+                        <span>Troco</span>
+                        <strong>{formatCurrency(changeDue)}</strong>
+                      </div>
+                    )}
                   </div>
 
                   <button
                     type="button"
                     className="sales-pdv-finish"
                     onClick={handleCompleteSale}
-                    disabled={savingSale || cart.length === 0}
+                    disabled={
+                      savingSale ||
+                      cart.length === 0 ||
+                      remaining > 0.009 ||
+                      Boolean(paymentCalculation.invalidPayment) ||
+                      payments.some(payment => parseMoney(payment.amount) <= 0)
+                    }
                   >
                     {savingSale ? (
                       <><RefreshCw size={19} /> Finalizando venda...</>
