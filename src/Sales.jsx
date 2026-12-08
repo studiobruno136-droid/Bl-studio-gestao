@@ -738,9 +738,10 @@ export default function Sales() {
               );
             }
 
-            // Fecha a câmera assim que um código é lido, evitando que ela
-            // permaneça aberta após adicionar o produto ou preencher o campo.
-            stopCamera();
+            // Fecha a câmera assim que um código é lido. Mantém o bloqueio
+            // ativo até recebermos os controles do leitor, evitando que a
+            // câmera continue ligada caso a leitura aconteça durante a inicialização.
+            stopCamera(false);
             return;
           }
 
@@ -761,6 +762,24 @@ export default function Sales() {
       );
 
       cameraControlsRef.current = controls;
+
+      // Se o código foi identificado antes de o leitor devolver os controles,
+      // encerra também esses controles assim que estiverem disponíveis.
+      if (cameraLockRef.current) {
+        try {
+          controls.stop();
+        } catch (stopError) {
+          console.warn('Erro ao finalizar controles após a leitura:', stopError);
+        }
+        cameraControlsRef.current = null;
+        const stream = videoRef.current?.srcObject;
+        stream?.getTracks?.().forEach(track => track.stop());
+        if (videoRef.current) videoRef.current.srcObject = null;
+        setCameraOpen(false);
+        setCameraLoading(false);
+        cameraLockRef.current = false;
+        return;
+      }
 
       // Alguns dispositivos permitem solicitar foco contínuo.
       try {
