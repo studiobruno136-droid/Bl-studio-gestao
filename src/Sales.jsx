@@ -2,6 +2,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { supabase } from './supabase';
 import { BrowserMultiFormatReader } from '@zxing/browser';
+import { BarcodeFormat, DecodeHintType } from '@zxing/library';
 
 import {
   Store, Package, Ticket, ShoppingCart, Sparkles,
@@ -63,6 +64,24 @@ const EMPTY_EVENT_FORM = {
   notes: ''
 };
 
+// Formatos comuns de códigos de barras comerciais.
+const BARCODE_HINTS = new Map([
+  [
+    DecodeHintType.POSSIBLE_FORMATS,
+    [
+      BarcodeFormat.EAN_13,
+      BarcodeFormat.EAN_8,
+      BarcodeFormat.UPC_A,
+      BarcodeFormat.UPC_E,
+      BarcodeFormat.CODE_128,
+      BarcodeFormat.CODE_39,
+      BarcodeFormat.ITF,
+      BarcodeFormat.CODABAR
+    ]
+  ],
+  [DecodeHintType.TRY_HARDER, true]
+]);
+
 function formatCurrency(value) {
   return Number(value || 0).toLocaleString('pt-BR', {
     style: 'currency',
@@ -96,6 +115,33 @@ function getVariantDescription(variant) {
     variant.size,
     variant.style
   ].filter(Boolean).join(' • ');
+}
+
+// Padroniza a leitura para comparar códigos com ou sem espaços/hífens.
+function normalizeBarcode(value) {
+  return String(value || '')
+    .trim()
+    .replace(/[\s-]/g, '')
+    .toUpperCase();
+}
+
+// Alguns leitores retornam UPC-A como EAN-13 com um zero inicial.
+function barcodesMatch(first, second) {
+  const a = normalizeBarcode(first);
+  const b = normalizeBarcode(second);
+
+  if (!a || !b) return false;
+  if (a === b) return true;
+
+  if (a.length === 13 && a.startsWith('0') && a.slice(1) === b) {
+    return true;
+  }
+
+  if (b.length === 13 && b.startsWith('0') && b.slice(1) === a) {
+    return true;
+  }
+
+  return false;
 }
 
 export default function Sales() {
@@ -140,7 +186,6 @@ export default function Sales() {
   const [discount, setDiscount] = useState('0');
   const [discountReason, setDiscountReason] = useState('');
 
-  // O valor informado é o valor recebido do cliente.
   const [payments, setPayments] = useState([
     { id: 1, method: 'cash', amount: '' }
   ]);
@@ -539,8 +584,15 @@ export default function Sales() {
     setEventView('pdv');
   }
 
+  // Localiza o produto pelo código, tolerando UPC-A/EAN-13 com zero inicial.
+  function findProductByBarcode(code) {
+    return products.find(product =>
+      barcodesMatch(product.barcode, code)
+    );
+  }
+
   // Adiciona produto ao carrinho.
-  function addToCart(product) {
+  function addToCart(product, options = {}) {
     if (!product) return;
 
     const price = Number(product.retail_price || 0);
@@ -577,7 +629,12 @@ export default function Sales() {
     });
 
     setProductSearch('');
-    setBarcodeInput('');
+
+    if (options.preserveBarcode) {
+      setBarcodeInput(options.barcode || product.barcode || '');
+    } else {
+      setBarcodeInput('');
+    }
 
     if (!cameraOpen) {
       setTimeout(() => barcodeRef.current?.focus(), 50);
@@ -590,9 +647,7 @@ export default function Sales() {
     const code = barcodeInput.trim();
     if (!code) return;
 
-    const found = products.find(
-      item => String(item.barcode || '').toLowerCase() === code.toLowerCase()
-    );
+    const found = findProductByBarcode(code);
 
     if (!found) {
       setSaleError(`Código de barras "${code}" não encontrado.`);
@@ -625,33 +680,43 @@ export default function Sales() {
     cameraLockRef.current = false;
 
     try {
-      const reader = new BrowserMultiFormatReader();
+      const reader = new BrowserMultiFormatReader(BARCODE_HINTS, 250);
       cameraReaderRef.current = reader;
 
-      // Aguarda a montagem do elemento de vídeo.
-      await new Promise(resolve => setTimeout(resolve, 150));
+      // Aguarda o elemento de vídeo aparecer na tela.
+      await new Promise(resolve => setTimeout(resolve, 250));
 
       if (!videoRef.current) {
         throw new Error('Não foi possível iniciar a visualização da câmera.');
       }
 
-      const controls = await reader.decodeFromVideoDevice(
-        undefined,
+      const constraints = {
+        audio: false,
+        video: {
+          facingMode: { ideal: 'environment' },
+          width: { ideal: 1920 },
+          height: { ideal: 1080 }
+        }
+      };
+
+      const controls = await reader.decodeFromConstraints(
+        constraints,
         videoRef.current,
         (result, error) => {
+          // Erros de leitura entre quadros são normais.
+          // O leitor continua tentando até encontrar um código.
           if (!result || cameraLockRef.current) return;
 
           cameraLockRef.current = true;
 
-          const code = result.getText();
-          const found = products.find(
-            item => String(item.barcode || '').toLowerCase() === code.toLowerCase()
-          );
+          const code = result.getText().trim();
+          const found = findProductByBarcode(code);
 
+          // Encerra a câmera imediatamente após a primeira leitura válida.
           try {
             cameraControlsRef.current?.stop();
           } catch (stopError) {
-            console.warn(stopError);
+            console.warn('Erro ao encerrar a câmera após leitura:', stopError);
           }
 
           cameraControlsRef.current = null;
@@ -659,34 +724,74 @@ export default function Sales() {
           setCameraLoading(false);
 
           if (found) {
+            addToCart(found, {
+              preserveBarcode: true,
+              barcode: code
+            });
             setBarcodeInput(code);
-            addToCart(found);
           } else {
             setBarcodeInput(code);
-            setSaleError(`Código de barras "${code}" não encontrado no cadastro.`);
+            setSaleError(
+              `O código "${code}" foi lido, mas não foi encontrado no cadastro dos produtos.`
+            );
           }
         }
       );
 
       cameraControlsRef.current = controls;
-      setCameraLoading(false);
+
+      // Protege contra a leitura acontecer antes de os controles serem guardados.
+      if (cameraLockRef.current) {
+        controls.stop();
+        cameraControlsRef.current = null;
+        setCameraOpen(false);
+        setCameraLoading(false);
+        return;
+      }
+
+      // Solicita foco contínuo quando o navegador e a câmera oferecem suporte.
+      try {
+        const videoTrack = videoRef.current?.srcObject
+          ?.getVideoTracks?.()[0];
+
+        if (videoTrack?.applyConstraints) {
+          await videoTrack.applyConstraints({
+            advanced: [{ focusMode: 'continuous' }]
+          });
+        }
+      } catch (focusError) {
+        // Alguns aparelhos não oferecem controle manual de foco.
+        // A leitura continua usando o foco automático padrão da câmera.
+        console.info('Foco contínuo não disponível neste dispositivo:', focusError);
+      }
+
+      if (!cameraLockRef.current) {
+        setCameraLoading(false);
+      }
     } catch (error) {
       console.error('Erro ao iniciar câmera:', error);
 
+      cameraControlsRef.current?.stop();
+      cameraControlsRef.current = null;
+
       setCameraLoading(false);
       setCameraOpen(false);
+      cameraLockRef.current = false;
 
       setCameraError(
         error?.name === 'NotAllowedError'
           ? 'Acesso à câmera negado. Autorize a câmera nas permissões do navegador.'
-          : error?.name === 'NotFoundException'
+          : error?.name === 'NotFoundError' ||
+            error?.name === 'NotFoundException'
             ? 'Nenhuma câmera foi encontrada neste dispositivo.'
-            : error?.message || 'Não foi possível iniciar a câmera.'
+            : error?.name === 'NotReadableError'
+              ? 'A câmera está sendo usada por outro aplicativo. Feche outros aplicativos que estejam usando a câmera e tente novamente.'
+              : error?.message || 'Não foi possível iniciar a câmera.'
       );
     }
   }
 
-  function stopCamera() {
+  function stopCamera(resetLock = true) {
     try {
       cameraControlsRef.current?.stop();
     } catch (error) {
@@ -696,7 +801,10 @@ export default function Sales() {
     cameraControlsRef.current = null;
     setCameraOpen(false);
     setCameraLoading(false);
-    cameraLockRef.current = false;
+
+    if (resetLock) {
+      cameraLockRef.current = false;
+    }
   }
 
   function changeQuantity(id, amount) {
@@ -1628,7 +1736,7 @@ export default function Sales() {
                       <p>
                         {cameraLoading
                           ? 'Iniciando câmera...'
-                          : 'Aponte a câmera para o código de barras.'}
+                          : 'Aponte a câmera para o código de barras e mantenha-o dentro da imagem.'}
                       </p>
                       <video
                         ref={videoRef}
