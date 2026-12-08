@@ -1,25 +1,14 @@
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { supabase } from './supabase';
 
 import {
-  Store,
-  Package,
-  Ticket,
-  ShoppingCart,
-  Sparkles,
-  CheckCircle2,
-  LockKeyhole,
-  Clock,
-  Wallet,
-  CalendarPlus,
-  CalendarDays,
-  Search,
-  ArrowLeft,
-  MapPin,
-  Plus,
-  X,
-  Pencil
+  Store, Package, Ticket, ShoppingCart, Sparkles,
+  CheckCircle2, LockKeyhole, Clock, Wallet,
+  CalendarPlus, CalendarDays, Search, ArrowLeft,
+  MapPin, Plus, X, Pencil, Barcode, Trash2,
+  Minus, CreditCard, Banknote, QrCode, AlertTriangle,
+  Check, RefreshCw
 } from 'lucide-react';
 
 import './Sales.css';
@@ -49,28 +38,14 @@ const EVENT_STATUS = {
   cancelled: 'Cancelado'
 };
 
-function formatCurrency(value) {
-  return Number(value || 0).toLocaleString('pt-BR', {
-    style: 'currency',
-    currency: 'BRL'
-  });
-}
-
-function formatDate(value) {
-  if (!value) return 'Não informado';
-
-  const [year, month, day] = value.split('-');
-  return `${day}/${month}/${year}`;
-}
-
-function formatDateTime(value) {
-  if (!value) return 'Não informado';
-
-  return new Date(value).toLocaleString('pt-BR', {
-    dateStyle: 'short',
-    timeStyle: 'short'
-  });
-}
+const PAYMENT_METHODS = [
+  { value: 'cash', label: 'Dinheiro', icon: Banknote },
+  { value: 'pix', label: 'PIX', icon: QrCode },
+  { value: 'debit_card', label: 'Cartão de débito', icon: CreditCard },
+  { value: 'credit_card', label: 'Cartão de crédito', icon: CreditCard },
+  { value: 'transfer', label: 'Transferência', icon: Wallet },
+  { value: 'other', label: 'Outro', icon: Wallet }
+];
 
 const SESSION_FIELDS =
   'id, event_id, session_date, opened_at, closed_at, opening_cash, closing_cash_counted, status';
@@ -86,6 +61,41 @@ const EMPTY_EVENT_FORM = {
   status: 'planned',
   notes: ''
 };
+
+function formatCurrency(value) {
+  return Number(value || 0).toLocaleString('pt-BR', {
+    style: 'currency',
+    currency: 'BRL'
+  });
+}
+
+function formatDate(value) {
+  if (!value) return 'Não informado';
+  const [year, month, day] = value.split('-');
+  return `${day}/${month}/${year}`;
+}
+
+function formatDateTime(value) {
+  if (!value) return 'Não informado';
+  return new Date(value).toLocaleString('pt-BR', {
+    dateStyle: 'short',
+    timeStyle: 'short'
+  });
+}
+
+function parseMoney(value) {
+  if (typeof value === 'number') return value;
+  return Number(String(value || '0').replace(',', '.')) || 0;
+}
+
+function getVariantDescription(variant) {
+  return [
+    variant.sku,
+    variant.finish,
+    variant.size,
+    variant.style
+  ].filter(Boolean).join(' • ');
+}
 
 export default function Sales() {
   const [mode, setMode] = useState(() => {
@@ -118,15 +128,37 @@ export default function Sales() {
   const [openingLoading, setOpeningLoading] = useState(false);
   const [closingLoading, setClosingLoading] = useState(false);
 
+  // PDV
+  const [products, setProducts] = useState([]);
+  const [loadingProducts, setLoadingProducts] = useState(false);
+  const [productError, setProductError] = useState('');
+  const [productSearch, setProductSearch] = useState('');
+  const [barcodeInput, setBarcodeInput] = useState('');
+  const [cart, setCart] = useState([]);
+
+  const [discount, setDiscount] = useState('0');
+  const [discountReason, setDiscountReason] = useState('');
+
+  const [payments, setPayments] = useState([
+    { id: 1, method: 'cash', amount: '', received: '' }
+  ]);
+
+  const [savingSale, setSavingSale] = useState(false);
+  const [saleMessage, setSaleMessage] = useState('');
+  const [saleError, setSaleError] = useState('');
+  const [lastSale, setLastSale] = useState(null);
+
+  const barcodeRef = useRef(null);
+
   useEffect(() => {
     try {
       localStorage.setItem('bl_sales_mode', mode);
     } catch (error) {
-      console.error('Não foi possível salvar o modo de venda:', error);
+      console.error('Não foi possível salvar o modo:', error);
     }
   }, [mode]);
 
-  // Carrega e atualiza automaticamente os eventos cadastrados.
+  // Carrega eventos e atualiza seus status.
   useEffect(() => {
     if (mode !== 'event') return;
 
@@ -134,9 +166,7 @@ export default function Sales() {
     let active = true;
 
     async function loadEvents() {
-      if (firstLoad) {
-        setLoadingEvents(true);
-      }
+      if (firstLoad) setLoadingEvents(true);
 
       const { data, error } = await supabase
         .from('sales_events')
@@ -146,20 +176,15 @@ export default function Sales() {
       if (!active) return;
 
       if (error) {
-        console.error('Erro ao carregar eventos:', error);
+        console.error(error);
         setEventsError('Não foi possível atualizar os eventos.');
       } else {
         const updatedEvents = data || [];
-
         setEvents(updatedEvents);
-        setEventsError('');
 
         setSelectedEvent((current) => {
           if (!current) return current;
-
-          return updatedEvents.find(
-            (item) => item.id === current.id
-          ) || current;
+          return updatedEvents.find(item => item.id === current.id) || current;
         });
       }
 
@@ -170,7 +195,6 @@ export default function Sales() {
     }
 
     loadEvents();
-
     const interval = setInterval(loadEvents, 60000);
 
     return () => {
@@ -179,7 +203,7 @@ export default function Sales() {
     };
   }, [mode]);
 
-  // Carrega todas as sessões do evento selecionado.
+  // Carrega sessões do evento.
   useEffect(() => {
     if (!selectedEvent?.id || mode !== 'event') {
       setSessions([]);
@@ -201,7 +225,7 @@ export default function Sales() {
       if (!active) return;
 
       if (error) {
-        console.error('Erro ao carregar sessões:', error);
+        console.error(error);
         setSessionError('Não foi possível consultar o histórico de caixas.');
       } else {
         setSessions(data || []);
@@ -217,15 +241,63 @@ export default function Sales() {
     };
   }, [selectedEvent?.id, mode]);
 
-  // Cadastra um novo evento.
+  // Carrega produtos e variações para o PDV.
+  useEffect(() => {
+    if (mode !== 'event' || eventView !== 'pdv') return;
+
+    let active = true;
+
+    async function loadProducts() {
+      setLoadingProducts(true);
+      setProductError('');
+
+      const { data, error } = await supabase
+        .from('product_variants')
+        .select(`
+          id,
+          sku,
+          barcode,
+          size,
+          finish,
+          style,
+          stock_quantity,
+          retail_price,
+          unit_cost,
+          itp_unit_cost,
+          products!inner (
+            id,
+            name,
+            code
+          )
+        `)
+        .order('sku', { ascending: true });
+
+      if (!active) return;
+
+      if (error) {
+        console.error('Erro ao carregar produtos:', error);
+        setProductError(
+          'Não foi possível carregar os produtos. Verifique as permissões e a consulta ao cadastro.'
+        );
+      } else {
+        setProducts(data || []);
+      }
+
+      setLoadingProducts(false);
+    }
+
+    loadProducts();
+
+    return () => {
+      active = false;
+    };
+  }, [mode, eventView]);
+
+  // Cadastro de evento.
   async function handleCreateEvent(event) {
     event.preventDefault();
 
-    if (
-      !eventForm.name.trim() ||
-      !eventForm.start_date ||
-      !eventForm.end_date
-    ) {
+    if (!eventForm.name.trim() || !eventForm.start_date || !eventForm.end_date) {
       setEventsError('Preencha o nome e as datas do evento.');
       return;
     }
@@ -252,15 +324,14 @@ export default function Sales() {
       .single();
 
     if (error) {
-      console.error('Erro ao cadastrar evento:', error);
+      console.error(error);
       setEventsError(error.message || 'Não foi possível cadastrar o evento.');
     } else {
-      setEvents((current) =>
+      setEvents(current =>
         [data, ...current].sort((a, b) =>
           b.start_date.localeCompare(a.start_date)
         )
       );
-
       setEventForm(EMPTY_EVENT_FORM);
       setSelectedEvent(data);
       setEventView('detail');
@@ -269,7 +340,7 @@ export default function Sales() {
     setSavingEvent(false);
   }
 
-  // Atualiza as informações de um evento existente.
+  // Edição de evento.
   async function handleUpdateEvent(event) {
     event.preventDefault();
 
@@ -278,11 +349,7 @@ export default function Sales() {
       return;
     }
 
-    if (
-      !eventForm.name.trim() ||
-      !eventForm.start_date ||
-      !eventForm.end_date
-    ) {
+    if (!eventForm.name.trim() || !eventForm.start_date || !eventForm.end_date) {
       setEventsError('Preencha o nome e as datas do evento.');
       return;
     }
@@ -310,15 +377,13 @@ export default function Sales() {
       .single();
 
     if (error) {
-      console.error('Erro ao atualizar evento:', error);
+      console.error(error);
       setEventsError(error.message || 'Não foi possível atualizar o evento.');
     } else {
-      setEvents((current) =>
-        current
-          .map((item) => item.id === data.id ? data : item)
+      setEvents(current =>
+        current.map(item => item.id === data.id ? data : item)
           .sort((a, b) => b.start_date.localeCompare(a.start_date))
       );
-
       setSelectedEvent(data);
       setEventView('detail');
     }
@@ -326,7 +391,6 @@ export default function Sales() {
     setSavingEvent(false);
   }
 
-  // Prepara o formulário com os dados do evento selecionado.
   function startEditingEvent() {
     if (!selectedEvent) return;
 
@@ -343,21 +407,18 @@ export default function Sales() {
     setEventView('edit');
   }
 
+  // Abertura de caixa.
   async function handleOpenRegister(event) {
     event.preventDefault();
 
-    const amount = Number(openingCash.replace(',', '.'));
+    const amount = parseMoney(openingCash);
 
     if (!selectedEvent) {
       setSessionError('Selecione um evento primeiro.');
       return;
     }
 
-    if (
-      openingCash.trim() === '' ||
-      !Number.isFinite(amount) ||
-      amount < 0
-    ) {
+    if (openingCash.trim() === '' || !Number.isFinite(amount) || amount < 0) {
       setSessionError('Informe um valor inicial válido para o caixa.');
       return;
     }
@@ -375,23 +436,21 @@ export default function Sales() {
       .single();
 
     if (error) {
-      console.error('Erro ao abrir caixa:', error);
-
-      if (error.code === '23505') {
-        setSessionError(
-          'Já existe um caixa aberto para este evento. Atualize a consulta.'
-        );
-      } else {
-        setSessionError(error.message || 'Não foi possível abrir o caixa.');
-      }
+      console.error(error);
+      setSessionError(
+        error.code === '23505'
+          ? 'Já existe um caixa aberto para este evento. Atualize a consulta.'
+          : error.message || 'Não foi possível abrir o caixa.'
+      );
     } else {
-      setSessions((current) => [data, ...current]);
+      setSessions(current => [data, ...current]);
       setOpeningCash('');
     }
 
     setOpeningLoading(false);
   }
 
+  // Fechamento de caixa.
   async function handleCloseRegister(session) {
     if (!session?.id || closingLoading) return;
 
@@ -413,11 +472,11 @@ export default function Sales() {
       .single();
 
     if (error) {
-      console.error('Erro ao fechar caixa:', error);
+      console.error(error);
       setSessionError(error.message || 'Não foi possível fechar o caixa.');
     } else {
-      setSessions((current) =>
-        current.map((item) => item.id === data.id ? data : item)
+      setSessions(current =>
+        current.map(item => item.id === data.id ? data : item)
       );
     }
 
@@ -439,23 +498,357 @@ export default function Sales() {
     setEventView('list');
   }
 
-  const filteredEvents = events.filter((event) => {
+  function openPDV() {
+    if (!openSession) {
+      setSessionError('Abra o caixa antes de iniciar as vendas.');
+      return;
+    }
+
+    setCart([]);
+    setProductSearch('');
+    setBarcodeInput('');
+    setDiscount('0');
+    setDiscountReason('');
+    setPayments([{ id: 1, method: 'cash', amount: '', received: '' }]);
+    setSaleError('');
+    setSaleMessage('');
+    setLastSale(null);
+    setEventView('pdv');
+  }
+
+  // Adiciona produto ao carrinho.
+  function addToCart(product) {
+    if (!product) return;
+
+    const price = Number(product.retail_price || 0);
+
+    if (price <= 0) {
+      setSaleError(
+        `O produto ${product.products?.name || product.sku} está sem preço de varejo cadastrado. Cadastre o preço antes de vender.`
+      );
+      return;
+    }
+
+    setSaleError('');
+    setSaleMessage('');
+
+    setCart(current => {
+      const existing = current.find(item => item.id === product.id);
+
+      if (existing) {
+        return current.map(item =>
+          item.id === product.id
+            ? { ...item, quantity: item.quantity + 1 }
+            : item
+        );
+      }
+
+      return [
+        ...current,
+        {
+          ...product,
+          quantity: 1,
+          unit_price: price
+        }
+      ];
+    });
+
+    setProductSearch('');
+    setBarcodeInput('');
+    barcodeRef.current?.focus();
+  }
+
+  function handleBarcodeSubmit(event) {
+    event.preventDefault();
+
+    const code = barcodeInput.trim();
+    if (!code) return;
+
+    const found = products.find(
+      item => String(item.barcode || '').toLowerCase() === code.toLowerCase()
+    );
+
+    if (!found) {
+      setSaleError(`Código de barras "${code}" não encontrado.`);
+      setBarcodeInput('');
+      barcodeRef.current?.focus();
+      return;
+    }
+
+    addToCart(found);
+  }
+
+  function changeQuantity(id, amount) {
+    setCart(current =>
+      current
+        .map(item =>
+          item.id === id
+            ? { ...item, quantity: Math.max(1, item.quantity + amount) }
+            : item
+        )
+    );
+  }
+
+  function removeFromCart(id) {
+    setCart(current => current.filter(item => item.id !== id));
+  }
+
+  const subtotal = cart.reduce(
+    (sum, item) => sum + item.unit_price * item.quantity,
+    0
+  );
+
+  const discountValue = Math.max(0, Math.min(parseMoney(discount), subtotal));
+  const total = Math.max(0, subtotal - discountValue);
+
+  const totalPaid = payments.reduce(
+    (sum, payment) => sum + Math.max(0, parseMoney(payment.amount)),
+    0
+  );
+
+  const changeDue = payments.reduce((sum, payment) => {
+    if (payment.method !== 'cash') return sum;
+    return sum + Math.max(
+      0,
+      parseMoney(payment.received) - parseMoney(payment.amount)
+    );
+  }, 0);
+
+  const remaining = Math.max(0, total - totalPaid);
+
+  function updatePayment(id, field, value) {
+    setPayments(current =>
+      current.map(payment =>
+        payment.id === id ? { ...payment, [field]: value } : payment
+      )
+    );
+  }
+
+  function addPayment() {
+    setPayments(current => [
+      ...current,
+      {
+        id: Date.now(),
+        method: 'pix',
+        amount: '',
+        received: ''
+      }
+    ]);
+  }
+
+  function removePayment(id) {
+    setPayments(current => {
+      const next = current.filter(item => item.id !== id);
+      return next.length
+        ? next
+        : [{ id: Date.now(), method: 'cash', amount: '', received: '' }];
+    });
+  }
+
+  // Finaliza a venda.
+  async function handleCompleteSale() {
+    if (savingSale) return;
+
+    if (!selectedEvent || !openSession) {
+      setSaleError('É necessário ter um evento selecionado e um caixa aberto.');
+      return;
+    }
+
+    if (cart.length === 0) {
+      setSaleError('Adicione pelo menos um produto ao carrinho.');
+      return;
+    }
+
+    if (discountValue > 0 && !discountReason.trim()) {
+      setSaleError('Informe o motivo do desconto.');
+      return;
+    }
+
+    if (total <= 0) {
+      setSaleError('O valor total da venda precisa ser maior que zero.');
+      return;
+    }
+
+    if (Math.abs(totalPaid - total) > 0.009) {
+      setSaleError('A soma dos pagamentos precisa ser igual ao total da venda.');
+      return;
+    }
+
+    for (const payment of payments) {
+      const amount = parseMoney(payment.amount);
+
+      if (amount <= 0) {
+        setSaleError('Todos os pagamentos precisam ter um valor maior que zero.');
+        return;
+      }
+
+      if (payment.method === 'cash') {
+        const received = parseMoney(payment.received);
+
+        if (received < amount) {
+          setSaleError('O valor recebido em dinheiro não pode ser menor que o valor aplicado.');
+          return;
+        }
+      }
+    }
+
+    setSavingSale(true);
+    setSaleError('');
+    setSaleMessage('');
+
+    let saleId = null;
+
+    try {
+      // 1. Cria a venda como rascunho.
+      const { data: sale, error: saleError } = await supabase
+        .from('sales')
+        .insert({
+          sale_mode: 'event',
+          event_id: selectedEvent.id,
+          register_session_id: openSession.id,
+          channel: 'in_person',
+          status: 'draft',
+          subtotal,
+          discount: discountValue,
+          total_amount: total,
+          notes: discountValue > 0
+            ? `Desconto: ${discountReason.trim()}`
+            : null
+        })
+        .select('id, sale_number')
+        .single();
+
+      if (saleError) throw saleError;
+
+      saleId = sale.id;
+
+      // 2. Insere os itens com os dados e custos registrados no momento.
+      const saleItems = cart.map(item => ({
+        sale_id: saleId,
+        variant_id: item.id,
+        product_name_snapshot: item.products?.name || 'Produto',
+        variant_description_snapshot: getVariantDescription(item),
+        quantity: item.quantity,
+        unit_price: item.unit_price,
+        unit_cost_snapshot: Number(
+          item.itp_unit_cost ?? item.unit_cost ?? 0
+        ),
+        line_total: item.unit_price * item.quantity
+      }));
+
+      const { error: itemsError } = await supabase
+        .from('sale_items')
+        .insert(saleItems);
+
+      if (itemsError) throw itemsError;
+
+      // 3. Registra os pagamentos.
+      const paymentRows = payments.map(payment => ({
+        sale_id: saleId,
+        payment_method: payment.method,
+        amount: parseMoney(payment.amount),
+        notes: payment.method === 'cash'
+          ? `Recebido: ${formatCurrency(parseMoney(payment.received))}; Troco: ${formatCurrency(Math.max(0, parseMoney(payment.received) - parseMoney(payment.amount)))}`
+          : null
+      }));
+
+      const { error: paymentsError } = await supabase
+        .from('sale_payments')
+        .insert(paymentRows);
+
+      if (paymentsError) throw paymentsError;
+
+      // 4. Finaliza a venda. O gatilho existente movimenta o estoque.
+      const { error: completeError } = await supabase
+        .from('sales')
+        .update({ status: 'completed' })
+        .eq('id', saleId)
+        .eq('status', 'draft');
+
+      if (completeError) throw completeError;
+
+      const soldItems = cart.map(item => ({
+        id: item.id,
+        name: item.products?.name || item.sku,
+        sku: item.sku,
+        quantity: item.quantity,
+        previousStock: Number(item.stock_quantity || 0),
+        newStock: Number(item.stock_quantity || 0) - item.quantity
+      }));
+
+      const negativeItems = soldItems.filter(item => item.newStock < 0);
+
+      setLastSale({
+        number: sale.sale_number,
+        total,
+        change: changeDue,
+        negativeItems
+      });
+
+      setSaleMessage(
+        negativeItems.length
+          ? 'Venda finalizada e pagamento registrado. Atenção: existem produtos com estoque negativo.'
+          : 'Venda finalizada com sucesso!'
+      );
+
+      setCart([]);
+      setDiscount('0');
+      setDiscountReason('');
+      setPayments([{ id: Date.now(), method: 'cash', amount: '', received: '' }]);
+
+      // Atualiza a consulta de produtos para refletir o estoque.
+      const { data: updatedProducts } = await supabase
+        .from('product_variants')
+        .select(`
+          id, sku, barcode, size, finish, style,
+          stock_quantity, retail_price, unit_cost, itp_unit_cost,
+          products!inner (id, name, code)
+        `)
+        .order('sku', { ascending: true });
+
+      if (updatedProducts) setProducts(updatedProducts);
+
+    } catch (error) {
+      console.error('Erro ao finalizar venda:', error);
+
+      setSaleError(
+        saleId
+          ? `A venda não foi finalizada. O rascunho foi preservado para conferência. Detalhe: ${error.message}`
+          : error.message || 'Não foi possível registrar a venda.'
+      );
+    }
+
+    setSavingSale(false);
+  }
+
+  const filteredEvents = events.filter(event => {
     const matchesName = event.name
       .toLowerCase()
       .includes(searchName.trim().toLowerCase());
 
     const matchesDate = !searchDate ||
-      (
-        event.start_date <= searchDate &&
-        event.end_date >= searchDate
-      );
+      (event.start_date <= searchDate && event.end_date >= searchDate);
 
     return matchesName && matchesDate;
   });
 
-  const openSession = sessions.find((session) => session.status === 'open');
-
+  const openSession = sessions.find(session => session.status === 'open');
   const isEvent = mode === 'event';
+
+  const filteredProducts = products.filter(product => {
+    const query = productSearch.trim().toLowerCase();
+
+    if (!query) return true;
+
+    return [
+      product.products?.name,
+      product.products?.code,
+      product.sku,
+      product.barcode,
+      product.finish,
+      product.size
+    ].some(value => String(value || '').toLowerCase().includes(query));
+  });
 
   const colors = isEvent
     ? {
@@ -491,10 +884,7 @@ export default function Sales() {
     >
       <div className="sales-header">
         <div>
-          <div className="sales-eyebrow">
-            B&L STUDIO · PONTO DE VENDA
-          </div>
-
+          <div className="sales-eyebrow">B&L STUDIO · PONTO DE VENDA</div>
           <h1>Venda</h1>
           <p>Registre e acompanhe suas vendas.</p>
         </div>
@@ -525,7 +915,6 @@ export default function Sales() {
                 className={`sales-mode-card ${active ? 'active' : ''} ${id === 'event' ? 'event-option' : ''}`}
                 onClick={() => {
                   setMode(id);
-
                   if (id === 'event') {
                     setEventView('home');
                     setSelectedEvent(null);
@@ -552,10 +941,10 @@ export default function Sales() {
 
         <p>
           {isEvent
-            ? 'Gerencie seus eventos e caixas da B&L Studio.'
+            ? 'Gerencie seus eventos, caixas e vendas.'
             : mode === 'wholesale'
-              ? 'Área de vendas para lojistas, com as condições comerciais do atacado.'
-              : 'Área de vendas para clientes, com os preços e promoções do varejo.'}
+              ? 'Área de vendas para lojistas.'
+              : 'Área de vendas para clientes.'}
         </p>
 
         {isEvent && (
@@ -592,7 +981,7 @@ export default function Sales() {
                   >
                     <CalendarDays size={30} />
                     <strong>Eventos cadastrados</strong>
-                    <span>Pesquise, consulte e entre nos seus eventos.</span>
+                    <span>Pesquise e consulte seus eventos.</span>
                     <small>Consultar eventos</small>
                   </button>
                 </div>
@@ -609,45 +998,32 @@ export default function Sales() {
                     setEventView(eventView === 'edit' ? 'detail' : 'home');
                   }}
                 >
-                  <ArrowLeft size={17} />
-                  Voltar
+                  <ArrowLeft size={17} /> Voltar
                 </button>
 
                 <h3>
-                  {eventView === 'edit'
-                    ? <Pencil size={21} />
-                    : <CalendarPlus size={21} />}
+                  {eventView === 'edit' ? <Pencil size={21} /> : <CalendarPlus size={21} />}
                   {eventView === 'edit' ? 'Editar Evento' : 'Novo Evento'}
                 </h3>
 
                 <p>
                   {eventView === 'edit'
                     ? 'Altere as informações do evento.'
-                    : 'Informe os dados do evento que deseja cadastrar.'}
+                    : 'Informe os dados do evento.'}
                 </p>
 
-                {eventsError && (
-                  <p className="sales-error">{eventsError}</p>
-                )}
+                {eventsError && <p className="sales-error">{eventsError}</p>}
 
                 <form
                   className="sales-event-form"
-                  onSubmit={
-                    eventView === 'edit'
-                      ? handleUpdateEvent
-                      : handleCreateEvent
-                  }
+                  onSubmit={eventView === 'edit' ? handleUpdateEvent : handleCreateEvent}
                 >
                   <div className="sales-form-field">
                     <label htmlFor="eventName">Nome do evento *</label>
                     <input
                       id="eventName"
                       value={eventForm.name}
-                      onChange={(e) => setEventForm({
-                        ...eventForm,
-                        name: e.target.value
-                      })}
-                      placeholder="Ex.: Expogames 2027"
+                      onChange={e => setEventForm({ ...eventForm, name: e.target.value })}
                       required
                     />
                   </div>
@@ -657,11 +1033,7 @@ export default function Sales() {
                     <input
                       id="eventLocation"
                       value={eventForm.location}
-                      onChange={(e) => setEventForm({
-                        ...eventForm,
-                        location: e.target.value
-                      })}
-                      placeholder="Ex.: Mogi Mirim - SP"
+                      onChange={e => setEventForm({ ...eventForm, location: e.target.value })}
                     />
                   </div>
 
@@ -672,10 +1044,7 @@ export default function Sales() {
                         id="eventStart"
                         type="date"
                         value={eventForm.start_date}
-                        onChange={(e) => setEventForm({
-                          ...eventForm,
-                          start_date: e.target.value
-                        })}
+                        onChange={e => setEventForm({ ...eventForm, start_date: e.target.value })}
                         required
                       />
                     </div>
@@ -687,10 +1056,7 @@ export default function Sales() {
                         type="date"
                         min={eventForm.start_date || undefined}
                         value={eventForm.end_date}
-                        onChange={(e) => setEventForm({
-                          ...eventForm,
-                          end_date: e.target.value
-                        })}
+                        onChange={e => setEventForm({ ...eventForm, end_date: e.target.value })}
                         required
                       />
                     </div>
@@ -701,10 +1067,7 @@ export default function Sales() {
                     <select
                       id="eventStatus"
                       value={eventForm.status}
-                      onChange={(e) => setEventForm({
-                        ...eventForm,
-                        status: e.target.value
-                      })}
+                      onChange={e => setEventForm({ ...eventForm, status: e.target.value })}
                     >
                       <option value="planned">Planejado</option>
                       <option value="active">Ativo</option>
@@ -719,28 +1082,13 @@ export default function Sales() {
                       id="eventNotes"
                       rows="3"
                       value={eventForm.notes}
-                      onChange={(e) => setEventForm({
-                        ...eventForm,
-                        notes: e.target.value
-                      })}
-                      placeholder="Informações adicionais sobre o evento..."
+                      onChange={e => setEventForm({ ...eventForm, notes: e.target.value })}
                     />
                   </div>
 
-                  <button
-                    type="submit"
-                    className="sales-primary-button"
-                    disabled={savingEvent}
-                  >
-                    {eventView === 'edit'
-                      ? <Pencil size={18} />
-                      : <CalendarPlus size={18} />}
-
-                    {savingEvent
-                      ? 'Salvando...'
-                      : eventView === 'edit'
-                        ? 'Salvar alterações'
-                        : 'Cadastrar evento'}
+                  <button type="submit" className="sales-primary-button" disabled={savingEvent}>
+                    {eventView === 'edit' ? <Pencil size={18} /> : <CalendarPlus size={18} />}
+                    {savingEvent ? 'Salvando...' : eventView === 'edit' ? 'Salvar alterações' : 'Cadastrar evento'}
                   </button>
                 </form>
               </div>
@@ -755,12 +1103,10 @@ export default function Sales() {
                       className="sales-back-button"
                       onClick={() => setEventView('home')}
                     >
-                      <ArrowLeft size={17} />
-                      Voltar
+                      <ArrowLeft size={17} /> Voltar
                     </button>
-
                     <h3><CalendarDays size={21} /> Eventos cadastrados</h3>
-                    <p>Pesquise pelo nome ou encontre eventos por data.</p>
+                    <p>Pesquise pelo nome ou pela data.</p>
                   </div>
 
                   <button
@@ -772,8 +1118,7 @@ export default function Sales() {
                       setEventView('create');
                     }}
                   >
-                    <Plus size={18} />
-                    Novo Evento
+                    <Plus size={18} /> Novo Evento
                   </button>
                 </div>
 
@@ -782,15 +1127,11 @@ export default function Sales() {
                     <Search size={19} />
                     <input
                       value={searchName}
-                      onChange={(e) => setSearchName(e.target.value)}
+                      onChange={e => setSearchName(e.target.value)}
                       placeholder="Buscar evento pelo nome..."
                     />
                     {searchName && (
-                      <button
-                        type="button"
-                        onClick={() => setSearchName('')}
-                        aria-label="Limpar busca"
-                      >
+                      <button type="button" onClick={() => setSearchName('')}>
                         <X size={16} />
                       </button>
                     )}
@@ -801,38 +1142,30 @@ export default function Sales() {
                     <input
                       type="date"
                       value={searchDate}
-                      onChange={(e) => setSearchDate(e.target.value)}
-                      aria-label="Buscar pela data do evento"
+                      onChange={e => setSearchDate(e.target.value)}
                     />
                     {searchDate && (
-                      <button
-                        type="button"
-                        onClick={() => setSearchDate('')}
-                        aria-label="Limpar data"
-                      >
+                      <button type="button" onClick={() => setSearchDate('')}>
                         <X size={16} />
                       </button>
                     )}
                   </div>
                 </div>
 
-                {eventsError && (
-                  <p className="sales-error">{eventsError}</p>
-                )}
-
+                {eventsError && <p className="sales-error">{eventsError}</p>}
                 {loadingEvents && <p>Carregando eventos...</p>}
 
                 {!loadingEvents && filteredEvents.length === 0 && (
                   <div className="sales-empty-state">
                     <CalendarDays size={32} />
                     <strong>Nenhum evento encontrado</strong>
-                    <span>Experimente mudar sua busca ou cadastrar um novo evento.</span>
+                    <span>Experimente mudar sua busca.</span>
                   </div>
                 )}
 
                 {!loadingEvents && filteredEvents.length > 0 && (
                   <div className="sales-event-list-grid">
-                    {filteredEvents.map((event) => (
+                    {filteredEvents.map(event => (
                       <button
                         key={event.id}
                         type="button"
@@ -846,19 +1179,12 @@ export default function Sales() {
                           </span>
                         </div>
 
-                        <span>
-                          <MapPin size={15} />
-                          {event.location || 'Local não informado'}
-                        </span>
-
+                        <span><MapPin size={15} /> {event.location || 'Local não informado'}</span>
                         <small>
                           <CalendarDays size={15} />
                           {formatDate(event.start_date)} até {formatDate(event.end_date)}
                         </small>
-
-                        <small className="sales-open-event-link">
-                          Entrar no evento →
-                        </small>
+                        <small className="sales-open-event-link">Entrar no evento →</small>
                       </button>
                     ))}
                   </div>
@@ -868,13 +1194,8 @@ export default function Sales() {
 
             {eventView === 'detail' && selectedEvent && (
               <div className="sales-event-panel">
-                <button
-                  type="button"
-                  className="sales-back-button"
-                  onClick={backToEvents}
-                >
-                  <ArrowLeft size={17} />
-                  Voltar para eventos
+                <button type="button" className="sales-back-button" onClick={backToEvents}>
+                  <ArrowLeft size={17} /> Voltar para eventos
                 </button>
 
                 <div className="sales-event-detail-heading">
@@ -885,71 +1206,42 @@ export default function Sales() {
                     </span>
                   </div>
 
-                  <button
-                    type="button"
-                    className="sales-primary-button"
-                    onClick={startEditingEvent}
-                  >
-                    <Pencil size={18} />
-                    Editar evento
+                  <button type="button" className="sales-primary-button" onClick={startEditingEvent}>
+                    <Pencil size={18} /> Editar evento
                   </button>
                 </div>
 
-                {eventsError && (
-                  <p className="sales-error">{eventsError}</p>
-                )}
+                {eventsError && <p className="sales-error">{eventsError}</p>}
 
                 <div className="sales-selected-event">
-                  <p>
-                    <MapPin size={17} />
-                    Local: {selectedEvent.location || 'Não informado'}
-                  </p>
-
+                  <p><MapPin size={17} /> Local: {selectedEvent.location || 'Não informado'}</p>
                   <p>
                     <CalendarDays size={17} />
                     Período: {formatDate(selectedEvent.start_date)} até {formatDate(selectedEvent.end_date)}
                   </p>
-
-                  {selectedEvent.notes && (
-                    <p>Observações: {selectedEvent.notes}</p>
-                  )}
+                  {selectedEvent.notes && <p>Observações: {selectedEvent.notes}</p>}
                 </div>
 
                 <div className="sales-register-area">
                   <h3><Wallet size={20} /> Caixa do evento</h3>
 
-                  {sessionError && (
-                    <p className="sales-error">{sessionError}</p>
-                  )}
-
-                  {loadingSessions && (
-                    <p>Consultando sessões de caixa...</p>
-                  )}
+                  {sessionError && <p className="sales-error">{sessionError}</p>}
+                  {loadingSessions && <p>Consultando sessões de caixa...</p>}
 
                   {!loadingSessions && openSession && (
                     <div className="sales-open-register">
-                      <h4>
-                        <CheckCircle2 size={20} />
-                        CAIXA ABERTO
-                      </h4>
+                      <h4><CheckCircle2 size={20} /> CAIXA ABERTO</h4>
+                      <p><Wallet size={17} /> Valor inicial: {formatCurrency(openSession.opening_cash)}</p>
+                      <p><Clock size={17} /> Abertura: {formatDateTime(openSession.opened_at)}</p>
+                      <p>Data da sessão: {formatDate(openSession.session_date)}</p>
 
-                      <p>
-                        <Wallet size={17} />
-                        Valor inicial: {formatCurrency(openSession.opening_cash)}
-                      </p>
-
-                      <p>
-                        <Clock size={17} />
-                        Abertura: {formatDateTime(openSession.opened_at)}
-                      </p>
-
-                      <p>
-                        Data da sessão: {formatDate(openSession.session_date)}
-                      </p>
-
-                      <small>
-                        Este caixa já está aberto. Ao continuar, você permanece na mesma sessão.
-                      </small>
+                      <button
+                        type="button"
+                        className="sales-primary-button"
+                        onClick={openPDV}
+                      >
+                        <ShoppingCart size={18} /> Abrir PDV / Registrar venda
+                      </button>
 
                       <button
                         type="button"
@@ -963,36 +1255,26 @@ export default function Sales() {
                   )}
 
                   {!loadingSessions && !openSession && (
-                    <form
-                      className="sales-register-form"
-                      onSubmit={handleOpenRegister}
-                    >
+                    <form className="sales-register-form" onSubmit={handleOpenRegister}>
                       <p>
                         {sessions.length === 0
                           ? 'Este evento ainda não possui caixa. Informe o dinheiro disponível para iniciar.'
-                          : 'O último caixa foi fechado. Para continuar o evento, abra uma nova sessão e informe o dinheiro inicial.'}
+                          : 'O último caixa foi fechado. Abra uma nova sessão para continuar.'}
                       </p>
 
-                      <label htmlFor="openingCash">
-                        Dinheiro inicial do caixa (R$)
-                      </label>
-
+                      <label htmlFor="openingCash">Dinheiro inicial do caixa (R$)</label>
                       <input
                         id="openingCash"
                         type="number"
                         min="0"
                         step="0.01"
                         value={openingCash}
-                        onChange={(e) => setOpeningCash(e.target.value)}
+                        onChange={e => setOpeningCash(e.target.value)}
                         placeholder="Ex.: 100,00"
                         required
                       />
 
-                      <button
-                        type="submit"
-                        className="sales-primary-button"
-                        disabled={openingLoading}
-                      >
+                      <button type="submit" className="sales-primary-button" disabled={openingLoading}>
                         <LockKeyhole size={18} />
                         {openingLoading ? 'Abrindo caixa...' : 'Abrir novo caixa'}
                       </button>
@@ -1002,48 +1284,303 @@ export default function Sales() {
 
                 <div className="sales-session-history">
                   <h3><Clock size={20} /> Histórico de caixas</h3>
-
                   {loadingSessions && <p>Carregando histórico...</p>}
 
                   {!loadingSessions && sessions.length === 0 && (
-                    <p className="sales-history-empty">
-                      Nenhuma sessão de caixa registrada neste evento.
-                    </p>
+                    <p className="sales-history-empty">Nenhuma sessão de caixa registrada.</p>
                   )}
 
-                  {!loadingSessions && sessions.map((session) => (
-                    <div
-                      className="sales-session-card"
-                      key={session.id}
-                    >
+                  {!loadingSessions && sessions.map(session => (
+                    <div className="sales-session-card" key={session.id}>
                       <div className="sales-session-heading">
-                        <strong>
-                          {formatDate(session.session_date)}
-                        </strong>
-
+                        <strong>{formatDate(session.session_date)}</strong>
                         <span className={`sales-status-pill ${session.status}`}>
                           {session.status === 'open' ? 'Aberto' : 'Fechado'}
                         </span>
                       </div>
-
-                      <p>
-                        <Wallet size={16} />
-                        Valor inicial: {formatCurrency(session.opening_cash)}
-                      </p>
-
-                      <p>
-                        <Clock size={16} />
-                        Abertura: {formatDateTime(session.opened_at)}
-                      </p>
-
+                      <p><Wallet size={16} /> Valor inicial: {formatCurrency(session.opening_cash)}</p>
+                      <p><Clock size={16} /> Abertura: {formatDateTime(session.opened_at)}</p>
                       {session.closed_at && (
-                        <p>
-                          <Clock size={16} />
-                          Fechamento: {formatDateTime(session.closed_at)}
-                        </p>
+                        <p><Clock size={16} /> Fechamento: {formatDateTime(session.closed_at)}</p>
                       )}
                     </div>
                   ))}
+                </div>
+              </div>
+            )}
+
+            {eventView === 'pdv' && (
+              <div className="sales-event-panel sales-pdv">
+                <button
+                  type="button"
+                  className="sales-back-button"
+                  onClick={() => {
+                    setSaleError('');
+                    setSaleMessage('');
+                    setEventView('detail');
+                  }}
+                >
+                  <ArrowLeft size={17} /> Voltar ao evento
+                </button>
+
+                <div className="sales-pdv-heading">
+                  <div>
+                    <h3><ShoppingCart size={23} /> Ponto de venda</h3>
+                    <p>{selectedEvent?.name} · Caixa aberto</p>
+                  </div>
+                  <span className="sales-status-pill open">CAIXA ABERTO</span>
+                </div>
+
+                {saleError && (
+                  <div className="sales-pdv-alert error">
+                    <AlertTriangle size={19} />
+                    {saleError}
+                  </div>
+                )}
+
+                {saleMessage && (
+                  <div className="sales-pdv-alert success">
+                    <CheckCircle2 size={19} />
+                    {saleMessage}
+                  </div>
+                )}
+
+                {lastSale && (
+                  <div className="sales-pdv-last-sale">
+                    <strong>Venda nº {lastSale.number}</strong>
+                    <span>Total: {formatCurrency(lastSale.total)}</span>
+                    {lastSale.change > 0 && (
+                      <span>Troco: {formatCurrency(lastSale.change)}</span>
+                    )}
+                    {lastSale.negativeItems.length > 0 && (
+                      <div>
+                        <strong><AlertTriangle size={17} /> Conferir estoque negativo</strong>
+                        {lastSale.negativeItems.map(item => (
+                          <p key={item.id}>
+                            {item.name} ({item.sku}): estoque estimado {item.newStock}
+                          </p>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="sales-pdv-scanner">
+                  <form onSubmit={handleBarcodeSubmit}>
+                    <label htmlFor="barcodeInput">
+                      <Barcode size={19} /> Leitura de código de barras
+                    </label>
+                    <div className="sales-pdv-search-row">
+                      <input
+                        ref={barcodeRef}
+                        id="barcodeInput"
+                        value={barcodeInput}
+                        onChange={e => setBarcodeInput(e.target.value)}
+                        placeholder="Passe o leitor ou digite o código..."
+                        autoComplete="off"
+                      />
+                      <button type="submit" className="sales-primary-button">
+                        Adicionar
+                      </button>
+                    </div>
+                  </form>
+
+                  <div className="sales-pdv-products">
+                    <label htmlFor="productSearch">
+                      <Search size={18} /> Buscar produto manualmente
+                    </label>
+                    <input
+                      id="productSearch"
+                      value={productSearch}
+                      onChange={e => setProductSearch(e.target.value)}
+                      placeholder="Nome, código, SKU ou acabamento..."
+                    />
+
+                    {loadingProducts && <p>Carregando produtos...</p>}
+                    {productError && <p className="sales-error">{productError}</p>}
+
+                    {!loadingProducts && filteredProducts.length === 0 && (
+                      <p className="sales-pdv-empty">Nenhum produto encontrado.</p>
+                    )}
+
+                    {!loadingProducts && filteredProducts.length > 0 && (
+                      <div className="sales-pdv-product-list">
+                        {filteredProducts.map(product => (
+                          <div className="sales-pdv-product" key={product.id}>
+                            <div>
+                              <strong>{product.products?.name || 'Produto'}</strong>
+                              <span>
+                                {getVariantDescription(product)}
+                              </span>
+                              <small>
+                                Estoque: {product.stock_quantity} ·
+                                {' '}{formatCurrency(product.retail_price)}
+                              </small>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => addToCart(product)}
+                              disabled={Number(product.retail_price || 0) <= 0}
+                              title={Number(product.retail_price || 0) <= 0 ? 'Cadastre um preço para vender' : 'Adicionar ao carrinho'}
+                            >
+                              <Plus size={18} />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="sales-pdv-cart">
+                  <h3><ShoppingCart size={20} /> Carrinho</h3>
+
+                  {cart.length === 0 && (
+                    <p className="sales-pdv-empty">
+                      Nenhum produto adicionado. Use o leitor ou a busca manual.
+                    </p>
+                  )}
+
+                  {cart.map(item => (
+                    <div className="sales-pdv-cart-item" key={item.id}>
+                      <div className="sales-pdv-cart-info">
+                        <strong>{item.products?.name || 'Produto'}</strong>
+                        <span>{getVariantDescription(item)}</span>
+                        <small>{formatCurrency(item.unit_price)} cada</small>
+                      </div>
+
+                      <div className="sales-pdv-quantity">
+                        <button type="button" onClick={() => changeQuantity(item.id, -1)}>
+                          <Minus size={15} />
+                        </button>
+                        <strong>{item.quantity}</strong>
+                        <button type="button" onClick={() => changeQuantity(item.id, 1)}>
+                          <Plus size={15} />
+                        </button>
+                      </div>
+
+                      <strong>{formatCurrency(item.unit_price * item.quantity)}</strong>
+
+                      <button
+                        type="button"
+                        className="sales-pdv-remove"
+                        onClick={() => removeFromCart(item.id)}
+                        title="Remover produto"
+                      >
+                        <Trash2 size={17} />
+                      </button>
+                    </div>
+                  ))}
+
+                  <div className="sales-pdv-totals">
+                    <div><span>Subtotal</span><strong>{formatCurrency(subtotal)}</strong></div>
+
+                    <div className="sales-pdv-discount">
+                      <label htmlFor="discount">Desconto (R$)</label>
+                      <input
+                        id="discount"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        max={subtotal}
+                        value={discount}
+                        onChange={e => setDiscount(e.target.value)}
+                      />
+                    </div>
+
+                    {discountValue > 0 && (
+                      <div className="sales-pdv-discount">
+                        <label htmlFor="discountReason">Motivo do desconto *</label>
+                        <input
+                          id="discountReason"
+                          value={discountReason}
+                          onChange={e => setDiscountReason(e.target.value)}
+                          placeholder="Ex.: promoção, negociação..."
+                        />
+                      </div>
+                    )}
+
+                    <div className="sales-pdv-grand-total">
+                      <span>Total</span>
+                      <strong>{formatCurrency(total)}</strong>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="sales-pdv-payments">
+                  <div className="sales-pdv-section-heading">
+                    <h3><Wallet size={20} /> Pagamento</h3>
+                    <button type="button" onClick={addPayment}>
+                      <Plus size={16} /> Adicionar forma
+                    </button>
+                  </div>
+
+                  {payments.map(payment => (
+                    <div className="sales-pdv-payment-row" key={payment.id}>
+                      <select
+                        value={payment.method}
+                        onChange={e => updatePayment(payment.id, 'method', e.target.value)}
+                      >
+                        {PAYMENT_METHODS.map(method => (
+                          <option key={method.value} value={method.value}>
+                            {method.label}
+                          </option>
+                        ))}
+                      </select>
+
+                      <input
+                        type="number"
+                        min="0.01"
+                        step="0.01"
+                        placeholder="Valor aplicado"
+                        value={payment.amount}
+                        onChange={e => updatePayment(payment.id, 'amount', e.target.value)}
+                      />
+
+                      {payment.method === 'cash' && (
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          placeholder="Valor recebido"
+                          value={payment.received}
+                          onChange={e => updatePayment(payment.id, 'received', e.target.value)}
+                        />
+                      )}
+
+                      {payments.length > 1 && (
+                        <button
+                          type="button"
+                          className="sales-pdv-remove"
+                          onClick={() => removePayment(payment.id)}
+                        >
+                          <Trash2 size={17} />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+
+                  <div className="sales-pdv-payment-summary">
+                    <div><span>Total da venda</span><strong>{formatCurrency(total)}</strong></div>
+                    <div><span>Total aplicado</span><strong>{formatCurrency(totalPaid)}</strong></div>
+                    <div>
+                      <span>{remaining > 0.009 ? 'Falta pagar' : 'Troco'}</span>
+                      <strong>{remaining > 0.009 ? formatCurrency(remaining) : formatCurrency(changeDue)}</strong>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="sales-pdv-finish"
+                    onClick={handleCompleteSale}
+                    disabled={savingSale || cart.length === 0}
+                  >
+                    {savingSale ? (
+                      <><RefreshCw size={19} /> Finalizando venda...</>
+                    ) : (
+                      <><Check size={19} /> Finalizar venda · {formatCurrency(total)}</>
+                    )}
+                  </button>
                 </div>
               </div>
             )}
@@ -1052,7 +1589,7 @@ export default function Sales() {
 
         {!isEvent && (
           <div className="sales-coming">
-            A estrutura do caixa será construída nesta área.
+            A estrutura deste modo será construída em uma próxima etapa.
           </div>
         )}
       </section>
