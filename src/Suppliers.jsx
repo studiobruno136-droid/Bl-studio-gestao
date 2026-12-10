@@ -141,22 +141,24 @@ export default function Suppliers({ notify = () => {} }) {
 
     const wasEditing = Boolean(editing);
 
-    const payload = {
-      name,
-      document: form.document.trim() || null,
-      phone: form.phone.trim() || null,
-      whatsapp: form.whatsapp.trim() || null,
-      email: form.email.trim() || null,
-      website: form.website.trim() || null,
-      postal_code: form.postal_code.trim() || null,
-      address: form.address.trim() || null,
-      number: form.number.trim() || null,
-      complement: form.complement.trim() || null,
-      neighborhood: form.neighborhood.trim() || null,
-      city: form.city.trim() || null,
-      state: form.state.trim() || null,
-      notes: form.notes.trim() || null
-    };
+    const safeText = (value) => String(value ?? '').trim();
+
+const payload = {
+  name: safeText(form.name),
+  document: safeText(form.document) || null,
+  phone: safeText(form.phone) || null,
+  whatsapp: safeText(form.whatsapp) || null,
+  email: safeText(form.email) || null,
+  website: safeText(form.website) || null,
+  postal_code: safeText(form.postal_code) || null,
+  address: safeText(form.address) || null,
+  number: safeText(form.number) || null,
+  complement: safeText(form.complement) || null,
+  neighborhood: safeText(form.neighborhood) || null,
+  city: safeText(form.city) || null,
+  state: safeText(form.state) || null,
+  notes: safeText(form.notes) || null
+};
 
     setBusy(true);
 
