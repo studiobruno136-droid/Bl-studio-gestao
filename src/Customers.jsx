@@ -3,7 +3,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Building2,
   Check,
-  Clock3,
   Edit3,
   Plus,
   RefreshCw,
@@ -11,6 +10,8 @@ import {
   UserRound,
   Users,
   X,
+  Trash2,
+  AlertTriangle,
 } from 'lucide-react';
 import { supabase } from './supabase';
 
@@ -57,6 +58,7 @@ const styles = `
 .blc-customers .blc-primary { background:#8958c7; color:white; }
 .blc-customers .blc-secondary { background:#241a32; color:#e8dcf5; border:1px solid #49365f; }
 .blc-customers .blc-icon-btn { background:#241a32; color:#d8c1f5; border:1px solid #49365f; padding:8px; }
+.blc-customers .blc-delete-btn { background:#3a202b; color:#ffb7c0; border:1px solid #75404d; padding:8px; }
 .blc-customers .blc-list { display:grid; gap:10px; }
 .blc-customers .blc-customer { background:#1a1424; border:1px solid #352747; border-radius:12px; padding:15px; display:flex; justify-content:space-between; align-items:center; gap:14px; }
 .blc-customers .blc-customer-main { display:flex; align-items:center; gap:12px; min-width:0; }
@@ -70,6 +72,7 @@ const styles = `
 .blc-customers .blc-empty { padding:35px 15px; text-align:center; background:#1a1424; border:1px dashed #49365f; border-radius:12px; color:#a99bb9; }
 .blc-customers .blc-overlay { position:fixed; inset:0; z-index:1000; background:#08060dcc; display:flex; align-items:center; justify-content:center; padding:18px; }
 .blc-customers .blc-modal { width:min(760px,100%); max-height:92vh; overflow:auto; background:#1a1424; border:1px solid #49365f; border-radius:15px; padding:20px; box-shadow:0 20px 70px #0009; }
+.blc-customers .blc-confirm-modal { width:min(460px,100%); }
 .blc-customers .blc-modal-head { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:18px; }
 .blc-customers .blc-modal-head h3 { margin:0; font-size:19px; }
 .blc-customers .blc-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:13px; }
@@ -78,13 +81,17 @@ const styles = `
 .blc-customers .blc-full { grid-column:1/-1; }
 .blc-customers .blc-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:9px; margin-top:20px; }
 .blc-customers .blc-loading { padding:30px; text-align:center; color:#a99bb9; }
+.blc-customers .blc-delete-warning { background:#35232b; border:1px solid #75404d; color:#f3c2c8; border-radius:10px; padding:13px; margin:14px 0; font-size:13px; line-height:1.5; }
+.blc-customers .blc-delete-title { display:flex; align-items:center; gap:10px; color:#ffb7c0; margin-bottom:12px; }
+.blc-customers .blc-delete-title svg { flex-shrink:0; }
 @media(max-width:650px) {
  .blc-customers .blc-stats { grid-template-columns:1fr 1fr; }
  .blc-customers .blc-stats .blc-stat:last-child { grid-column:1/-1; }
  .blc-customers .blc-fields { grid-template-columns:1fr; }
  .blc-customers .blc-full { grid-column:auto; }
  .blc-customers .blc-customer { align-items:flex-start; }
- .blc-customers .blc-customer .blc-icon-btn { flex:0 0 auto; }
+ .blc-customers .blc-customer .blc-icon-btn,
+ .blc-customers .blc-customer .blc-delete-btn { flex:0 0 auto; }
 }
 `;
 
@@ -114,6 +121,7 @@ export default function Customers({ notify = () => {} }) {
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [deletingCustomer, setDeletingCustomer] = useState(null);
 
   const load = async () => {
     setLoading(true);
@@ -214,7 +222,7 @@ export default function Customers({ notify = () => {} }) {
     event.preventDefault();
 
     const clean = (value) => String(value ?? '').trim();
-const name = clean(form.name);
+    const name = clean(form.name);
 
     if (!name) {
       notify(
@@ -225,35 +233,32 @@ const name = clean(form.name);
       return;
     }
 
-    if (
-      form.customer_type === 'business' &&
-      !form.wholesale_status
-    ) {
+    if (form.customer_type === 'business' && !form.wholesale_status) {
       notify('Selecione a situação do lojista.');
       return;
     }
 
-   const payload = {
-  name,
-  customer_type: form.customer_type,
-  document: clean(form.document) || null,
-  phone: clean(form.phone) || null,
-  whatsapp: clean(form.whatsapp) || null,
-  email: clean(form.email) || null,
-  postal_code: clean(form.postal_code) || null,
-  address: clean(form.address) || null,
-  number: clean(form.number) || null,
-  complement: clean(form.complement) || null,
-  neighborhood: clean(form.neighborhood) || null,
-  city: clean(form.city) || null,
-  state: clean(form.state) || null,
-  notes: clean(form.notes) || null,
-  wholesale_status:
-    form.customer_type === 'business'
-      ? form.wholesale_status
-      : 'approved',
-  updated_at: new Date().toISOString(),
-};
+    const payload = {
+      name,
+      customer_type: form.customer_type,
+      document: clean(form.document) || null,
+      phone: clean(form.phone) || null,
+      whatsapp: clean(form.whatsapp) || null,
+      email: clean(form.email) || null,
+      postal_code: clean(form.postal_code) || null,
+      address: clean(form.address) || null,
+      number: clean(form.number) || null,
+      complement: clean(form.complement) || null,
+      neighborhood: clean(form.neighborhood) || null,
+      city: clean(form.city) || null,
+      state: clean(form.state) || null,
+      notes: clean(form.notes) || null,
+      wholesale_status:
+        form.customer_type === 'business'
+          ? form.wholesale_status
+          : 'approved',
+      updated_at: new Date().toISOString(),
+    };
 
     setBusy(true);
 
@@ -274,13 +279,102 @@ const name = clean(form.name);
         return;
       }
 
-      notify(editing ? 'Cadastro atualizado com sucesso!' : 'Cliente cadastrado com sucesso!');
+      notify(
+        editing
+          ? 'Cadastro atualizado com sucesso!'
+          : 'Cliente cadastrado com sucesso!'
+      );
+
       setShowForm(false);
       setEditing(null);
       setForm(EMPTY_FORM);
       await load();
     } catch (error) {
       notify('Erro ao salvar cadastro: ' + error.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const checkCustomerRelations = async (customerId) => {
+    const relations = [
+      {
+        table: 'sales',
+        label: 'vendas',
+      },
+      {
+        table: 'production_orders',
+        label: 'ordens de produção',
+      },
+      {
+        table: 'consignment_payments',
+        label: 'pagamentos de consignação',
+      },
+      {
+        table: 'consignment_shipments',
+        label: 'entregas de consignação',
+      },
+    ];
+
+    const found = [];
+
+    for (const relation of relations) {
+      const { data, error } = await supabase
+        .from(relation.table)
+        .select('id')
+        .eq('customer_id', customerId)
+        .limit(1);
+
+      if (error) {
+        throw new Error(
+          `Não foi possível verificar ${relation.label}. Por segurança, a exclusão foi cancelada. Detalhe: ${error.message}`
+        );
+      }
+
+      if (data && data.length > 0) {
+        found.push(relation.label);
+      }
+    }
+
+    return found;
+  };
+
+  const confirmDelete = async () => {
+    if (!deletingCustomer || busy) return;
+
+    setBusy(true);
+
+    try {
+      const linkedRecords = await checkCustomerRelations(
+        deletingCustomer.id
+      );
+
+      if (linkedRecords.length > 0) {
+        notify(
+          `Não é possível excluir ${deletingCustomer.name}. Existem registros vinculados: ${linkedRecords.join(', ')}. O histórico foi preservado.`
+        );
+        setDeletingCustomer(null);
+        return;
+      }
+
+      const { error } = await supabase
+        .from('customers')
+        .delete()
+        .eq('id', deletingCustomer.id);
+
+      if (error) {
+        notify(
+          'Não foi possível excluir o cliente. O banco protegeu os registros vinculados: ' +
+            error.message
+        );
+        return;
+      }
+
+      notify('Cliente excluído com sucesso!');
+      setDeletingCustomer(null);
+      await load();
+    } catch (error) {
+      notify(error.message || 'Erro ao verificar os vínculos do cliente.');
     } finally {
       setBusy(false);
     }
@@ -314,15 +408,15 @@ const name = clean(form.name);
           </div>
 
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button className="blc-secondary" onClick={() => load()} disabled={loading}>
+            <button className="blc-secondary" onClick={() => load()} disabled={loading || busy}>
               <RefreshCw size={16} />
               Atualizar
             </button>
-            <button className="blc-primary" onClick={() => openNew('individual')}>
+            <button className="blc-primary" onClick={() => openNew('individual')} disabled={busy}>
               <Plus size={17} />
               Novo cliente
             </button>
-            <button className="blc-primary" onClick={() => openNew('business')}>
+            <button className="blc-primary" onClick={() => openNew('business')} disabled={busy}>
               <Plus size={17} />
               Novo lojista
             </button>
@@ -424,14 +518,27 @@ const name = clean(form.name);
                     </div>
                   </div>
 
-                  <button
-                    className="blc-icon-btn"
-                    onClick={() => openEdit(customer)}
-                    title="Editar cadastro"
-                    aria-label={`Editar ${customer.name}`}
-                  >
-                    <Edit3 size={17} />
-                  </button>
+                  <div style={{ display: 'flex', gap: 7, flexShrink: 0 }}>
+                    <button
+                      className="blc-icon-btn"
+                      onClick={() => openEdit(customer)}
+                      title="Editar cadastro"
+                      aria-label={`Editar ${customer.name}`}
+                      disabled={busy}
+                    >
+                      <Edit3 size={17} />
+                    </button>
+
+                    <button
+                      className="blc-delete-btn"
+                      onClick={() => setDeletingCustomer(customer)}
+                      title="Excluir cadastro"
+                      aria-label={`Excluir ${customer.name}`}
+                      disabled={busy}
+                    >
+                      <Trash2 size={17} />
+                    </button>
+                  </div>
                 </div>
               );
             })}
@@ -554,6 +661,61 @@ const name = clean(form.name);
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {deletingCustomer && (
+        <div
+          className="blc-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !busy) {
+              setDeletingCustomer(null);
+            }
+          }}
+        >
+          <div className="blc-modal blc-confirm-modal">
+            <div className="blc-delete-title">
+              <AlertTriangle size={25} />
+              <h3 style={{ margin: 0 }}>Excluir cadastro?</h3>
+            </div>
+
+            <p style={{ lineHeight: 1.6 }}>
+              Você está prestes a excluir o cadastro de{' '}
+              <strong>{deletingCustomer.name}</strong>.
+            </p>
+
+            <div className="blc-delete-warning">
+              Antes de excluir, o sistema verificará se existem vendas,
+              ordens de produção, pagamentos ou entregas de consignação
+              vinculados a este cliente. Se houver qualquer vínculo, a
+              exclusão será bloqueada para preservar o histórico.
+            </div>
+
+            <p className="blc-muted" style={{ fontSize: 13 }}>
+              Essa ação não poderá ser desfeita.
+            </p>
+
+            <div className="blc-actions">
+              <button
+                type="button"
+                className="blc-secondary"
+                onClick={() => setDeletingCustomer(null)}
+                disabled={busy}
+              >
+                Cancelar
+              </button>
+
+              <button
+                type="button"
+                className="blc-delete-btn"
+                onClick={confirmDelete}
+                disabled={busy}
+              >
+                <Trash2 size={16} />
+                {busy ? 'Verificando...' : 'Confirmar exclusão'}
+              </button>
+            </div>
           </div>
         </div>
       )}
