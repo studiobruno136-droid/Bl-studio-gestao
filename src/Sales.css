@@ -1,4 +1,4 @@
-/__codex_browser_temporary_files__/ab886741-3b51-4fcd-9699-d17659c990ca/Sales-mobile-atualizado.css
+
 .sales-page {
   min-height: calc(100vh - 100px);
   padding: 24px;
@@ -1287,4 +1287,157 @@
 
 .sales-consignment-details-content .sales-pdv-product {
   border: 1px solid #49365F;
+}
+
+
+/* ===== PDV MOBILE: APROVEITAMENTO DA LARGURA ===== */
+@media (max-width: 750px) {
+  .sales-page {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 8px;
+    margin: 0;
+  }
+
+  .sales-workspace {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    align-items: stretch;
+    justify-content: flex-start;
+    text-align: left;
+    padding: 14px 10px;
+    border-radius: 12px;
+  }
+
+  .sales-workspace > * {
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .sales-workspace h2,
+  .sales-workspace > p {
+    align-self: center;
+    text-align: center;
+  }
+
+  .sales-pdv {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  .sales-pdv-scanner,
+  .sales-pdv-products,
+  .sales-pdv-cart,
+  .sales-pdv-payments {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 14px 12px;
+    margin-top: 12px;
+    border-radius: 13px;
+  }
+
+  .sales-pdv-search-row {
+    width: 100%;
+    min-width: 0;
+    gap: 8px;
+  }
+
+  .sales-pdv-search-row > * {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  .sales-pdv-search-row button,
+  .sales-pdv-scanner button {
+    min-height: 46px;
+  }
+
+  .sales-pdv-product-list {
+    width: 100%;
+    max-height: none;
+    overflow: visible;
+    min-width: 0;
+  }
+
+  .sales-pdv-product {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .sales-pdv-product > div {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .sales-pdv-product strong {
+    line-height: 1.35;
+  }
+
+  .sales-pdv-product span,
+  .sales-pdv-product small,
+  .sales-pdv-cart-info span,
+  .sales-pdv-cart-info small {
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+
+  .sales-pdv-product button,
+  .sales-pdv-quantity button,
+  .sales-pdv-remove {
+    min-width: 42px;
+    min-height: 42px;
+  }
+
+  .sales-pdv-cart-item {
+    min-width: 0;
+    gap: 9px;
+  }
+
+  .sales-pdv-cart-info {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .sales-pdv input,
+  .sales-pdv select,
+  .sales-pdv textarea {
+    min-height: 46px;
+    box-sizing: border-box;
+    font-size: 16px;
+  }
+
+  .sales-pdv-finish {
+    min-height: 50px;
+  }
+}
+
+@media (max-width: 420px) {
+  .sales-page {
+    padding: 5px;
+  }
+
+  .sales-workspace {
+    padding: 12px 8px;
+  }
+
+  .sales-pdv-scanner,
+  .sales-pdv-products,
+  .sales-pdv-cart,
+  .sales-pdv-payments {
+    padding: 12px 10px;
+  }
+
+  .sales-pdv-product {
+    padding: 10px;
+  }
 }
