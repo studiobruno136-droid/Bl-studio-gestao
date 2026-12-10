@@ -27,7 +27,7 @@ function App() {
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
-  const [page, setPage] = useState('dashboard');
+  const [page, setPage] = useState('sales');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [toast, setToast] = useState('');
   const [installPrompt, setInstallPrompt] = useState(null);
