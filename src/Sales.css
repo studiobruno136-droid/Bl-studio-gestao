@@ -1361,8 +1361,12 @@
 
   .sales-pdv-product-list {
     width: 100%;
-    max-height: none;
-    overflow: visible;
+    /* Mantém aproximadamente 3 a 4 produtos visíveis; os demais ficam na rolagem interna. */
+    max-height: 620px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
     min-width: 0;
   }
 
