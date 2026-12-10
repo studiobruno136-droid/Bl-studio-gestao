@@ -15,6 +15,7 @@ import Recipes from './Recipes';
 import Production from './Production';
 import Purchases from './Purchases';
 import Customers from './Customers';
+import Suppliers from './Suppliers';
 import './style.css';
 
 const money = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -136,30 +137,33 @@ function App() {
         </div>
       </header>
 
-      <div className="page-content">
-        {page === 'dashboard'
-          ? <Dashboard setPage={setPage} />
-          : page === 'materials'
-            ? <Materials notify={notify}/>
-            : page === 'attributes'
-              ? <Attributes notify={notify}/>
-              : page === 'products'
-                ? <Products notify={notify}/>
-                : page === 'stock'
-                  ? <Stock notify={notify}/>
-                  : page === 'recipes'
-                    ? <Recipes notify={notify}/>
-                    : page === 'production'
-                      ? <Production notify={notify}/>
-                      : page === 'purchases'
-                        ? <Purchases notify={notify}/>
-                       : page === 'customers'
-                          ? <Customers notify={notify}/>
-                          : page === 'suppliers'
-                            ? <Suppliers notify={notify}/>
-                            : page === 'sales'
-                              ? <Sales notify={notify}/>
-                              : <ModulePage page={page} />}
+     <div className="page-content">
+  {page === 'dashboard' ? (
+    <Dashboard setPage={setPage} />
+  ) : page === 'materials' ? (
+    <Materials notify={notify}/>
+  ) : page === 'attributes' ? (
+    <Attributes notify={notify}/>
+  ) : page === 'products' ? (
+    <Products notify={notify}/>
+  ) : page === 'stock' ? (
+    <Stock notify={notify}/>
+  ) : page === 'recipes' ? (
+    <Recipes notify={notify}/>
+  ) : page === 'production' ? (
+    <Production notify={notify}/>
+  ) : page === 'purchases' ? (
+    <Purchases notify={notify}/>
+  ) : page === 'customers' ? (
+    <Customers notify={notify}/>
+  ) : page === 'suppliers' ? (
+    <Suppliers notify={notify}/>
+  ) : page === 'sales' ? (
+    <Sales notify={notify}/>
+  ) : (
+    <ModulePage page={page} />
+  )}
+</div>
     </main>
 
     {toast && <div className="toast"><Check size={17}/>{toast}</div>}
