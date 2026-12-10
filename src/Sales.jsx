@@ -134,14 +134,9 @@ function barcodesMatch(first, second) {
 }
 
 export default function Sales() {
-  const [mode, setMode] = useState(() => {
-    try {
-      const saved = localStorage.getItem('bl_sales_mode');
-      return MODES[saved] ? saved : 'standard';
-    } catch {
-      return 'standard';
-    }
-  });
+  // Ao entrar no módulo, abre sempre no PDV padrão.
+  // O modo escolhido continua sendo salvo durante a sessão, mas não altera a tela inicial.
+  const [mode, setMode] = useState('standard');
 
   const [events, setEvents] = useState([]);
   const [loadingEvents, setLoadingEvents] = useState(false);
@@ -191,7 +186,7 @@ export default function Sales() {
   // Consignação exclusiva do atacado.
   const [wholesaleOperation, setWholesaleOperation] = useState('sale');
   const [consignmentOrders, setConsignmentOrders] = useState([]);
-  const [consignmentSummary, setConsignmentSummary] = useState({ totalSales: 0, totalReceived: 0, outstanding: 0 });
+  const [consignmentSummary, setConsignmentSummary] = useState({ totalSales: 0, totalReceived: 0, outstanding: 0, totalAtPartner: 0, totalSold: 0 });
   const [consignmentPaymentHistory, setConsignmentPaymentHistory] = useState([]);
   const [loadingConsignments, setLoadingConsignments] = useState(false);
   const [consignmentError, setConsignmentError] = useState('');
@@ -646,7 +641,7 @@ export default function Sales() {
   async function loadConsignmentsForPartner(customerId) {
     if (!customerId) {
       setConsignmentOrders([]);
-      setConsignmentSummary({ totalSales: 0, totalReceived: 0, outstanding: 0 });
+      setConsignmentSummary({ totalSales: 0, totalReceived: 0, outstanding: 0, totalAtPartner: 0, totalSold: 0 });
       setConsignmentPaymentHistory([]);
       return;
     }
@@ -662,7 +657,7 @@ export default function Sales() {
     let calculatedSales = 0;
     if (!shipmentIds.length) {
       setConsignmentOrders([]);
-      setConsignmentSummary({ totalSales: 0, totalReceived: 0, outstanding: 0 });
+      setConsignmentSummary({ totalSales: 0, totalReceived: 0, outstanding: 0, totalAtPartner: 0, totalSold: 0 });
     } else {
       const { data: items, error: itemsError } = await supabase
         .from('consignment_items')
@@ -712,6 +707,27 @@ export default function Sales() {
       setConsignmentOrders(normalizedShipments);
 
       calculatedSales = sales.reduce((sum, row) => sum + Number(row.quantity_sold || 0) * Number(row.unit_price_snapshot || 0), 0);
+      const totalSold = normalizedShipments.reduce(
+        (sum, shipment) => sum + (shipment.consignment_items || []).reduce(
+          (itemSum, item) => itemSum + Number(item.quantity_sold || 0), 0
+        ), 0
+      );
+      const totalAtPartner = normalizedShipments.reduce(
+        (sum, shipment) => {
+          // Rascunhos e remessas encerradas/canceladas não representam estoque
+          // atualmente em posse da loja parceira.
+          if (shipment.status !== 'open' || !shipment.stock_posted_at) return sum;
+          return sum + (shipment.consignment_items || []).reduce(
+            (itemSum, item) => itemSum + Math.max(
+              0,
+              Number(item.quantity_delivered || 0) -
+              Number(item.quantity_sold || 0) -
+              Number(item.quantity_returned || 0)
+            ), 0
+          );
+        }, 0
+      );
+      setConsignmentSummary(current => ({ ...current, totalAtPartner, totalSold }));
     }
 
     const [paymentsResult, summaryResult] = await Promise.all([
@@ -729,21 +745,27 @@ export default function Sales() {
     const paymentRows = paymentsResult.data || [];
     setConsignmentPaymentHistory(paymentRows);
     if (summaryResult.data) {
-      setConsignmentSummary({
+      setConsignmentSummary(current => ({
+        ...current,
         totalSales: Number(summaryResult.data.total_sales || 0),
         totalReceived: Number(summaryResult.data.total_received || 0),
         outstanding: Number(summaryResult.data.outstanding_balance || 0)
-      });
+      }));
     } else {
       const received = paymentRows.reduce((sum, row) => sum + Number(row.amount || 0), 0);
-      setConsignmentSummary({ totalSales: calculatedSales, totalReceived: received, outstanding: Math.max(0, calculatedSales - received) });
+      setConsignmentSummary(current => ({
+        ...current,
+        totalSales: calculatedSales,
+        totalReceived: received,
+        outstanding: Math.max(0, calculatedSales - received)
+      }));
     }
   }
 
   useEffect(() => {
     if (mode !== 'wholesale' || !selectedWholesalePartner) {
       setConsignmentOrders([]);
-      setConsignmentSummary({ totalSales: 0, totalReceived: 0, outstanding: 0 });
+      setConsignmentSummary({ totalSales: 0, totalReceived: 0, outstanding: 0, totalAtPartner: 0, totalSold: 0 });
       setConsignmentPaymentHistory([]);
       return;
     }
@@ -1745,7 +1767,7 @@ export default function Sales() {
                   setMode(id);
                   setWholesaleOperation('sale');
                   setConsignmentOrders([]);
-                  setConsignmentSummary({ totalSales: 0, totalReceived: 0, outstanding: 0 });
+                  setConsignmentSummary({ totalSales: 0, totalReceived: 0, outstanding: 0, totalAtPartner: 0, totalSold: 0 });
                   setConsignmentPaymentHistory([]);
                   setConsignmentAdjustments({});
                   setConsignmentError('');
@@ -2283,12 +2305,14 @@ export default function Sales() {
                           <h4>Consignações da loja</h4>
                           {loadingConsignments ? <p>Carregando consignações...</p> : null}
                           {!loadingConsignments && consignmentOrders.length === 0 && <p className="sales-pdv-empty">Esta loja ainda não possui entregas consignadas.</p>}
-                          <div className="sales-pdv-product" style={{ display: 'block', marginTop: 12, padding: 14 }}>
-                            <strong>Resumo financeiro da loja</strong>
-                            <div className="sales-form-grid" style={{ marginTop: 8 }}>
-                              <span>Vendido: <strong>{formatCurrency(consignmentSummary.totalSales)}</strong></span>
-                              <span>Recebido: <strong>{formatCurrency(consignmentSummary.totalReceived)}</strong></span>
-                              <span>Pendente: <strong>{formatCurrency(consignmentSummary.outstanding)}</strong></span>
+                          <div className="sales-pdv-product sales-consignment-overview" style={{ display: 'block', marginTop: 12, padding: 14 }}>
+                            <strong>Resumo rápido da loja</strong>
+                            <div className="sales-consignment-metrics">
+                              <div><span>Quadros com a loja</span><strong>{consignmentSummary.totalAtPartner}</strong></div>
+                              <div><span>Quadros vendidos</span><strong>{consignmentSummary.totalSold}</strong></div>
+                              <div><span>Valor vendido</span><strong>{formatCurrency(consignmentSummary.totalSales)}</strong></div>
+                              <div><span>Valor recebido</span><strong>{formatCurrency(consignmentSummary.totalReceived)}</strong></div>
+                              <div><span>Valor pendente</span><strong>{formatCurrency(consignmentSummary.outstanding)}</strong></div>
                             </div>
                             {consignmentSummary.outstanding > 0.009 && (
                               <>
@@ -2310,6 +2334,10 @@ export default function Sales() {
                               </>
                             )}
                           </div>
+                          {consignmentOrders.length > 0 && (
+                            <details className="sales-consignment-details">
+                              <summary>Ver entregas e movimentações ({consignmentOrders.length})</summary>
+                              <div className="sales-consignment-details-content">
                           {consignmentOrders.map(order => {
                             const orderItems = order.consignment_items || [];
                             const remainingTotal = orderItems.reduce((sum, item) => sum + Number(item.quantity_delivered || 0) - Number(item.quantity_sold || 0) - Number(item.quantity_returned || 0), 0);
@@ -2368,16 +2396,21 @@ export default function Sales() {
                               </div>
                             );
                           })}
+                              </div>
+                            </details>
+                          )}
                           {consignmentPaymentHistory.length > 0 && (
-                            <div style={{ marginTop: 16 }}>
-                              <h4>Histórico de pagamentos</h4>
-                              {consignmentPaymentHistory.map(payment => (
-                                <div key={payment.id} className="sales-pdv-product" style={{ marginTop: 8, padding: 10 }}>
-                                  <strong>{formatCurrency(payment.amount)}</strong>
-                                  <small style={{ display: 'block' }}>{formatDate(payment.payment_date)} · {PAYMENT_METHODS.find(method => method.value === payment.payment_method)?.label || payment.payment_method}{payment.notes ? ` · ${payment.notes}` : ''}</small>
-                                </div>
-                              ))}
-                            </div>
+                            <details className="sales-consignment-details">
+                              <summary>Histórico de pagamentos ({consignmentPaymentHistory.length})</summary>
+                              <div className="sales-consignment-details-content">
+                                {consignmentPaymentHistory.map(payment => (
+                                  <div key={payment.id} className="sales-pdv-product" style={{ marginTop: 8, padding: 10 }}>
+                                    <strong>{formatCurrency(payment.amount)}</strong>
+                                    <small style={{ display: 'block' }}>{formatDate(payment.payment_date)} · {PAYMENT_METHODS.find(method => method.value === payment.payment_method)?.label || payment.payment_method}{payment.notes ? ` · ${payment.notes}` : ''}</small>
+                                  </div>
+                                ))}
+                              </div>
+                            </details>
                           )}
                         </div>
                       </>
