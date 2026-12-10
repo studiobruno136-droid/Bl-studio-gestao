@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import Sales from './Sales';
 import {
   Activity, ArrowDownToLine, ArrowLeftRight, Boxes, BriefcaseBusiness, ChartNoAxesCombined,
   Check, ChevronDown, CircleDollarSign, ClipboardList, Cloud, Factory, FileText, LayoutDashboard,
@@ -153,6 +154,8 @@ function App() {
                         ? <Purchases notify={notify}/>
                         : page === 'customers'
                           ? <Customers notify={notify}/>
+          : page === 'sales'
+  ? <Sales notify={notify}/>
                           : <ModulePage page={page} />}
       </div>
     </main>
