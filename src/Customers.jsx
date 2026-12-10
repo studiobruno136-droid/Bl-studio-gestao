@@ -213,7 +213,8 @@ export default function Customers({ notify = () => {} }) {
   const save = async (event) => {
     event.preventDefault();
 
-    const name = form.name.trim();
+    const clean = (value) => String(value ?? '').trim();
+const name = clean(form.name);
 
     if (!name) {
       notify(
@@ -232,27 +233,27 @@ export default function Customers({ notify = () => {} }) {
       return;
     }
 
-    const payload = {
-      name,
-      customer_type: form.customer_type,
-      document: form.document.trim() || null,
-      phone: form.phone.trim() || null,
-      whatsapp: form.whatsapp.trim() || null,
-      email: form.email.trim() || null,
-      postal_code: form.postal_code.trim() || null,
-      address: form.address.trim() || null,
-      number: form.number.trim() || null,
-      complement: form.complement.trim() || null,
-      neighborhood: form.neighborhood.trim() || null,
-      city: form.city.trim() || null,
-      state: form.state.trim() || null,
-      notes: form.notes.trim() || null,
-      wholesale_status:
-        form.customer_type === 'business'
-          ? form.wholesale_status
-          : 'approved',
-      updated_at: new Date().toISOString(),
-    };
+   const payload = {
+  name,
+  customer_type: form.customer_type,
+  document: clean(form.document) || null,
+  phone: clean(form.phone) || null,
+  whatsapp: clean(form.whatsapp) || null,
+  email: clean(form.email) || null,
+  postal_code: clean(form.postal_code) || null,
+  address: clean(form.address) || null,
+  number: clean(form.number) || null,
+  complement: clean(form.complement) || null,
+  neighborhood: clean(form.neighborhood) || null,
+  city: clean(form.city) || null,
+  state: clean(form.state) || null,
+  notes: clean(form.notes) || null,
+  wholesale_status:
+    form.customer_type === 'business'
+      ? form.wholesale_status
+      : 'approved',
+  updated_at: new Date().toISOString(),
+};
 
     setBusy(true);
 
