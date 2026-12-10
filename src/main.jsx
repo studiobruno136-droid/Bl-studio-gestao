@@ -1,20 +1,18 @@
-
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   Activity, ArrowDownToLine, ArrowLeftRight, Boxes, BriefcaseBusiness, ChartNoAxesCombined,
   Check, ChevronDown, CircleDollarSign, ClipboardList, Cloud, Factory, FileText, LayoutDashboard,
-  LogOut, Menu, Package, Plus, Search, Settings as SettingsIcon, ShoppingBag, ShoppingCart, Sparkles, Truck,
+  LogOut, Menu, Package, Plus, Search, Settings, ShoppingBag, ShoppingCart, Sparkles, Truck,
   Users, Wallet, X, AlertTriangle, RefreshCw, PackagePlus, ScanBarcode, Tags
 } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from './supabase';
 import Products from './Productos';
-import Sales from './Sales';
-import Settings from './Settings';
 import Stock from './Stock';
 import Recipes from './Recipes';
 import Production from './Production';
 import Purchases from './Purchases';
+import Customers from './Customers';
 import './style.css';
 
 const money = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -27,7 +25,7 @@ function App() {
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
-  const [page, setPage] = useState('sales');
+  const [page, setPage] = useState('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [toast, setToast] = useState('');
   const [installPrompt, setInstallPrompt] = useState(null);
@@ -82,7 +80,7 @@ function App() {
       { id: 'stock', label: 'Estoque', icon: Boxes },
       { id: 'materials', label: 'Matérias-primas', icon: PackagePlus },
       { id: 'production', label: 'Produção', icon: Factory },
-      { id: 'recipes', label: 'ITP', icon: ClipboardList },
+      { id: 'recipes', label: 'Receitas', icon: ClipboardList },
       { id: 'purchases', label: 'Compras', icon: ShoppingCart },
       { id: 'attributes', label: 'Atributos', icon: Tags }
     ]},
@@ -95,7 +93,7 @@ function App() {
     { label: 'Gestão', items: [
       { id: 'finance', label: 'Financeiro', icon: Wallet },
       { id: 'reports', label: 'Relatórios', icon: ChartNoAxesCombined },
-      { id: 'settings', label: 'Configurações', icon: SettingsIcon }
+      { id: 'settings', label: 'Configurações', icon: Settings }
     ]}
   ];
 
@@ -151,13 +149,11 @@ function App() {
                     ? <Recipes notify={notify}/>
                     : page === 'production'
                       ? <Production notify={notify}/>
-                    : page === 'purchases'
-  ? <Purchases notify={notify}/>
-  : page === 'sales'
-    ? <Sales />
-    : page === 'settings'
-      ? <Settings />
-      : <ModulePage page={page} />}
+                      : page === 'purchases'
+                        ? <Purchases notify={notify}/>
+                        : page === 'customers'
+                          ? <Customers notify={notify}/>
+                          : <ModulePage page={page} />}
       </div>
     </main>
 
@@ -255,578 +251,109 @@ function Dashboard({ setPage }) {
   </>;
 }
 
-
 function Materials({ notify }) {
   const [materials, setMaterials] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [showForm, setShowForm] = useState(false);
-  const [editingMaterial, setEditingMaterial] = useState(null);
   const [showMovement, setShowMovement] = useState(null);
   const [busy, setBusy] = useState(false);
-
-  const emptyForm = {
-    name: '',
-    category: 'general',
-    unit: 'unit',
-    minimum_stock: '0',
-    package_quantity: '',
-    package_price: '',
-    notes: ''
-  };
-
-  const [form, setForm] = useState(emptyForm);
-  const [movement, setMovement] = useState({
-    movement_type: 'entry',
-    quantity: '',
-    unit_cost: '',
-    description: ''
-  });
+  const [form, setForm] = useState({ name:'', category:'general', unit:'unit', minimum_stock:'0', package_quantity:'', package_price:'', notes:'' });
+  const [movement, setMovement] = useState({ movement_type:'entry', quantity:'', unit_cost:'', description:'' });
 
   const load = async () => {
     setLoading(true);
-    const { data, error } = await supabase
-      .from('raw_materials')
-      .select('*')
-      .order('name');
-
-    if (error) {
-      notify('Não foi possível carregar matérias-primas: ' + error.message);
-    }
-
-    setMaterials(data || []);
-    setLoading(false);
+    const { data, error } = await supabase.from('raw_materials').select('*').order('name');
+    if (error) notify('Não foi possível carregar matérias-primas: ' + error.message);
+    setMaterials(data || []); setLoading(false);
   };
 
-  useEffect(() => {
-    load();
-  }, []);
+  useEffect(() => { load(); }, []);
 
-  const filtered = useMemo(
-    () => materials.filter(m =>
-      `${m.name} ${m.category} ${m.unit}`
-        .toLowerCase()
-        .includes(search.toLowerCase())
-    ),
-    [materials, search]
-  );
-
-  const setF = (key, value) =>
-    setForm(old => ({ ...old, [key]: value }));
-
-  const openNew = () => {
-    setEditingMaterial(null);
-    setForm({ ...emptyForm });
-    setShowForm(true);
-  };
-
-  const openEdit = (material) => {
-    setEditingMaterial(material);
-    setForm({
-      name: material.name || '',
-      category: material.category || 'general',
-      unit: material.unit || 'unit',
-      minimum_stock: String(material.minimum_stock ?? 0),
-      package_quantity: material.package_quantity ?? '',
-      package_price: material.package_price ?? '',
-      notes: material.notes || ''
-    });
-    setShowForm(true);
-  };
-
-  const closeForm = () => {
-    setShowForm(false);
-    setEditingMaterial(null);
-    setForm({ ...emptyForm });
-  };
+  const filtered = useMemo(() => materials.filter(m => `${m.name} ${m.category} ${m.unit}`.toLowerCase().includes(search.toLowerCase())), [materials, search]);
+  const setF = (k,v) => setForm(old=>({...old,[k]:v}));
 
   const saveMaterial = async (e) => {
-    e.preventDefault();
-
-    if (!form.name.trim()) {
-      notify('Informe o nome do material.');
-      return;
-    }
-
-    const packageQuantity =
-      form.package_quantity === ''
-        ? null
-        : Number(form.package_quantity);
-
-    const packagePrice =
-      form.package_price === ''
-        ? null
-        : Number(form.package_price);
-
-    if (
-      (packageQuantity !== null && packageQuantity <= 0) ||
-      (packagePrice !== null && packagePrice < 0)
-    ) {
-      notify('Confira a quantidade e o preço do pacote.');
-      return;
-    }
-
-    setBusy(true);
-
-    const payload = {
-      name: form.name.trim(),
-      category: form.category,
-      unit: form.unit,
-      minimum_stock: Number(form.minimum_stock || 0),
-      package_quantity: packageQuantity,
-      package_price: packagePrice,
-      notes: form.notes.trim() || null
-    };
-
-    let error;
-
-    if (editingMaterial) {
-      const result = await supabase
-        .from('raw_materials')
-        .update(payload)
-        .eq('id', editingMaterial.id);
-
-      error = result.error;
-    } else {
-      const { data: userData } = await supabase.auth.getUser();
-
-      const result = await supabase
-        .from('raw_materials')
-        .insert({
-          ...payload,
-          user_id: userData.user.id
-        });
-
-      error = result.error;
-    }
-
+    e.preventDefault(); setBusy(true);
+    const { data: userData } = await supabase.auth.getUser();
+    const payload = { user_id:userData.user.id, name:form.name.trim(), category:form.category, unit:form.unit, minimum_stock:Number(form.minimum_stock||0), package_quantity:form.package_quantity===''?null:Number(form.package_quantity), package_price:form.package_price===''?null:Number(form.package_price), notes:form.notes||null };
+    const { error } = await supabase.from('raw_materials').insert(payload);
     setBusy(false);
-
-    if (error) {
-      notify('Não foi possível salvar: ' + error.message);
-      return;
-    }
-
-    const wasEditing = Boolean(editingMaterial);
-
-    closeForm();
-    notify(wasEditing ? 'Material atualizado!' : 'Matéria-prima cadastrada!');
-    load();
+    if (error) { notify('Erro ao cadastrar: ' + error.message); return; }
+    setShowForm(false); setForm({ name:'', category:'general', unit:'unit', minimum_stock:'0', package_quantity:'', package_price:'', notes:'' });
+    notify('Matéria-prima cadastrada! O estoque inicial começa em zero.'); load();
   };
 
   const saveMovement = async (e) => {
-    e.preventDefault();
-    setBusy(true);
-
+    e.preventDefault(); setBusy(true);
     const { data: userData } = await supabase.auth.getUser();
     const q = Number(movement.quantity);
-
-    const positiveTypes = ['entry', 'return', 'consumption'];
-
-    if (
-      !Number.isFinite(q) ||
-      q === 0 ||
-      (positiveTypes.includes(movement.movement_type) && q < 0)
-    ) {
-      notify('Informe uma quantidade válida.');
-      setBusy(false);
-      return;
-    }
-
-    const payload = {
-      user_id: userData.user.id,
-      raw_material_id: showMovement.id,
-      movement_type: movement.movement_type,
-      quantity: q,
-      unit_cost: movement.unit_cost === ''
-        ? null
-        : Number(movement.unit_cost),
-      description: movement.description || null
-    };
-
-    const { error } = await supabase
-      .from('raw_material_movements')
-      .insert(payload);
-
+    const positiveTypes = ['entry','return','consumption'];
+    if (!Number.isFinite(q) || q === 0 || (positiveTypes.includes(movement.movement_type) && q < 0)) { notify('Informe uma quantidade válida.'); setBusy(false); return; }
+    const payload = { user_id:userData.user.id, raw_material_id:showMovement.id, movement_type:movement.movement_type, quantity:q, unit_cost:movement.unit_cost===''?null:Number(movement.unit_cost), description:movement.description||null };
+    const { error } = await supabase.from('raw_material_movements').insert(payload);
     setBusy(false);
-
-    if (error) {
-      notify('Movimentação não realizada: ' + error.message);
-      return;
-    }
-
-    setShowMovement(null);
-    setMovement({
-      movement_type: 'entry',
-      quantity: '',
-      unit_cost: '',
-      description: ''
-    });
-
-    notify('Movimentação registrada e estoque atualizado.');
-    load();
+    if (error) { notify('Movimentação não realizada: ' + error.message); return; }
+    setShowMovement(null); setMovement({ movement_type:'entry', quantity:'', unit_cost:'', description:'' });
+    notify('Movimentação registrada e estoque atualizado.'); load();
   };
 
-  const lowCount = materials.filter(
-    m => Number(m.stock_quantity) <= Number(m.minimum_stock)
-  ).length;
+  const lowCount = materials.filter(m => Number(m.stock_quantity) <= Number(m.minimum_stock)).length;
 
   return <>
-    <div className="welcome-row">
-      <div>
-        <div className="eyebrow">CONTROLE DE INSUMOS</div>
-        <h1>Matérias-primas</h1>
-        <p>Gerencie materiais, custos de embalagem e movimentações.</p>
-      </div>
-      <button className="primary-button" onClick={openNew}>
-        <Plus size={17}/> Nova matéria-prima
-      </button>
-    </div>
-
+    <div className="welcome-row"><div><div className="eyebrow">CONTROLE DE INSUMOS</div><h1>Matérias-primas</h1><p>Gerencie materiais, custos de embalagem e movimentações.</p></div><button className="primary-button" onClick={()=>setShowForm(true)}><Plus size={17}/> Nova matéria-prima</button></div>
     <div className="mini-stats">
-      <div>
-        <span>Materiais cadastrados</span>
-        <b>{materials.length}</b>
-      </div>
-      <div>
-        <span>Estoque baixo / zerado</span>
-        <b className={lowCount ? 'warning-text' : ''}>{lowCount}</b>
-      </div>
-      <div>
-        <span>Valor unitário calculável</span>
-        <b>
-          {materials.filter(
-            m => m.package_price != null && m.package_quantity > 0
-          ).length}
-        </b>
-      </div>
+      <div><span>Materiais cadastrados</span><b>{materials.length}</b></div>
+      <div><span>Estoque baixo / zerado</span><b className={lowCount?'warning-text':''}>{lowCount}</b></div>
+      <div><span>Valor unitário calculável</span><b>{materials.filter(m=>m.package_price!=null&&m.package_quantity>0).length}</b></div>
     </div>
-
     <div className="panel table-panel">
       <div className="table-toolbar">
-        <div>
-          <h3>Lista de materiais</h3>
-          <p>O saldo é atualizado pelas movimentações registradas.</p>
-        </div>
-        <div className="search-box">
-          <Search size={16}/>
-          <input
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            placeholder="Buscar material..."
-          />
-          <button onClick={load} title="Atualizar">
-            <RefreshCw size={15}/>
-          </button>
-        </div>
+        <div><h3>Lista de materiais</h3><p>O saldo é atualizado pelas movimentações registradas.</p></div>
+        <div className="search-box"><Search size={16}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Buscar material..."/><button onClick={load} title="Atualizar"><RefreshCw size={15}/></button></div>
       </div>
-
-      {loading ? (
-        <div className="empty-state">Carregando matérias-primas...</div>
-      ) : filtered.length === 0 ? (
-        <div className="empty-state">
-          <div className="empty-icon"><Boxes size={26}/></div>
-          <b>
-            {search
-              ? 'Nenhum material encontrado'
-              : 'Nenhuma matéria-prima cadastrada'}
-          </b>
-          <p>
-            {search
-              ? 'Tente outro termo.'
-              : 'Cadastre o primeiro material para começar.'}
-          </p>
-          {!search && (
-            <button className="primary-button" onClick={openNew}>
-              <Plus size={16}/> Cadastrar primeiro material
-            </button>
-          )}
-        </div>
-      ) : (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Material</th>
-                <th>Categoria</th>
-                <th>Saldo</th>
-                <th>Estoque mínimo</th>
-                <th>Custo unitário</th>
-                <th>Status</th>
-                <th>Ações</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map(m => {
-                const low =
-                  Number(m.stock_quantity) <= Number(m.minimum_stock);
-
-                const cost =
-                  m.package_price != null && m.package_quantity > 0
-                    ? Number(m.package_price) / Number(m.package_quantity)
-                    : null;
-
-                return (
-                  <tr key={m.id}>
-                    <td>
-                      <b>{m.name}</b>
-                      <small>{m.unit}</small>
-                    </td>
-                    <td>{m.category}</td>
-                    <td className="numeric">
-                      {num(m.stock_quantity)} {m.unit}
-                    </td>
-                    <td className="numeric">
-                      {num(m.minimum_stock)} {m.unit}
-                    </td>
-                    <td className="numeric">
-                      {cost === null ? '—' : money(cost)}
-                    </td>
-                    <td>
-                      <span className={`status-pill ${low ? 'low' : 'ok'}`}>
-                        {low ? 'Estoque baixo' : 'Disponível'}
-                      </span>
-                    </td>
-                    <td>
-                      <div style={{
-                        display: 'flex',
-                        gap: 6,
-                        flexWrap: 'wrap'
-                      }}>
-                        <button
-                          className="small-action"
-                          onClick={() => openEdit(m)}
-                        >
-                          <FileText size={14}/> Editar
-                        </button>
-                        <button
-                          className="small-action"
-                          onClick={() => setShowMovement(m)}
-                        >
-                          <ArrowLeftRight size={15}/> Movimentar
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
+      {loading ? <div className="empty-state">Carregando matérias-primas...</div> : filtered.length===0 ? <div className="empty-state">
+        <div className="empty-icon"><Boxes size={26}/></div><b>{search?'Nenhum material encontrado':'Nenhuma matéria-prima cadastrada'}</b>
+        <p>{search?'Tente outro termo.':'Cadastre o primeiro material para começar os testes de estoque.'}</p>
+        {!search&&<button className="primary-button" onClick={()=>setShowForm(true)}><Plus size={16}/> Cadastrar primeiro material</button>}
+      </div> : <div className="table-wrap"><table><thead><tr><th>Material</th><th>Categoria</th><th>Saldo</th><th>Estoque mínimo</th><th>Custo unitário</th><th>Status</th><th></th></tr></thead>
+        <tbody>{filtered.map(m=>{const low=Number(m.stock_quantity)<=Number(m.minimum_stock);const cost=m.package_price!=null&&m.package_quantity>0?Number(m.package_price)/Number(m.package_quantity):null;return <tr key={m.id}>
+          <td><b>{m.name}</b><small>{m.unit==='unit'?'Unidade':m.unit}</small></td><td>{m.category}</td>
+          <td className="numeric">{num(m.stock_quantity)} {m.unit}</td><td className="numeric">{num(m.minimum_stock)} {m.unit}</td>
+          <td className="numeric">{cost===null?'—':money(cost)}</td><td><span className={`status-pill ${low?'low':'ok'}`}>{low?'Estoque baixo':'Disponível'}</span></td>
+          <td><button className="small-action" onClick={()=>setShowMovement(m)}><ArrowLeftRight size={15}/> Movimentar</button></td>
+        </tr>})}</tbody>
+      </table></div>}
     </div>
 
-    {showForm && (
-      <Modal
-        title={editingMaterial ? 'Editar matéria-prima' : 'Cadastrar matéria-prima'}
-        close={closeForm}
-      >
-        <form onSubmit={saveMaterial} className="modal-form">
-          <div className="field-grid">
-            <label className="span-2">
-              Nome do material
-              <input
-                required
-                value={form.name}
-                onChange={e => setF('name', e.target.value)}
-                placeholder="Ex.: MDF A4, papel fotográfico"
-              />
-            </label>
+    {showForm&&<Modal title="Cadastrar matéria-prima" close={()=>setShowForm(false)}>
+      <form onSubmit={saveMaterial} className="modal-form"><div className="field-grid">
+        <label className="span-2">Nome do material<input required value={form.name} onChange={e=>setF('name',e.target.value)} placeholder="Ex.: MDF A4, papel fotográfico"/></label>
+        <label>Categoria<select value={form.category} onChange={e=>setF('category',e.target.value)}><option value="general">Geral</option><option value="paper">Papel</option><option value="vinyl">Vinil</option><option value="wood">MDF / Madeira</option><option value="packaging">Embalagem</option><option value="other">Outro</option></select></label>
+        <label>Unidade<select value={form.unit} onChange={e=>setF('unit',e.target.value)}><option value="unit">Unidade</option><option value="sheet">Folha</option><option value="piece">Peça</option><option value="meter">Metro</option><option value="gram">Grama</option><option value="ml">Mililitro</option></select></label>
+        <label>Estoque mínimo<input type="number" min="0" step="0.001" value={form.minimum_stock} onChange={e=>setF('minimum_stock',e.target.value)}/></label>
+        <label>Quantidade por pacote<input type="number" min="0.001" step="0.001" value={form.package_quantity} onChange={e=>setF('package_quantity',e.target.value)} placeholder="Opcional"/></label>
+        <label>Preço do pacote (R$)<input type="number" min="0" step="0.01" value={form.package_price} onChange={e=>setF('package_price',e.target.value)} placeholder="Opcional"/></label>
+        <label className="span-2">Observações<textarea value={form.notes} onChange={e=>setF('notes',e.target.value)} rows="2"/></label>
+      </div>
+      <div className="form-hint">O cadastro começa com saldo zero. Para adicionar estoque, registre uma movimentação de entrada. Se informar preço e quantidade do pacote, o custo unitário será calculado automaticamente.</div>
+      <div className="modal-actions"><button type="button" className="secondary-button" onClick={()=>setShowForm(false)}>Cancelar</button><button className="primary-button" disabled={busy}>{busy?'Salvando...':'Salvar material'}</button></div>
+      </form>
+    </Modal>}
 
-            <label>
-              Categoria
-              <select
-                value={form.category}
-                onChange={e => setF('category', e.target.value)}
-              >
-                <option value="general">Geral</option>
-                <option value="paper">Papel</option>
-                <option value="vinyl">Vinil</option>
-                <option value="wood">MDF / Madeira</option>
-                <option value="packaging">Embalagem</option>
-                <option value="other">Outro</option>
-              </select>
-            </label>
-
-            <label>
-              Unidade
-              <select
-                value={form.unit}
-                onChange={e => setF('unit', e.target.value)}
-              >
-                <option value="unit">Unidade</option>
-                <option value="sheet">Folha</option>
-                <option value="piece">Peça</option>
-                <option value="strip">Tira</option>
-                <option value="meter">Metro</option>
-                <option value="gram">Grama</option>
-                <option value="ml">Mililitro</option>
-              </select>
-            </label>
-
-            <label>
-              Estoque mínimo
-              <input
-                type="number"
-                min="0"
-                step="0.001"
-                value={form.minimum_stock}
-                onChange={e => setF('minimum_stock', e.target.value)}
-              />
-            </label>
-
-            <label>
-              Quantidade por pacote
-              <input
-                type="number"
-                min="0.001"
-                step="0.001"
-                value={form.package_quantity}
-                onChange={e => setF('package_quantity', e.target.value)}
-                placeholder="Opcional"
-              />
-            </label>
-
-            <label>
-              Preço do pacote (R$)
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                value={form.package_price}
-                onChange={e => setF('package_price', e.target.value)}
-                placeholder="Opcional"
-              />
-            </label>
-
-            <label className="span-2">
-              Observações
-              <textarea
-                value={form.notes}
-                onChange={e => setF('notes', e.target.value)}
-                rows="2"
-              />
-            </label>
-          </div>
-
-          <div className="form-hint">
-            {editingMaterial
-              ? 'A edição atualiza os dados cadastrais e o custo unitário. O saldo atual e o histórico de movimentações serão preservados.'
-              : 'O cadastro começa com saldo zero. Para adicionar estoque, registre uma movimentação de entrada.'}
-          </div>
-
-          <div className="modal-actions">
-            <button
-              type="button"
-              className="secondary-button"
-              onClick={closeForm}
-            >
-              Cancelar
-            </button>
-            <button className="primary-button" disabled={busy}>
-              {busy
-                ? 'Salvando...'
-                : editingMaterial
-                  ? 'Salvar alterações'
-                  : 'Salvar material'}
-            </button>
-          </div>
-        </form>
-      </Modal>
-    )}
-
-    {showMovement && (
-      <Modal
-        title={`Movimentar: ${showMovement.name}`}
-        close={() => setShowMovement(null)}
-      >
-        <form onSubmit={saveMovement} className="modal-form">
-          <div className="current-stock">
-            Saldo atual
-            <b>{num(showMovement.stock_quantity)} {showMovement.unit}</b>
-          </div>
-
-          <label>
-            Tipo de movimentação
-            <select
-              value={movement.movement_type}
-              onChange={e => setMovement(o => ({
-                ...o,
-                movement_type: e.target.value
-              }))}
-            >
-              <option value="entry">Entrada de compra</option>
-              <option value="adjustment">Ajuste de estoque (+ ou -)</option>
-              <option value="return">Devolução ao estoque</option>
-              <option value="consumption">Consumo manual</option>
-            </select>
-          </label>
-
-          <label>
-            Quantidade
-            <input
-              type="number"
-              step="0.001"
-              required
-              value={movement.quantity}
-              onChange={e => setMovement(o => ({
-                ...o,
-                quantity: e.target.value
-              }))}
-              placeholder={
-                movement.movement_type === 'adjustment'
-                  ? 'Use negativo para retirar'
-                  : 'Quantidade positiva'
-              }
-            />
-          </label>
-
-          <label>
-            Custo unitário (R$)
-            <input
-              type="number"
-              min="0"
-              step="0.000001"
-              value={movement.unit_cost}
-              onChange={e => setMovement(o => ({
-                ...o,
-                unit_cost: e.target.value
-              }))}
-              placeholder="Opcional"
-            />
-          </label>
-
-          <label>
-            Descrição
-            <input
-              value={movement.description}
-              onChange={e => setMovement(o => ({
-                ...o,
-                description: e.target.value
-              }))}
-              placeholder="Ex.: Compra de um pacote"
-            />
-          </label>
-
-          <div className="form-hint">
-            A movimentação é registrada no histórico e o banco atualiza o saldo automaticamente.
-          </div>
-
-          <div className="modal-actions">
-            <button
-              type="button"
-              className="secondary-button"
-              onClick={() => setShowMovement(null)}
-            >
-              Cancelar
-            </button>
-            <button className="primary-button" disabled={busy}>
-              {busy ? 'Registrando...' : 'Registrar movimentação'}
-            </button>
-          </div>
-        </form>
-      </Modal>
-    )}
+    {showMovement&&<Modal title={`Movimentar: ${showMovement.name}`} close={()=>setShowMovement(null)}>
+      <form onSubmit={saveMovement} className="modal-form">
+        <div className="current-stock">Saldo atual <b>{num(showMovement.stock_quantity)} {showMovement.unit}</b></div>
+        <label>Tipo de movimentação<select value={movement.movement_type} onChange={e=>setMovement(o=>({...o,movement_type:e.target.value}))}>
+          <option value="entry">Entrada de compra</option><option value="adjustment">Ajuste de estoque (+ ou -)</option><option value="return">Devolução ao estoque</option><option value="consumption">Consumo manual</option>
+        </select></label>
+        <label>Quantidade<input type="number" step="0.001" required value={movement.quantity} onChange={e=>setMovement(o=>({...o,quantity:e.target.value}))} placeholder={movement.movement_type==='adjustment'?'Use negativo para retirar':'Quantidade positiva'}/></label>
+        <label>Custo unitário (R$)<input type="number" min="0" step="0.000001" value={movement.unit_cost} onChange={e=>setMovement(o=>({...o,unit_cost:e.target.value}))} placeholder="Opcional"/></label>
+        <label>Descrição<input value={movement.description} onChange={e=>setMovement(o=>({...o,description:e.target.value}))} placeholder="Ex.: Compra de um pacote"/></label>
+        <div className="form-hint">A movimentação é registrada no histórico e o banco atualiza o saldo automaticamente. O estoque pode ficar negativo, então acompanhe os saldos para evitar falta de materiais.</div>
+        <div className="modal-actions"><button type="button" className="secondary-button" onClick={()=>setShowMovement(null)}>Cancelar</button><button className="primary-button" disabled={busy}>{busy?'Registrando...':'Registrar movimentação'}</button></div>
+      </form>
+    </Modal>}
   </>;
 }
 
