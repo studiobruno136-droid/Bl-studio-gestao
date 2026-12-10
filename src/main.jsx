@@ -15,6 +15,7 @@ import Production from './Production';
 import Purchases from './Purchases';
 import Customers from './Customers';
 import Suppliers from './Suppliers';
+import Settings from './Settings';
 import './style.css';
 
 const money = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -82,7 +83,7 @@ function App() {
       { id: 'stock', label: 'Estoque', icon: Boxes },
       { id: 'materials', label: 'Matérias-primas', icon: PackagePlus },
       { id: 'production', label: 'Produção', icon: Factory },
-      { id: 'recipes', label: 'Receitas', icon: ClipboardList },
+      { id: 'recipes', label: 'ITP', icon: ClipboardList },
       { id: 'purchases', label: 'Compras', icon: ShoppingCart },
       { id: 'attributes', label: 'Atributos', icon: Tags }
     ]},
@@ -159,6 +160,8 @@ function App() {
     <Suppliers notify={notify}/>
   ) : page === 'sales' ? (
     <Sales notify={notify}/>
+  ) : page === 'settings' ? (
+    <Settings />
   ) : (
     <ModulePage page={page} />
   )}
