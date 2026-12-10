@@ -1230,3 +1230,61 @@
     grid-template-columns: 1fr;
   }
 }
+
+
+/* ===== CONSIGNAÇÃO: RESUMO RÁPIDO E HISTÓRICOS RECOLHIDOS ===== */
+.sales-consignment-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.sales-consignment-metrics > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid #49365F;
+  border-radius: 10px;
+  background: #1A1424;
+}
+
+.sales-consignment-metrics span {
+  color: #B9A9CA;
+  font-size: 12px;
+}
+
+.sales-consignment-metrics strong {
+  color: #F4EAFF;
+  font-size: 16px;
+}
+
+.sales-consignment-details {
+  margin-top: 12px;
+  border: 1px solid #49365F;
+  border-radius: 12px;
+  background: #1A1424;
+  overflow: hidden;
+}
+
+.sales-consignment-details > summary {
+  padding: 13px 15px;
+  color: #D8BDFF;
+  font-weight: 700;
+  cursor: pointer;
+  list-style-position: inside;
+}
+
+.sales-consignment-details > summary:hover {
+  background: #241A32;
+}
+
+.sales-consignment-details-content {
+  padding: 0 12px 12px;
+}
+
+.sales-consignment-details-content .sales-pdv-product {
+  border: 1px solid #49365F;
+}
