@@ -2,8 +2,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Truck, Plus, Search, RefreshCw, Eye, Pencil, Trash2,
-  X, Building2, Phone, Mail, MapPin, Globe, FileText,
-  Users, Check, AlertTriangle
+  X, Building2
 } from 'lucide-react';
 import { supabase } from './supabase';
 
@@ -64,19 +63,20 @@ export default function Suppliers({ notify = () => {} }) {
   const load = async () => {
     setLoading(true);
 
-    const { data, error } = await supabase
-      .from('suppliers')
-      .select('*')
-      .order('name', { ascending: true });
+    try {
+      const { data, error } = await supabase
+        .from('suppliers')
+        .select('*')
+        .order('name', { ascending: true });
 
-    if (error) {
-      notify('Não foi possível carregar os fornecedores: ' + error.message);
-      setSuppliers([]);
-    } else {
+      if (error) throw error;
+
       setSuppliers(data || []);
+    } catch (error) {
+      notify('Não foi possível carregar os fornecedores: ' + (error.message || 'Erro inesperado.'));
+    } finally {
+      setLoading(false);
     }
-
-    setLoading(false);
   };
 
   useEffect(() => {
@@ -120,8 +120,17 @@ export default function Suppliers({ notify = () => {} }) {
     setViewing(null);
   };
 
+  const closeForm = () => {
+    if (busy) return;
+    setShowForm(false);
+    setEditing(null);
+    setForm({ ...EMPTY_FORM });
+  };
+
   const save = async (e) => {
     e.preventDefault();
+
+    if (busy) return;
 
     const name = form.name.trim();
 
@@ -130,7 +139,7 @@ export default function Suppliers({ notify = () => {} }) {
       return;
     }
 
-    setBusy(true);
+    const wasEditing = Boolean(editing);
 
     const payload = {
       name,
@@ -149,44 +158,60 @@ export default function Suppliers({ notify = () => {} }) {
       notes: form.notes.trim() || null
     };
 
-    let result;
+    setBusy(true);
 
-    if (editing) {
-      result = await supabase
-        .from('suppliers')
-        .update(payload)
-        .eq('id', editing.id);
-    } else {
-      const { data: userData, error: userError } =
-        await supabase.auth.getUser();
+    try {
+      if (wasEditing) {
+        const { data, error } = await supabase
+          .from('suppliers')
+          .update(payload)
+          .eq('id', editing.id)
+          .select('id')
+          .maybeSingle();
 
-      if (userError || !userData?.user) {
-        setBusy(false);
-        notify('Não foi possível identificar o usuário conectado.');
-        return;
+        if (error) throw error;
+
+        if (!data) {
+          throw new Error(
+            'Nenhum registro foi atualizado. Verifique se o fornecedor ainda existe e se você tem permissão para editá-lo.'
+          );
+        }
+      } else {
+        const { data: userData, error: userError } =
+          await supabase.auth.getUser();
+
+        if (userError) throw userError;
+
+        if (!userData?.user) {
+          throw new Error('Não foi possível identificar o usuário conectado.');
+        }
+
+        const { error } = await supabase
+          .from('suppliers')
+          .insert({
+            ...payload,
+            user_id: userData.user.id
+          });
+
+        if (error) throw error;
       }
 
-      result = await supabase
-        .from('suppliers')
-        .insert({
-          ...payload,
-          user_id: userData.user.id
-        });
+      setShowForm(false);
+      setEditing(null);
+      setForm({ ...EMPTY_FORM });
+
+      notify(wasEditing ? 'Fornecedor atualizado!' : 'Fornecedor cadastrado!');
+
+      await load();
+    } catch (error) {
+      console.error('Erro ao salvar fornecedor:', error);
+      notify(
+        'Não foi possível salvar o fornecedor: ' +
+        (error.message || 'Erro inesperado. Verifique sua conexão e tente novamente.')
+      );
+    } finally {
+      setBusy(false);
     }
-
-    setBusy(false);
-
-    if (result.error) {
-      notify('Não foi possível salvar o fornecedor: ' + result.error.message);
-      return;
-    }
-
-    setShowForm(false);
-    setEditing(null);
-    setForm({ ...EMPTY_FORM });
-
-    notify(editing ? 'Fornecedor atualizado!' : 'Fornecedor cadastrado!');
-    load();
   };
 
   const remove = async (supplier) => {
@@ -194,28 +219,30 @@ export default function Suppliers({ notify = () => {} }) {
       `Deseja realmente excluir o fornecedor "${supplier.name}"?`
     );
 
-    if (!confirmed) return;
+    if (!confirmed || busy) return;
 
     setBusy(true);
 
-    const { error } = await supabase
-      .from('suppliers')
-      .delete()
-      .eq('id', supplier.id);
+    try {
+      const { error } = await supabase
+        .from('suppliers')
+        .delete()
+        .eq('id', supplier.id);
 
-    setBusy(false);
+      if (error) throw error;
 
-    if (error) {
+      setViewing(null);
+      notify('Fornecedor excluído!');
+      await load();
+    } catch (error) {
+      console.error('Erro ao excluir fornecedor:', error);
       notify(
         'Não foi possível excluir. Verifique se existem compras vinculadas a este fornecedor. Detalhe: ' +
-        error.message
+        (error.message || 'Erro inesperado.')
       );
-      return;
+    } finally {
+      setBusy(false);
     }
-
-    setViewing(null);
-    notify('Fornecedor excluído!');
-    load();
   };
 
   const total = suppliers.length;
@@ -357,6 +384,7 @@ export default function Suppliers({ notify = () => {} }) {
                           className="small-action"
                           title="Editar"
                           onClick={() => openEdit(supplier)}
+                          disabled={busy}
                         >
                           <Pencil size={15} />
                         </button>
@@ -382,10 +410,7 @@ export default function Suppliers({ notify = () => {} }) {
       {showForm && (
         <SupplierModal
           title={editing ? 'Editar fornecedor' : 'Novo fornecedor'}
-          close={() => {
-            setShowForm(false);
-            setEditing(null);
-          }}
+          close={closeForm}
         >
           <form onSubmit={save} className="modal-form">
             <div className="field-grid">
@@ -528,15 +553,17 @@ export default function Suppliers({ notify = () => {} }) {
               <button
                 type="button"
                 className="secondary-button"
-                onClick={() => {
-                  setShowForm(false);
-                  setEditing(null);
-                }}
+                onClick={closeForm}
+                disabled={busy}
               >
                 Cancelar
               </button>
 
-              <button className="primary-button" disabled={busy}>
+              <button
+                type="submit"
+                className="primary-button"
+                disabled={busy}
+              >
                 {busy
                   ? 'Salvando...'
                   : editing
@@ -614,6 +641,7 @@ export default function Suppliers({ notify = () => {} }) {
               <button
                 className="secondary-button"
                 onClick={() => openEdit(viewing)}
+                disabled={busy}
               >
                 <Pencil size={15} /> Editar
               </button>
