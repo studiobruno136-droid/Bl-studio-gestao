@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import Suppliers from './Suppliers';
 import Sales from './Sales';
 import {
   Activity, ArrowDownToLine, ArrowLeftRight, Boxes, BriefcaseBusiness, ChartNoAxesCombined,
@@ -152,12 +153,13 @@ function App() {
                       ? <Production notify={notify}/>
                       : page === 'purchases'
                         ? <Purchases notify={notify}/>
-                        : page === 'customers'
+                       : page === 'customers'
                           ? <Customers notify={notify}/>
-          : page === 'sales'
-  ? <Sales notify={notify}/>
-                          : <ModulePage page={page} />}
-      </div>
+                          : page === 'suppliers'
+                            ? <Suppliers notify={notify}/>
+                            : page === 'sales'
+                              ? <Sales notify={notify}/>
+                              : <ModulePage page={page} />}
     </main>
 
     {toast && <div className="toast"><Check size={17}/>{toast}</div>}
