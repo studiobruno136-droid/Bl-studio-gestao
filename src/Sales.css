@@ -1101,3 +1101,132 @@
     flex-direction: column;
   }
 }
+
+/* ===== AJUSTES DE TEMA — PDV B&L STUDIO ===== */
+.sales-page {
+  color: var(--sales-text, #F4EAFF);
+  background: var(--sales-bg, #0D0A14);
+}
+
+.sales-pdv-scanner,
+.sales-pdv-products,
+.sales-pdv-cart,
+.sales-pdv-payments {
+  background: #1A1424;
+  color: #F4EAFF;
+  border-color: #49365F;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .16);
+}
+
+.sales-pdv input,
+.sales-pdv select,
+.sales-pdv textarea {
+  background: #110D19;
+  color: #F4EAFF;
+  border: 1px solid #49365F;
+  color-scheme: dark;
+}
+
+.sales-pdv input::placeholder,
+.sales-pdv textarea::placeholder {
+  color: #A99AB9;
+  opacity: 1;
+}
+
+.sales-pdv input:focus,
+.sales-pdv select:focus,
+.sales-pdv textarea:focus {
+  outline: none;
+  border-color: #BD94FF;
+  box-shadow: 0 0 0 3px rgba(189, 148, 255, .13);
+}
+
+.sales-pdv-product,
+.sales-pdv-payment-summary,
+.sales-pdv-last-sale {
+  background: #241A32;
+  color: #F4EAFF;
+  border-color: #49365F;
+}
+
+.sales-pdv-product span,
+.sales-pdv-cart-info span,
+.sales-pdv-product small,
+.sales-pdv-cart-info small {
+  color: #B9A9CA;
+}
+
+.sales-pdv-product button,
+.sales-pdv-quantity button,
+.sales-pdv-remove,
+.sales-pdv-section-heading button,
+.sales-pdv-finish {
+  background: #352747;
+  border: 1px solid #6C4D91;
+  color: #F4EAFF;
+}
+
+.sales-pdv-product button:hover,
+.sales-pdv-quantity button:hover,
+.sales-pdv-remove:hover,
+.sales-pdv-section-heading button:hover {
+  background: #49365F;
+  border-color: #BD94FF;
+}
+
+.sales-pdv-finish {
+  background: #8958C7;
+  border-color: #8958C7;
+  color: #FFFFFF;
+}
+
+.sales-pdv-finish:hover:not(:disabled) {
+  background: #A879E8;
+  border-color: #A879E8;
+}
+
+.sales-pdv-grand-total {
+  color: #D8BDFF;
+}
+
+.sales-status-pill.active,
+.sales-status-pill.open {
+  background: rgba(49, 166, 104, .16);
+  color: #8FE0B1;
+}
+
+.sales-status-pill.cancelled {
+  background: rgba(220, 75, 91, .16);
+  color: #FF9AA6;
+}
+
+.sales-error,
+.sales-pdv-alert.error {
+  color: #FF9AA6 !important;
+}
+
+.sales-mode-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.sales-mode-card {
+  min-height: 118px;
+  padding: 16px;
+}
+
+.sales-mode-card.active {
+  background: #241A32;
+  border-color: #BD94FF;
+}
+
+@media (max-width: 750px) {
+  .sales-mode-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 700px) {
+  .sales-pdv-payment-row {
+    grid-template-columns: 1fr;
+  }
+}
