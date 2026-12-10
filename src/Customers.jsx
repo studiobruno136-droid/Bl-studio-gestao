@@ -296,47 +296,23 @@ export default function Customers({ notify = () => {} }) {
     }
   };
 
+  // Verifica os vínculos através da função segura criada no Supabase.
   const checkCustomerRelations = async (customerId) => {
-    const relations = [
+    const { data, error } = await supabase.rpc(
+      'check_customer_delete_dependencies',
       {
-        table: 'sales',
-        label: 'vendas',
-      },
-      {
-        table: 'production_orders',
-        label: 'ordens de produção',
-      },
-      {
-        table: 'consignment_payments',
-        label: 'pagamentos de consignação',
-      },
-      {
-        table: 'consignment_shipments',
-        label: 'entregas de consignação',
-      },
-    ];
-
-    const found = [];
-
-    for (const relation of relations) {
-      const { data, error } = await supabase
-        .from(relation.table)
-        .select('id')
-        .eq('customer_id', customerId)
-        .limit(1);
-
-      if (error) {
-        throw new Error(
-          `Não foi possível verificar ${relation.label}. Por segurança, a exclusão foi cancelada. Detalhe: ${error.message}`
-        );
+        p_customer_id: customerId,
       }
+    );
 
-      if (data && data.length > 0) {
-        found.push(relation.label);
-      }
+    if (error) {
+      throw new Error(
+        'Não foi possível verificar os vínculos do cliente. Por segurança, a exclusão foi cancelada. Detalhe: ' +
+          error.message
+      );
     }
 
-    return found;
+    return Array.isArray(data) ? data : [];
   };
 
   const confirmDelete = async () => {
