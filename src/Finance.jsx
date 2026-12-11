@@ -32,6 +32,7 @@ const PAYMENT_ACCOUNT = {
   transfer: 'bank',
   debit_card: 'debit_card',
   credit_card: 'credit_card',
+  payment_link: 'credit_card',
   other: 'other'
 };
 
@@ -41,6 +42,7 @@ const PAYMENT_LABELS = {
   transfer: 'Transferência',
   debit_card: 'Cartão de débito',
   credit_card: 'Cartão de crédito',
+  payment_link: 'Link de pagamento',
   other: 'Outro'
 };
 
@@ -64,6 +66,8 @@ function Finance({ notify = () => {} }) {
   const [transfers, setTransfers] = useState([]);
   const [sales, setSales] = useState([]);
   const [salePayments, setSalePayments] = useState([]);
+  const [paymentFeeSettings, setPaymentFeeSettings] = useState([]);
+  const [feeSettingsError, setFeeSettingsError] = useState('');
   const [purchases, setPurchases] = useState([]);
   const [purchasePayments, setPurchasePayments] = useState([]);
   const [consignmentSales, setConsignmentSales] = useState([]);
@@ -139,7 +143,8 @@ function Finance({ notify = () => {} }) {
       supabase.from('financial_entries').select('*').order('entry_date', { ascending: false }),
       supabase.from('financial_transfers').select('*').order('transfer_date', { ascending: false }),
       supabase.from('sales').select('id,status,created_at,total_amount').eq('status', 'completed'),
-      supabase.from('sale_payments').select('id,sale_id,payment_method,amount,payment_date,created_at'),
+      supabase.from('sale_payments').select('id,sale_id,payment_method,amount,payment_date,created_at,card_brand,payment_channel,fee_rate,fee_amount,net_amount'),
+      supabase.from('payment_fee_settings').select('id,provider,payment_channel,card_brand,payment_method,fee_rate,is_active').eq('user_id', currentUserId).order('payment_channel').order('card_brand').order('payment_method'),
       supabase.from('purchases').select('id,status,total_amount,due_date,purchase_date').neq('status', 'cancelled'),
       supabase.from('purchase_payments').select('id,purchase_id,payment_method,amount,payment_date,created_at'),
       supabase.from('consignment_sales').select('id,consignment_item_id,quantity_sold,unit_price_snapshot,sale_date,created_at'),
@@ -148,12 +153,24 @@ function Finance({ notify = () => {} }) {
 
     const labels = [
       'lançamentos', 'transferências', 'vendas', 'pagamentos de vendas',
-      'compras', 'pagamentos de compras', 'vendas consignadas', 'recebimentos de consignação'
+      'configurações de taxas', 'compras', 'pagamentos de compras', 'vendas consignadas', 'recebimentos de consignação'
     ];
-    const firstError = results.find(result => result.error);
+    const feeSettingsResult = results[4];
+    if (feeSettingsResult.error) {
+      setFeeSettingsError(feeSettingsResult.error.message);
+      setPaymentFeeSettings([]);
+      notify('Não foi possível carregar as taxas de pagamento: ' + feeSettingsResult.error.message);
+    } else {
+      setFeeSettingsError('');
+      setPaymentFeeSettings(feeSettingsResult.data || []);
+    }
+
+    const dataResults = [...results.slice(0, 4), ...results.slice(5)];
+    const dataLabels = labels.filter((_, index) => index !== 4);
+    const firstError = dataResults.find(result => result.error);
     if (firstError) {
-      const index = results.indexOf(firstError);
-      notify(`Erro ao carregar ${labels[index]}: ${firstError.error.message}`);
+      const index = dataResults.indexOf(firstError);
+      notify(`Erro ao carregar ${dataLabels[index]}: ${firstError.error.message}`);
     }
 
     setAccounts(accountRows || []);
@@ -162,10 +179,10 @@ function Finance({ notify = () => {} }) {
     setTransfers(results[1].data || []);
     setSales(results[2].data || []);
     setSalePayments(results[3].data || []);
-    setPurchases(results[4].data || []);
-    setPurchasePayments(results[5].data || []);
-    setConsignmentSales(results[6].data || []);
-    setConsignmentPayments(results[7].data || []);
+    setPurchases(results[5].data || []);
+    setPurchasePayments(results[6].data || []);
+    setConsignmentSales(results[7].data || []);
+    setConsignmentPayments(results[8].data || []);
     setLoading(false);
   }, []);
 
@@ -192,6 +209,7 @@ function Finance({ notify = () => {} }) {
   const totals = useMemo(() => {
     const salesReceived = validSalePayments.reduce((sum, item) => sum + Number(item.amount || 0), 0);
     const purchasesPaid = validPurchasePayments.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+    const paymentFees = validSalePayments.reduce((sum, item) => sum + Number(item.fee_amount || 0), 0);
     const consignmentSold = consignmentSales.reduce(
       (sum, item) => sum + Number(item.quantity_sold || 0) * Number(item.unit_price_snapshot || 0), 0
     );
@@ -211,11 +229,11 @@ function Finance({ notify = () => {} }) {
     const manualPayable = entries.filter(item => item.entry_type === 'expense' && item.status === 'pending')
       .reduce((sum, item) => sum + Number(item.amount || 0), 0);
     return {
-      salesReceived, purchasesPaid, consignmentSold, consignmentReceived,
+      salesReceived, purchasesPaid, paymentFees, consignmentSold, consignmentReceived,
       consignmentOutstanding: Math.max(0, consignmentSold - consignmentReceived),
       purchaseOutstanding, manualIncome, manualExpense, manualReceivable, manualPayable,
       income: salesReceived + consignmentReceived + manualIncome,
-      expense: purchasesPaid + manualExpense,
+      expense: purchasesPaid + manualExpense + paymentFees,
       payable: purchaseOutstanding + manualPayable,
       receivable: Math.max(0, consignmentSold - consignmentReceived) + manualReceivable
     };
@@ -234,7 +252,13 @@ function Finance({ notify = () => {} }) {
       balances[item.account_id] = (balances[item.account_id] || 0) +
         (item.entry_type === 'expense' ? -amount : amount);
     });
-    validSalePayments.forEach(item => add(PAYMENT_ACCOUNT[item.payment_method] || 'other', Number(item.amount || 0)));
+    validSalePayments.forEach(item => {
+      const isCardPayment = ['debit_card', 'credit_card', 'payment_link'].includes(item.payment_method);
+      const receivedAmount = isCardPayment && item.net_amount != null
+        ? Number(item.net_amount)
+        : Number(item.amount || 0);
+      add(PAYMENT_ACCOUNT[item.payment_method] || 'other', receivedAmount);
+    });
     validPurchasePayments.forEach(item => add(PAYMENT_ACCOUNT[item.payment_method] || 'other', -Number(item.amount || 0)));
     consignmentPayments.forEach(item => add(PAYMENT_ACCOUNT[item.payment_method] || 'other', Number(item.amount || 0)));
     transfers.forEach(item => {
@@ -250,6 +274,12 @@ function Finance({ notify = () => {} }) {
       id: `sale-${item.id}`, date: item.payment_date || item.created_at,
       description: 'Venda concluída no PDV', type: 'income', amount: Number(item.amount || 0),
       method: PAYMENT_LABELS[item.payment_method] || 'Outro', source: 'Venda'
+    }));
+    validSalePayments.filter(item => Number(item.fee_amount || 0) > 0).forEach(item => rows.push({
+      id: `sale-fee-${item.id}`, date: item.payment_date || item.created_at,
+      description: `Taxa InfinitePay${item.card_brand ? ` · ${item.card_brand}` : ''}`,
+      type: 'expense', amount: Number(item.fee_amount || 0),
+      method: item.payment_channel === 'payment_link' ? 'Link de pagamento' : 'InfiniteTap', source: 'Taxa de cartão'
     }));
     validPurchasePayments.forEach(item => rows.push({
       id: `purchase-${item.id}`, date: item.payment_date || item.created_at,
@@ -277,6 +307,35 @@ function Finance({ notify = () => {} }) {
   const filteredTransactions = useMemo(() => transactions.filter(item =>
     filter === 'all' || item.type === filter
   ), [transactions, filter]);
+
+  const updateFeeSetting = async (setting, changes) => {
+    if (!userId || !setting?.id) return;
+    setBusy(true);
+    const payload = { ...changes, updated_at: new Date().toISOString() };
+    if (payload.fee_rate !== undefined) {
+      const rate = Number(payload.fee_rate);
+      if (!Number.isFinite(rate) || rate < 0 || rate > 100) {
+        notify('Informe uma taxa entre 0 e 100%.');
+        setBusy(false);
+        return;
+      }
+      payload.fee_rate = rate;
+    }
+    const { data, error } = await supabase
+      .from('payment_fee_settings')
+      .update(payload)
+      .eq('id', setting.id)
+      .eq('user_id', userId)
+      .select('id,provider,payment_channel,card_brand,payment_method,fee_rate,is_active')
+      .single();
+    setBusy(false);
+    if (error) {
+      notify('Não foi possível atualizar a taxa: ' + error.message);
+      return;
+    }
+    setPaymentFeeSettings(current => current.map(item => item.id === setting.id ? data : item));
+    notify('Configuração de taxa atualizada. As vendas anteriores não serão alteradas.');
+  };
 
   const saveEntry = async event => {
     event.preventDefault();
@@ -397,7 +456,8 @@ function Finance({ notify = () => {} }) {
         {[
           ['overview', 'Resumo'], ['transactions', 'Fluxo de caixa'],
           ['payables', 'Contas a pagar'], ['receivables', 'Contas a receber'],
-          ['accounts', 'Contas'], ['categories', 'Categorias']
+          ['accounts', 'Contas'], ['categories', 'Categorias'],
+          ['fees', 'Taxas de pagamento']
         ].map(([id, label]) => <button key={id} className={`finance-tab ${tab === id ? 'active' : ''}`} onClick={() => setTab(id)}>{label}</button>)}
       </div>
 
@@ -405,7 +465,7 @@ function Finance({ notify = () => {} }) {
         <div className="finance-cards">
           <div className="finance-card"><div className="finance-card-icon"><Wallet size={18}/></div><span>Saldo total das contas</span><strong>{money(Object.values(accountBalances).reduce((a, b) => a + b, 0))}</strong><small>Inclui saldos e movimentações registradas</small></div>
           <div className="finance-card"><div className="finance-card-icon"><TrendingUp size={18}/></div><span>Entradas recebidas</span><strong className="finance-positive">{money(totals.income)}</strong><small>Vendas, consignação e receitas manuais</small></div>
-          <div className="finance-card"><div className="finance-card-icon"><TrendingDown size={18}/></div><span>Saídas pagas</span><strong className="finance-negative">{money(totals.expense)}</strong><small>Compras pagas e despesas manuais</small></div>
+          <div className="finance-card"><div className="finance-card-icon"><TrendingDown size={18}/></div><span>Saídas pagas</span><strong className="finance-negative">{money(totals.expense)}</strong><small>Compras, despesas manuais e taxas de cartão</small></div>
           <div className="finance-card"><div className="finance-card-icon"><CircleDollarSign size={18}/></div><span>Resultado operacional recebido</span><strong>{money(totals.income - totals.expense)}</strong><small>Entradas recebidas menos saídas pagas</small></div>
         </div>
         <div className="finance-grid">
@@ -430,7 +490,30 @@ function Finance({ notify = () => {} }) {
 
       {tab === 'receivables' && <section className="finance-panel"><div className="finance-toolbar"><div><h3>Contas a receber</h3><p className="finance-muted">Saldo de consignação e receitas manuais ainda não recebidas.</p></div><button className="finance-btn primary" onClick={() => openEntry('income', 'pending')}><Plus size={15}/> Nova conta a receber</button></div><div className="finance-alert"><AlertCircle size={17}/> As vendas informadas pelas lojas parceiras são consideradas valores a receber. Só os registros em pagamentos de consignação entram como dinheiro recebido.</div><div className="finance-summary-line"><span>Vendas informadas em consignação</span><b>{money(totals.consignmentSold)}</b></div><div className="finance-summary-line"><span>Pagamentos recebidos das lojas</span><b className="finance-positive">{money(totals.consignmentReceived)}</b></div><div className="finance-summary-line"><strong>Saldo de consignação a receber</strong><strong>{money(totals.consignmentOutstanding)}</strong></div><div className="finance-table-wrap" style={{ marginTop: 15 }}><table className="finance-table"><thead><tr><th>Descrição</th><th>Vencimento</th><th>Valor</th></tr></thead><tbody>{entries.filter(item => item.entry_type === 'income' && item.status === 'pending').map(item => <tr key={item.id}><td>{item.description}</td><td>{dateLabel(item.due_date)}</td><td className="finance-positive">{money(item.amount)}</td></tr>)}</tbody></table></div></section>}
 
-      {tab === 'accounts' && <section className="finance-panel"><div className="finance-toolbar"><div><h3>Contas financeiras</h3><p className="finance-muted">Contas separadas por origem do dinheiro.</p></div><div className="finance-actions"><button className="finance-btn" onClick={() => openEntry('opening_balance')}><Plus size={15}/> Informar saldo inicial</button><button className="finance-btn" onClick={() => { setTransferForm({ from_account_id: accounts[0]?.id || '', to_account_id: accounts[1]?.id || '', amount: '', transfer_date: today(), notes: '' }); setModal('transfer'); }}><ArrowLeftRight size={15}/> Transferir entre contas</button></div></div><div className="finance-account-list">{accounts.map(account => <div className="finance-account" key={account.id}><div><b>{account.name}</b><small>{account.account_type}</small></div><strong>{money(accountBalances[account.id] || 0)}</strong></div>)}</div><p className="finance-note">O saldo inicial é um registro de abertura, não uma receita. Os saldos de cartões representam valores a receber da operadora. Quando houver repasse, registre uma transferência da conta de cartão para Banco ou PIX. Taxas devem ser registradas separadamente como despesa.</p></section>}
+      {tab === 'accounts' && <section className="finance-panel"><div className="finance-toolbar"><div><h3>Contas financeiras</h3><p className="finance-muted">Contas separadas por origem do dinheiro.</p></div><div className="finance-actions"><button className="finance-btn" onClick={() => openEntry('opening_balance')}><Plus size={15}/> Informar saldo inicial</button><button className="finance-btn" onClick={() => { setTransferForm({ from_account_id: accounts[0]?.id || '', to_account_id: accounts[1]?.id || '', amount: '', transfer_date: today(), notes: '' }); setModal('transfer'); }}><ArrowLeftRight size={15}/> Transferir entre contas</button></div></div><div className="finance-account-list">{accounts.map(account => <div className="finance-account" key={account.id}><div><b>{account.name}</b><small>{account.account_type}</small></div><strong>{money(accountBalances[account.id] || 0)}</strong></div>)}</div><p className="finance-note">O saldo inicial é um registro de abertura, não uma receita. Os saldos de cartões representam o valor líquido a receber da operadora. As taxas são calculadas a partir dos pagamentos e aparecem como despesas automaticamente. Quando houver repasse, transfira o valor líquido da conta de cartão para Banco ou PIX.</p></section>}
+
+      {tab === 'fees' && <section className="finance-panel">
+        <div className="finance-toolbar">
+          <div><h3>Taxas de pagamento · InfinitePay</h3><p className="finance-muted">Edite os percentuais usados nas próximas vendas. Cada pagamento guarda uma cópia da taxa aplicada naquele momento.</p></div>
+          <button className="finance-btn" onClick={load} disabled={busy}><RefreshCw size={15}/> Atualizar</button>
+        </div>
+        {feeSettingsError && <div className="finance-alert"><AlertCircle size={17}/> Não foi possível carregar as configurações: {feeSettingsError}</div>}
+        {!feeSettingsError && paymentFeeSettings.length === 0 && <div className="finance-empty">Nenhuma taxa cadastrada.</div>}
+        {paymentFeeSettings.length > 0 && <div className="finance-table-wrap">
+          <table className="finance-table">
+            <thead><tr><th>Canal</th><th>Bandeira</th><th>Modalidade</th><th>Taxa (%)</th><th>Status</th><th>Ação</th></tr></thead>
+            <tbody>{paymentFeeSettings.map(setting => <tr key={setting.id}>
+              <td>{setting.payment_channel === 'payment_link' ? 'Link de pagamento' : 'InfiniteTap'}</td>
+              <td>{setting.card_brand}</td>
+              <td>{setting.payment_method === 'debit_card' ? 'Débito' : setting.payment_method === 'credit_card' ? 'Crédito' : 'Link'}</td>
+              <td><input className="finance-input" aria-label={`Taxa ${setting.card_brand}`} type="number" min="0" max="100" step="0.01" defaultValue={Number(setting.fee_rate).toFixed(2)} key={`${setting.id}-${setting.fee_rate}`} style={{ width: 105, padding: 7 }} onBlur={event => { const value = event.target.value; if (value !== '' && Number(value) !== Number(setting.fee_rate)) updateFeeSetting(setting, { fee_rate: value }); }}/></td>
+              <td><span className="finance-pill">{setting.is_active ? 'Ativa' : 'Inativa'}</span></td>
+              <td><button className="finance-btn" disabled={busy} onClick={() => updateFeeSetting(setting, { is_active: !setting.is_active })}>{setting.is_active ? 'Desativar' : 'Ativar'}</button></td>
+            </tr>)}</tbody>
+          </table>
+        </div>}
+        <div className="finance-alert" style={{ marginTop: 15 }}><AlertCircle size={17}/> Alterar ou desativar uma taxa afeta somente novas vendas. Pagamentos já registrados mantêm o percentual, o valor da taxa e o líquido gravados no histórico. AmEx débito não foi incluído porque a taxa não foi informada.</div>
+      </section>}
 
       {tab === 'categories' && <section className="finance-panel"><div className="finance-toolbar"><div><h3>Categorias</h3><p className="finance-muted">Organize receitas e despesas manuais.</p></div><button className="finance-btn primary" onClick={() => setModal('category')}><Plus size={15}/> Nova categoria</button></div><div className="finance-table-wrap"><table className="finance-table"><thead><tr><th>Categoria</th><th>Tipo</th></tr></thead><tbody>{categories.map(item => <tr key={item.id}><td><Tag size={14} style={{ verticalAlign: 'middle', marginRight: 7 }}/>{item.name}</td><td><span className="finance-pill">{item.entry_type === 'income' ? 'Receita' : 'Despesa'}</span></td></tr>)}</tbody></table></div></section>}
 
