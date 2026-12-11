@@ -1,0 +1,681 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  AlertCircle, CheckCircle2, ChevronDown, CreditCard, DollarSign,
+  Package, Plus, RefreshCw, RotateCcw, Search, Send, Store, Trash2,
+  Truck, Wallet, X
+} from 'lucide-react';
+import { supabase } from './supabase';
+
+const PAYMENT_METHODS = [
+  { value: 'cash', label: 'Dinheiro' },
+  { value: 'pix', label: 'PIX' },
+  { value: 'debit_card', label: 'Cartão de débito' },
+  { value: 'credit_card', label: 'Cartão de crédito' },
+  { value: 'transfer', label: 'Transferência' },
+  { value: 'other', label: 'Outro' }
+];
+
+const money = value => Number(value || 0).toLocaleString('pt-BR', {
+  style: 'currency', currency: 'BRL'
+});
+
+const quantity = value => Number(value || 0).toLocaleString('pt-BR', {
+  maximumFractionDigits: 3
+});
+
+function localDate() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function dateLabel(value) {
+  if (!value) return '—';
+  const [year, month, day] = String(value).slice(0, 10).split('-');
+  return year && month && day ? `${day}/${month}/${year}` : '—';
+}
+
+function parseAmount(value) {
+  if (typeof value === 'number') return value;
+  return Number(String(value ?? '').trim().replace(',', '.')) || 0;
+}
+
+function variantLabel(variant) {
+  const productName = variant.products?.name || 'Produto sem nome';
+  const details = [variant.sku, variant.finish, variant.size, variant.style]
+    .filter(Boolean).join(' · ');
+  return details ? `${productName} — ${details}` : productName;
+}
+
+const baseInput = {
+  width: '100%', boxSizing: 'border-box', background: '#110d19',
+  border: '1px solid #49365f', borderRadius: 10, color: '#f4eaff',
+  padding: '11px 12px', outline: 'none', minWidth: 0
+};
+
+const buttonBase = {
+  display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+  borderRadius: 10, padding: '10px 14px', fontWeight: 700, cursor: 'pointer',
+  border: '1px solid #49365f', background: '#241a32', color: '#f4eaff'
+};
+
+const panelStyle = {
+  background: '#1a1424', border: '1px solid #352747', borderRadius: 16,
+  padding: 18, minWidth: 0
+};
+
+function Field({ label, children }) {
+  return (
+    <label style={{ display: 'grid', gap: 7, color: '#cdbbe2', fontSize: 13, fontWeight: 650 }}>
+      <span>{label}</span>
+      {children}
+    </label>
+  );
+}
+
+function Status({ status }) {
+  const map = {
+    draft: ['Rascunho', '#d6b86a'],
+    open: ['Em aberto', '#8ed6ad'],
+    closed: ['Encerrada', '#b9a5d3'],
+    cancelled: ['Cancelada', '#e59b9b']
+  };
+  const [label, color] = map[status] || [status || '—', '#b9a5d3'];
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', borderRadius: 99,
+      padding: '4px 9px', fontSize: 11, fontWeight: 800, color,
+      background: `${color}18`, border: `1px solid ${color}55` }}>
+      {label}
+    </span>
+  );
+}
+
+export default function Consignment({ notify = () => {} }) {
+  const [partners, setPartners] = useState([]);
+  const [variants, setVariants] = useState([]);
+  const [shipments, setShipments] = useState([]);
+  const [items, setItems] = useState([]);
+  const [sales, setSales] = useState([]);
+  const [returns, setReturns] = useState([]);
+  const [payments, setPayments] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+  const [partnerId, setPartnerId] = useState('');
+  const [selectedShipmentId, setSelectedShipmentId] = useState('');
+  const [search, setSearch] = useState('');
+  const [showCreate, setShowCreate] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [shipmentDate, setShipmentDate] = useState(localDate());
+  const [shipmentNotes, setShipmentNotes] = useState('');
+  const [selectedVariantId, setSelectedVariantId] = useState('');
+  const [newQuantity, setNewQuantity] = useState('1');
+  const [newPrice, setNewPrice] = useState('');
+  const [draftItems, setDraftItems] = useState([]);
+  const [adjustments, setAdjustments] = useState({});
+  const [paymentAmount, setPaymentAmount] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('pix');
+  const [paymentDate, setPaymentDate] = useState(localDate());
+  const [paymentNotes, setPaymentNotes] = useState('');
+
+  const loadData = useCallback(async (quiet = false) => {
+    if (quiet) setRefreshing(true);
+    else setLoading(true);
+    setError('');
+
+    try {
+      const [partnerResult, variantResult, shipmentResult] = await Promise.all([
+        supabase.from('customers')
+          .select('id, name, customer_type, whatsapp, phone, city, state, notes')
+          .eq('customer_type', 'business')
+          .order('name', { ascending: true }),
+        supabase.from('product_variants')
+          .select('id, sku, barcode, size, finish, style, stock_quantity, wholesale_price, products!inner(id, name, code)')
+          .order('sku', { ascending: true }),
+        supabase.from('consignment_shipments')
+          .select('id, customer_id, shipment_number, status, shipment_date, notes, stock_posted_at, created_at')
+          .order('shipment_date', { ascending: false })
+      ]);
+
+      if (partnerResult.error) throw partnerResult.error;
+      if (variantResult.error) throw variantResult.error;
+      if (shipmentResult.error) throw shipmentResult.error;
+
+      const partnerRows = partnerResult.data || [];
+      const shipmentRows = shipmentResult.data || [];
+      const shipmentIds = shipmentRows.map(row => row.id);
+
+      let itemRows = [];
+      let saleRows = [];
+      let returnRows = [];
+      if (shipmentIds.length) {
+        const itemResult = await supabase.from('consignment_items')
+          .select('id, shipment_id, variant_id, quantity_sent, agreed_unit_price, created_at')
+          .in('shipment_id', shipmentIds);
+        if (itemResult.error) throw itemResult.error;
+        itemRows = itemResult.data || [];
+
+        const itemIds = itemRows.map(row => row.id);
+        if (itemIds.length) {
+          const [saleResult, returnResult] = await Promise.all([
+            supabase.from('consignment_sales')
+              .select('id, consignment_item_id, quantity_sold, unit_price_snapshot, sale_date, notes, created_at')
+              .in('consignment_item_id', itemIds),
+            supabase.from('consignment_returns')
+              .select('id, consignment_item_id, quantity_returned, return_date, notes, created_at')
+              .in('consignment_item_id', itemIds)
+          ]);
+          if (saleResult.error) throw saleResult.error;
+          if (returnResult.error) throw returnResult.error;
+          saleRows = saleResult.data || [];
+          returnRows = returnResult.data || [];
+        }
+      }
+
+      const paymentResult = await supabase.from('consignment_payments')
+        .select('id, customer_id, amount, payment_method, payment_date, notes, created_at')
+        .order('payment_date', { ascending: false });
+      if (paymentResult.error) throw paymentResult.error;
+
+      setPartners(partnerRows);
+      setVariants(variantResult.data || []);
+      setShipments(shipmentRows);
+      setItems(itemRows);
+      setSales(saleRows);
+      setReturns(returnRows);
+      setPayments(paymentResult.data || []);
+
+      setPartnerId(current => current && partnerRows.some(row => row.id === current)
+        ? current : (partnerRows[0]?.id || ''));
+      setSelectedShipmentId(current => current && shipmentRows.some(row => row.id === current)
+        ? current : '');
+    } catch (loadError) {
+      console.error('Erro ao carregar consignações:', loadError);
+      setError(loadError.message || 'Não foi possível carregar os dados da consignação.');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => { loadData(); }, [loadData]);
+
+  const partnersById = useMemo(() => new Map(partners.map(row => [row.id, row])), [partners]);
+  const variantsById = useMemo(() => new Map(variants.map(row => [row.id, row])), [variants]);
+
+  const partnerShipments = useMemo(() => shipments
+    .filter(row => row.customer_id === partnerId)
+    .map(shipment => ({
+      ...shipment,
+      customer: partnersById.get(shipment.customer_id),
+      consignment_items: items.filter(item => item.shipment_id === shipment.id).map(item => {
+        const itemSales = sales.filter(row => row.consignment_item_id === item.id);
+        const itemReturns = returns.filter(row => row.consignment_item_id === item.id);
+        const sent = Number(item.quantity_sent || 0);
+        const sold = itemSales.reduce((sum, row) => sum + Number(row.quantity_sold || 0), 0);
+        const returned = itemReturns.reduce((sum, row) => sum + Number(row.quantity_returned || 0), 0);
+        return {
+          ...item,
+          variant: variantsById.get(item.variant_id),
+          sales_history: itemSales,
+          returns_history: itemReturns,
+          quantity_sold_total: sold,
+          quantity_returned_total: returned,
+          quantity_available: Math.max(0, sent - sold - returned)
+        };
+      })
+    })), [shipments, partnerId, partnersById, items, sales, returns, variantsById]);
+
+  const selectedPartner = partnersById.get(partnerId) || null;
+  const selectedShipment = partnerShipments.find(row => row.id === selectedShipmentId) || null;
+  const partnerItemIds = useMemo(() => new Set(items
+    .filter(item => shipments.some(shipment => shipment.id === item.shipment_id && shipment.customer_id === partnerId))
+    .map(item => item.id)), [items, shipments, partnerId]);
+
+  const partnerSales = useMemo(() => sales.filter(row => partnerItemIds.has(row.consignment_item_id)), [sales, partnerItemIds]);
+  const partnerPayments = useMemo(() => payments.filter(row => row.customer_id === partnerId), [payments, partnerId]);
+  const totalSales = partnerSales.reduce((sum, row) => sum + Number(row.quantity_sold || 0) * Number(row.unit_price_snapshot || 0), 0);
+  const totalReceived = partnerPayments.reduce((sum, row) => sum + Number(row.amount || 0), 0);
+  const outstanding = totalSales - totalReceived;
+  const totalAtPartner = partnerShipments.reduce((sum, shipment) => {
+    if (shipment.status !== 'open' || !shipment.stock_posted_at) return sum;
+    return sum + shipment.consignment_items.reduce((itemSum, item) => itemSum + item.quantity_available, 0);
+  }, 0);
+
+  const filteredShipments = partnerShipments.filter(row => {
+    const query = search.trim().toLowerCase();
+    if (!query) return true;
+    return [row.shipment_number, row.notes, row.status, row.shipment_date]
+      .some(value => String(value || '').toLowerCase().includes(query));
+  });
+
+  const selectedVariant = variantsById.get(selectedVariantId);
+
+  useEffect(() => {
+    if (!selectedVariant) {
+      setNewPrice('');
+      return;
+    }
+    setNewPrice(String(Number(selectedVariant.wholesale_price || 0).toFixed(2)));
+  }, [selectedVariantId]);
+
+  function resetCreateForm() {
+    setDraftItems([]);
+    setShipmentDate(localDate());
+    setShipmentNotes('');
+    setSelectedVariantId('');
+    setNewQuantity('1');
+    setNewPrice('');
+  }
+
+  function addDraftItem() {
+    const qty = Number(newQuantity);
+    const price = parseAmount(newPrice);
+    if (!selectedVariant) {
+      setError('Selecione um produto para adicionar à remessa.');
+      return;
+    }
+    if (!Number.isInteger(qty) || qty <= 0) {
+      setError('Informe uma quantidade inteira maior que zero.');
+      return;
+    }
+    if (!Number.isFinite(price) || price < 0) {
+      setError('Informe um preço válido, igual ou maior que zero.');
+      return;
+    }
+
+    setDraftItems(current => {
+      const existing = current.find(row => row.variant_id === selectedVariant.id);
+      if (existing) return current.map(row => row.variant_id === selectedVariant.id
+        ? { ...row, quantity: row.quantity + qty, agreed_unit_price: price }
+        : row);
+      return [...current, {
+        variant_id: selectedVariant.id,
+        quantity: qty,
+        agreed_unit_price: price,
+        variant: selectedVariant
+      }];
+    });
+    setError('');
+    setSelectedVariantId('');
+    setNewQuantity('1');
+    setNewPrice('');
+  }
+
+  async function createShipment(event) {
+    event.preventDefault();
+    if (!partnerId) return setError('Selecione o lojista que receberá a remessa.');
+    if (!draftItems.length) return setError('Adicione pelo menos um produto à remessa.');
+    if (!shipmentDate) return setError('Informe a data da remessa.');
+
+    setSaving(true);
+    setError('');
+    setMessage('');
+    let shipmentId = null;
+    try {
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!authData?.user?.id) throw new Error('Sua sessão expirou. Entre novamente no sistema.');
+
+      const { data: shipment, error: shipmentError } = await supabase
+        .from('consignment_shipments')
+        .insert({
+          user_id: authData.user.id,
+          customer_id: partnerId,
+          status: 'draft',
+          shipment_date: shipmentDate,
+          notes: shipmentNotes.trim() || null
+        })
+        .select('id, shipment_number')
+        .single();
+      if (shipmentError) throw shipmentError;
+      shipmentId = shipment.id;
+
+      const rows = draftItems.map(row => ({
+        user_id: authData.user.id,
+        shipment_id: shipment.id,
+        variant_id: row.variant_id,
+        quantity_sent: row.quantity,
+        agreed_unit_price: row.agreed_unit_price
+      }));
+      const { error: itemError } = await supabase.from('consignment_items').insert(rows);
+      if (itemError) throw itemError;
+
+      const { error: confirmError } = await supabase.rpc('confirm_consignment_shipment', {
+        p_shipment_id: shipment.id
+      });
+      if (confirmError) throw confirmError;
+
+      setMessage(`Remessa #${shipment.shipment_number} confirmada. O estoque foi movimentado pelo Supabase.`);
+      setShowCreate(false);
+      resetCreateForm();
+      setSelectedShipmentId(shipment.id);
+      await loadData(true);
+      notify(`Remessa #${shipment.shipment_number} confirmada com sucesso.`);
+    } catch (saveError) {
+      console.error('Erro ao criar remessa:', saveError);
+      const errorMessage = shipmentId
+        ? `Não foi possível concluir a remessa. O rascunho #${shipmentId} pode ter sido criado; atualize a lista antes de tentar novamente. Detalhe: ${saveError.message}`
+        : (saveError.message || 'Não foi possível criar a remessa.');
+      await loadData(true);
+      setError(errorMessage);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function confirmDraftShipment() {
+    if (!selectedShipment || selectedShipment.status !== 'draft') return;
+    if (!selectedShipment.consignment_items.length) {
+      setError('Este rascunho ainda não possui itens. Crie uma nova remessa com os produtos desejados.');
+      return;
+    }
+    setSaving(true);
+    setError('');
+    setMessage('');
+    try {
+      const { error: confirmError } = await supabase.rpc('confirm_consignment_shipment', {
+        p_shipment_id: selectedShipment.id
+      });
+      if (confirmError) throw confirmError;
+      setMessage(`Remessa #${selectedShipment.shipment_number} confirmada. O estoque foi movimentado pelo Supabase.`);
+      await loadData(true);
+    } catch (confirmError) {
+      console.error('Erro ao confirmar rascunho de consignação:', confirmError);
+      setError(confirmError.message || 'Não foi possível confirmar a remessa.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function registerAdjustment(action) {
+    if (!selectedShipment || selectedShipment.status !== 'open' || !selectedShipment.stock_posted_at) {
+      setError('Somente remessas confirmadas e abertas podem receber vendas ou devoluções.');
+      return;
+    }
+    const selectedRows = selectedShipment.consignment_items.map(item => ({
+      item,
+      qty: Number(adjustments[item.id] || 0)
+    })).filter(row => row.qty > 0);
+    if (!selectedRows.length) return setError('Informe pelo menos uma quantidade.');
+
+    for (const row of selectedRows) {
+      if (!Number.isInteger(row.qty) || row.qty > row.item.quantity_available) {
+        return setError(`Quantidade inválida para ${variantLabel(row.item.variant)}. Disponível com a loja: ${quantity(row.item.quantity_available)}.`);
+      }
+    }
+
+    setSaving(true);
+    setError('');
+    setMessage('');
+    try {
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!authData?.user?.id) throw new Error('Sua sessão expirou. Entre novamente no sistema.');
+      const today = localDate();
+      const rows = selectedRows.map(row => action === 'sold'
+        ? {
+            user_id: authData.user.id,
+            consignment_item_id: row.item.id,
+            quantity_sold: row.qty,
+            sale_date: today,
+            notes: 'Venda informada pela loja parceira'
+          }
+        : {
+            user_id: authData.user.id,
+            consignment_item_id: row.item.id,
+            quantity_returned: row.qty,
+            return_date: today,
+            notes: 'Devolução recebida da loja parceira'
+          });
+      const table = action === 'sold' ? 'consignment_sales' : 'consignment_returns';
+      const { error: insertError } = await supabase.from(table).insert(rows);
+      if (insertError) throw insertError;
+
+      setAdjustments({});
+      setMessage(action === 'sold'
+        ? 'Venda informada registrada. O valor foi somado ao saldo financeiro do lojista.'
+        : 'Devolução registrada. O estoque disponível foi atualizado automaticamente.');
+      await loadData(true);
+    } catch (saveError) {
+      console.error('Erro ao registrar movimentação da consignação:', saveError);
+      setError(saveError.message || 'Não foi possível registrar a movimentação.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function registerPayment(event) {
+    event.preventDefault();
+    const amount = parseAmount(paymentAmount);
+    if (!partnerId) return setError('Selecione um lojista.');
+    if (!Number.isFinite(amount) || amount <= 0) return setError('Informe um valor de pagamento maior que zero.');
+    if (amount > outstanding + 0.009) return setError('O pagamento não pode superar o saldo pendente do lojista.');
+    if (!paymentDate) return setError('Informe a data do pagamento.');
+
+    setSaving(true);
+    setError('');
+    setMessage('');
+    try {
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!authData?.user?.id) throw new Error('Sua sessão expirou. Entre novamente no sistema.');
+      const { error: insertError } = await supabase.from('consignment_payments').insert({
+        user_id: authData.user.id,
+        customer_id: partnerId,
+        amount,
+        payment_method: paymentMethod,
+        payment_date: paymentDate,
+        notes: paymentNotes.trim() || null
+      });
+      if (insertError) throw insertError;
+
+      setPaymentAmount('');
+      setPaymentDate(localDate());
+      setPaymentNotes('');
+      setMessage(`Pagamento de ${money(amount)} registrado para ${selectedPartner?.name || 'o lojista'}.`);
+      await loadData(true);
+      notify('Pagamento de consignação registrado.');
+    } catch (saveError) {
+      console.error('Erro ao registrar pagamento:', saveError);
+      setError(saveError.message || 'Não foi possível registrar o pagamento.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const metricCard = (label, value, icon, detail) => {
+    const Icon = icon;
+    return (
+      <div key={label} style={{ ...panelStyle, display: 'flex', alignItems: 'center', gap: 13 }}>
+        <div style={{ width: 42, height: 42, borderRadius: 12, display: 'grid', placeItems: 'center',
+          background: '#bd94ff1c', color: '#bd94ff', flexShrink: 0 }}><Icon size={20} /></div>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ color: '#b5a5c8', fontSize: 12 }}>{label}</div>
+          <div style={{ color: '#f4eaff', fontSize: 20, fontWeight: 800, overflowWrap: 'anywhere' }}>{value}</div>
+          {detail && <div style={{ color: '#8f7da4', fontSize: 11 }}>{detail}</div>}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div style={{ color: '#f4eaff', display: 'grid', gap: 18 }}>
+      <header style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 14, flexWrap: 'wrap' }}>
+        <div>
+          <div style={{ color: '#bd94ff', fontSize: 11, fontWeight: 800, letterSpacing: '.13em' }}>B&L STUDIO · COMERCIAL</div>
+          <h1 style={{ margin: '7px 0 5px', fontSize: 30 }}>Consignação</h1>
+          <p style={{ margin: 0, color: '#b5a5c8' }}>Controle remessas, vendas informadas, devoluções e pagamentos dos lojistas.</p>
+        </div>
+        <button type="button" onClick={() => loadData(true)} disabled={refreshing || loading} style={buttonBase}>
+          <RefreshCw size={16} /> {refreshing ? 'Atualizando...' : 'Atualizar'}
+        </button>
+      </header>
+
+      {error && <div role="alert" style={{ padding: 12, borderRadius: 10, border: '1px solid #a85d68', background: '#54283255', color: '#ffc6ce', display: 'flex', gap: 9 }}><AlertCircle size={18} /> <span>{error}</span><button type="button" onClick={() => setError('')} style={{ marginLeft: 'auto', background: 'transparent', border: 0, color: 'inherit', cursor: 'pointer' }}><X size={16} /></button></div>}
+      {message && <div role="status" style={{ padding: 12, borderRadius: 10, border: '1px solid #4b8b69', background: '#244d3655', color: '#b9f1cd', display: 'flex', gap: 9 }}><CheckCircle2 size={18} /> <span>{message}</span><button type="button" onClick={() => setMessage('')} style={{ marginLeft: 'auto', background: 'transparent', border: 0, color: 'inherit', cursor: 'pointer' }}><X size={16} /></button></div>}
+
+      <section style={{ ...panelStyle, display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: 12, alignItems: 'end' }}>
+        <Field label="Loja parceira / atacadista">
+          <select value={partnerId} onChange={event => { setPartnerId(event.target.value); setSelectedShipmentId(''); setAdjustments({}); setError(''); }} style={baseInput}>
+            <option value="">Selecione um lojista</option>
+            {partners.map(partner => <option key={partner.id} value={partner.id}>{partner.name}{partner.city ? ` · ${partner.city}` : ''}</option>)}
+          </select>
+        </Field>
+        <button type="button" disabled={!partnerId || saving} onClick={() => { resetCreateForm(); setShowCreate(true); setError(''); }} style={{ ...buttonBase, background: '#8958c7', borderColor: '#8958c7', color: '#fff' }}>
+          <Plus size={17} /> Nova remessa
+        </button>
+      </section>
+
+      {loading ? (
+        <div style={{ ...panelStyle, color: '#b5a5c8', textAlign: 'center', padding: 34 }}>Carregando dados da consignação...</div>
+      ) : !partners.length ? (
+        <div style={panelStyle}><Store size={25} color="#bd94ff" /><h3>Nenhum lojista cadastrado</h3><p style={{ color: '#b5a5c8' }}>Cadastre um cliente do tipo empresarial no módulo Clientes para iniciar uma consignação.</p></div>
+      ) : !partnerId ? (
+        <div style={panelStyle}>Selecione um lojista para consultar as remessas e o financeiro.</div>
+      ) : (
+        <>
+          <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12 }}>
+            {metricCard('Total vendido em consignação', money(totalSales), DollarSign, 'Soma das vendas informadas em todas as remessas')}
+            {metricCard('Total recebido', money(totalReceived), Wallet, 'Pagamentos acumulados do lojista')}
+            {metricCard(outstanding >= 0 ? 'Saldo pendente' : 'Crédito do lojista', money(Math.abs(outstanding)), CreditCard, 'Financeiro consolidado por parceiro')}
+            {metricCard('Quadros com a loja', quantity(totalAtPartner), Package, 'Saldo físico das remessas abertas')}
+          </section>
+
+          <section style={{ ...panelStyle, display: 'grid', gap: 13 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+              <div><h2 style={{ margin: 0, fontSize: 19 }}>Remessas de {selectedPartner?.name}</h2><p style={{ margin: '4px 0 0', color: '#b5a5c8', fontSize: 13 }}>Acompanhe cada envio e o saldo dos produtos.</p></div>
+              <div style={{ position: 'relative', minWidth: 190, flex: '0 1 260px' }}><Search size={16} style={{ position: 'absolute', left: 10, top: 12, color: '#8f7da4' }} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar remessa..." style={{ ...baseInput, paddingLeft: 34 }} /></div>
+            </div>
+
+            {!filteredShipments.length ? (
+              <div style={{ border: '1px dashed #49365f', borderRadius: 12, padding: 24, textAlign: 'center', color: '#b5a5c8' }}><Truck size={26} style={{ marginBottom: 8 }} /><div>Nenhuma remessa encontrada para este lojista.</div></div>
+            ) : (
+              <div style={{ display: 'grid', gap: 9 }}>
+                {filteredShipments.map(shipment => {
+                  const selected = selectedShipmentId === shipment.id;
+                  const remainingQty = shipment.consignment_items.reduce((sum, item) => sum + item.quantity_available, 0);
+                  return (
+                    <button key={shipment.id} type="button" onClick={() => { setSelectedShipmentId(selected ? '' : shipment.id); setAdjustments({}); setError(''); }}
+                      style={{ textAlign: 'left', display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto auto', gap: 12, alignItems: 'center', padding: 13, borderRadius: 12, border: `1px solid ${selected ? '#8958c7' : '#352747'}`, background: selected ? '#2a1d3a' : '#110d19', color: '#f4eaff', cursor: 'pointer' }}>
+                      <span style={{ minWidth: 0 }}><strong>Remessa #{shipment.shipment_number}</strong><span style={{ display: 'block', color: '#a996bd', fontSize: 12, marginTop: 3 }}>{dateLabel(shipment.shipment_date)} · {shipment.consignment_items.length} item(ns)</span></span>
+                      <span style={{ textAlign: 'right', fontSize: 12, color: '#cdbbe2' }}>{quantity(remainingQty)} com a loja</span>
+                      <span style={{ display: 'flex', alignItems: 'center', gap: 7 }}><Status status={shipment.status} /><ChevronDown size={16} style={{ transform: selected ? 'rotate(180deg)' : 'none' }} /></span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {selectedShipment && (
+            <section style={{ ...panelStyle, display: 'grid', gap: 14 }}>
+              <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+                <div><div style={{ color: '#bd94ff', fontSize: 11, fontWeight: 800, letterSpacing: '.1em' }}>DETALHES DA REMESSA</div><h2 style={{ margin: '5px 0' }}>Remessa #{selectedShipment.shipment_number}</h2><div style={{ color: '#b5a5c8', fontSize: 13 }}>Data: {dateLabel(selectedShipment.shipment_date)} · <Status status={selectedShipment.status} /></div>{selectedShipment.notes && <p style={{ color: '#a996bd', margin: '8px 0 0', fontSize: 13 }}>{selectedShipment.notes}</p>}</div>
+                <button type="button" onClick={() => setSelectedShipmentId('')} style={buttonBase}><X size={15} /> Fechar detalhes</button>
+              </div>
+
+              {selectedShipment.status === 'draft' && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: 12, borderRadius: 10, background: '#d6b86a12', border: '1px solid #d6b86a55' }}>
+                  <span style={{ color: '#e6d39b', fontSize: 12, flex: 1 }}>Esta remessa está em rascunho. Confirme para registrar a saída do estoque.</span>
+                  <button type="button" disabled={saving || !selectedShipment.consignment_items.length} onClick={confirmDraftShipment} style={{ ...buttonBase, background: '#8958c7', borderColor: '#8958c7', color: '#fff' }}><Send size={15} /> {saving ? 'Confirmando...' : 'Confirmar remessa'}</button>
+                </div>
+              )}
+              {!selectedShipment.consignment_items.length ? <p style={{ color: '#b5a5c8' }}>Esta remessa não possui itens cadastrados.</p> : (
+                <div style={{ display: 'grid', gap: 10 }}>
+                  {selectedShipment.consignment_items.map(item => (
+                    <div key={item.id} style={{ border: '1px solid #352747', borderRadius: 12, padding: 13, display: 'grid', gridTemplateColumns: 'minmax(0,1fr) repeat(4,minmax(65px,auto))', gap: 10, alignItems: 'center' }}>
+                      <div style={{ minWidth: 0 }}><strong>{item.variant ? item.variant.products?.name : 'Produto'}</strong><div style={{ color: '#a996bd', fontSize: 12 }}>{item.variant ? [item.variant.sku, item.variant.finish, item.variant.size, item.variant.style].filter(Boolean).join(' · ') : 'Variação não localizada'}</div><div style={{ color: '#b5a5c8', fontSize: 12, marginTop: 3 }}>{money(item.agreed_unit_price)} / unidade</div></div>
+                      <div><div style={{ color: '#8f7da4', fontSize: 10 }}>Enviado</div><strong>{quantity(item.quantity_sent)}</strong></div>
+                      <div><div style={{ color: '#8f7da4', fontSize: 10 }}>Vendido</div><strong>{quantity(item.quantity_sold_total)}</strong></div>
+                      <div><div style={{ color: '#8f7da4', fontSize: 10 }}>Devolvido</div><strong>{quantity(item.quantity_returned_total)}</strong></div>
+                      <div><div style={{ color: '#8f7da4', fontSize: 10 }}>Com a loja</div><strong style={{ color: '#bd94ff' }}>{quantity(item.quantity_available)}</strong></div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {selectedShipment.status === 'open' && selectedShipment.stock_posted_at && selectedShipment.consignment_items.some(item => item.quantity_available > 0) && (
+                <div style={{ borderTop: '1px solid #352747', paddingTop: 14, display: 'grid', gap: 12 }}>
+                  <div><h3 style={{ margin: 0, fontSize: 16 }}>Registrar movimentação da loja</h3><p style={{ margin: '4px 0 0', color: '#b5a5c8', fontSize: 12 }}>Informe quantidades vendidas ou devolvidas. O banco valida os limites e movimenta o estoque nas devoluções.</p></div>
+                  <div style={{ display: 'grid', gap: 9 }}>
+                    {selectedShipment.consignment_items.filter(item => item.quantity_available > 0).map(item => (
+                      <div key={item.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 110px', gap: 10, alignItems: 'center' }}>
+                        <div style={{ minWidth: 0 }}><strong style={{ fontSize: 13 }}>{item.variant?.products?.name || item.variant?.sku || 'Produto'}</strong><div style={{ color: '#a996bd', fontSize: 11 }}>Disponível: {quantity(item.quantity_available)}</div></div>
+                        <input type="number" min="0" max={item.quantity_available} step="1" value={adjustments[item.id] || ''} onChange={event => setAdjustments(current => ({ ...current, [item.id]: event.target.value }))} placeholder="Qtd." style={baseInput} />
+                      </div>
+                    ))}
+                  </div>
+                  <div style={{ display: 'flex', gap: 9, flexWrap: 'wrap' }}>
+                    <button type="button" disabled={saving} onClick={() => registerAdjustment('sold')} style={{ ...buttonBase, background: '#8958c7', borderColor: '#8958c7', color: '#fff' }}><CheckCircle2 size={16} /> Registrar vendidos</button>
+                    <button type="button" disabled={saving} onClick={() => registerAdjustment('returned')} style={buttonBase}><RotateCcw size={16} /> Registrar devolvidos</button>
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
+
+          <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', gap: 14 }}>
+            <form onSubmit={registerPayment} style={{ ...panelStyle, display: 'grid', gap: 12, alignContent: 'start' }}>
+              <div><h2 style={{ margin: 0, fontSize: 18 }}>Registrar pagamento</h2><p style={{ margin: '4px 0 0', color: '#b5a5c8', fontSize: 12 }}>O pagamento abate o saldo geral do lojista, não uma remessa específica.</p></div>
+              <Field label="Valor recebido"><input type="number" min="0.01" max={Math.max(0, outstanding)} step="0.01" value={paymentAmount} onChange={event => setPaymentAmount(event.target.value)} placeholder="0,00" style={baseInput} required /></Field>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <Field label="Forma de pagamento"><select value={paymentMethod} onChange={event => setPaymentMethod(event.target.value)} style={baseInput}>{PAYMENT_METHODS.map(method => <option key={method.value} value={method.value}>{method.label}</option>)}</select></Field>
+                <Field label="Data"><input type="date" value={paymentDate} onChange={event => setPaymentDate(event.target.value)} style={baseInput} required /></Field>
+              </div>
+              <Field label="Observação (opcional)"><input value={paymentNotes} onChange={event => setPaymentNotes(event.target.value)} placeholder="Ex.: acerto semanal" style={baseInput} /></Field>
+              <button type="submit" disabled={saving || outstanding <= 0} style={{ ...buttonBase, background: '#8958c7', borderColor: '#8958c7', color: '#fff', opacity: saving || outstanding <= 0 ? .55 : 1 }}><Wallet size={16} /> {saving ? 'Salvando...' : 'Salvar pagamento'}</button>
+            </form>
+
+            <div style={{ ...panelStyle, display: 'grid', gap: 10 }}>
+              <div><h2 style={{ margin: 0, fontSize: 18 }}>Histórico de pagamentos</h2><p style={{ margin: '4px 0 0', color: '#b5a5c8', fontSize: 12 }}>Todos os pagamentos registrados para este lojista.</p></div>
+              {!partnerPayments.length ? <div style={{ color: '#8f7da4', fontSize: 13, padding: '12px 0' }}>Nenhum pagamento registrado.</div> : partnerPayments.map(payment => (
+                <div key={payment.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, borderBottom: '1px solid #352747', paddingBottom: 9 }}>
+                  <div><strong style={{ fontSize: 13 }}>{money(payment.amount)}</strong><div style={{ color: '#a996bd', fontSize: 11 }}>{dateLabel(payment.payment_date)} · {PAYMENT_METHODS.find(method => method.value === payment.payment_method)?.label || payment.payment_method}</div>{payment.notes && <div style={{ color: '#8f7da4', fontSize: 11 }}>{payment.notes}</div>}</div>
+                  <CheckCircle2 size={17} color="#8ed6ad" />
+                </div>
+              ))}
+            </div>
+          </section>
+        </>
+      )}
+
+      {showCreate && (
+        <div role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !saving) setShowCreate(false); }} style={{ position: 'fixed', inset: 0, zIndex: 1000, background: '#05030acc', display: 'grid', placeItems: 'center', padding: 16 }}>
+          <form onSubmit={createShipment} style={{ width: 'min(760px, 100%)', maxHeight: '90vh', overflow: 'auto', background: '#1a1424', border: '1px solid #49365f', borderRadius: 18, padding: 20, display: 'grid', gap: 14, boxShadow: '0 24px 80px #0009' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}><div><div style={{ color: '#bd94ff', fontSize: 11, fontWeight: 800, letterSpacing: '.1em' }}>NOVA REMESSA</div><h2 style={{ margin: '5px 0 0' }}>Enviar produtos em consignação</h2><p style={{ margin: '4px 0 0', color: '#b5a5c8', fontSize: 12 }}>A confirmação registra a saída do estoque e abre a remessa.</p></div><button type="button" disabled={saving} onClick={() => setShowCreate(false)} style={{ ...buttonBase, padding: 8 }}><X size={17} /></button></div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <Field label="Loja"><select value={partnerId} onChange={event => setPartnerId(event.target.value)} style={baseInput} required>{partners.map(partner => <option key={partner.id} value={partner.id}>{partner.name}</option>)}</select></Field>
+              <Field label="Data da remessa"><input type="date" value={shipmentDate} onChange={event => setShipmentDate(event.target.value)} style={baseInput} required /></Field>
+            </div>
+            <Field label="Observação"><input value={shipmentNotes} onChange={event => setShipmentNotes(event.target.value)} placeholder="Ex.: entrega de reposição" style={baseInput} /></Field>
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,2fr) 100px 130px auto', gap: 9, alignItems: 'end' }}>
+              <Field label="Produto / variação"><select value={selectedVariantId} onChange={event => setSelectedVariantId(event.target.value)} style={baseInput}><option value="">Selecione...</option>{variants.map(variant => <option key={variant.id} value={variant.id}>{variantLabel(variant)} · Estoque: {quantity(variant.stock_quantity)}</option>)}</select></Field>
+              <Field label="Quantidade"><input type="number" min="1" step="1" value={newQuantity} onChange={event => setNewQuantity(event.target.value)} style={baseInput} /></Field>
+              <Field label="Preço acordado"><input type="number" min="0" step="0.01" value={newPrice} onChange={event => setNewPrice(event.target.value)} style={baseInput} /></Field>
+              <button type="button" onClick={addDraftItem} style={{ ...buttonBase, height: 42, background: '#352747' }}><Plus size={16} /> Adicionar</button>
+            </div>
+            <div style={{ border: '1px solid #352747', borderRadius: 12, overflow: 'hidden' }}>
+              <div style={{ padding: 11, background: '#110d19', fontWeight: 750, fontSize: 13 }}>Itens da remessa ({draftItems.length})</div>
+              {!draftItems.length ? <div style={{ padding: 18, color: '#8f7da4', textAlign: 'center', fontSize: 13 }}>Adicione os produtos que serão enviados.</div> : draftItems.map(row => (
+                <div key={row.variant_id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 65px 100px 34px', gap: 8, alignItems: 'center', padding: 10, borderTop: '1px solid #352747' }}>
+                  <div style={{ minWidth: 0, fontSize: 12 }}><strong>{row.variant.products?.name || 'Produto'}</strong><div style={{ color: '#a996bd' }}>{[row.variant.sku, row.variant.finish, row.variant.size, row.variant.style].filter(Boolean).join(' · ')}</div></div>
+                  <div style={{ fontSize: 12 }}>x {quantity(row.quantity)}</div>
+                  <div style={{ fontSize: 12 }}>{money(row.agreed_unit_price)}</div>
+                  <button type="button" onClick={() => setDraftItems(current => current.filter(item => item.variant_id !== row.variant_id))} style={{ background: 'transparent', color: '#e59b9b', border: 0, cursor: 'pointer' }}><Trash2 size={16} /></button>
+                </div>
+              ))}
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+              <div style={{ color: '#b5a5c8', fontSize: 12 }}>Total previsto: <strong style={{ color: '#f4eaff' }}>{money(draftItems.reduce((sum, row) => sum + row.quantity * row.agreed_unit_price, 0))}</strong></div>
+              <div style={{ display: 'flex', gap: 9 }}><button type="button" disabled={saving} onClick={() => setShowCreate(false)} style={buttonBase}>Cancelar</button><button type="submit" disabled={saving || !draftItems.length} style={{ ...buttonBase, background: '#8958c7', borderColor: '#8958c7', color: '#fff' }}><Send size={16} /> {saving ? 'Confirmando...' : 'Confirmar remessa'}</button></div>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}
