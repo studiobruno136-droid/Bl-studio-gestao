@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import Sales from './Sales';
 import Consignment from './Consignment';
+import Finance from './Finance';
 import {
   Activity, ArrowDownToLine, ArrowLeftRight, Boxes, BriefcaseBusiness, ChartNoAxesCombined,
   Check, ChevronDown, CircleDollarSign, ClipboardList, Cloud, Factory, FileText, LayoutDashboard,
@@ -277,6 +278,8 @@ function App() {
             <Sales notify={notify} />
           ) : page === 'consignment' ? (
             <Consignment notify={notify} />
+          ) : page === 'finance' ? (
+            <Finance notify={notify} />
           ) : page === 'settings' ? (
             <Settings />
           ) : (
