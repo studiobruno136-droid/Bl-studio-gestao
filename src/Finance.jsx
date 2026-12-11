@@ -344,7 +344,66 @@ const [filter, setFilter] = useState('all');
 
     setModal('fee');
   };
+const deleteFeeSetting = async (setting) => {
+  if (!userId) {
+    notify('Usuário não identificado.');
+    return;
+  }
 
+  const confirmed = window.confirm(
+    `Deseja realmente excluir a taxa "${setting.card_brand}"? Essa ação não poderá ser desfeita.`
+  );
+
+  if (!confirmed) return;
+
+  setBusy(true);
+
+  const { error } = await supabase
+    .from('payment_fee_settings')
+    .delete()
+    .eq('id', setting.id)
+    .eq('user_id', userId);
+
+  setBusy(false);
+
+  if (error) {
+    notify('Não foi possível excluir a taxa: ' + error.message);
+    return;
+  }
+
+  setPaymentFeeSettings(current =>
+    current.filter(item => item.id !== setting.id)
+  );
+
+  notify('Taxa excluída com sucesso.');
+};
+
+const updateFeeSetting = async (setting, changes) => {
+  if (!userId) return;
+
+  setBusy(true);
+
+  const { data, error } = await supabase
+    .from('payment_fee_settings')
+    .update({ ...changes, updated_at: new Date().toISOString() })
+    .eq('id', setting.id)
+    .eq('user_id', userId)
+    .select('id,provider,payment_channel,card_brand,payment_method,fee_rate,is_active')
+    .single();
+
+  setBusy(false);
+
+  if (error) {
+    notify('Não foi possível atualizar a taxa: ' + error.message);
+    return;
+  }
+
+  setPaymentFeeSettings(current =>
+    current.map(item => item.id === setting.id ? data : item)
+  );
+
+  notify('Configuração de taxa atualizada.');
+};
   const saveFeeSetting = async event => {
     event.preventDefault();
 
@@ -610,6 +669,7 @@ const [filter, setFilter] = useState('all');
       {tab === 'accounts' && <section className="finance-panel"><div className="finance-toolbar"><div><h3>Contas financeiras</h3><p className="finance-muted">Contas separadas por origem do dinheiro.</p></div><div className="finance-actions"><button className="finance-btn" onClick={() => openEntry('opening_balance')}><Plus size={15}/> Informar saldo inicial</button><button className="finance-btn" onClick={() => { setTransferForm({ from_account_id: accounts[0]?.id || '', to_account_id: accounts[1]?.id || '', amount: '', transfer_date: today(), notes: '' }); setModal('transfer'); }}><ArrowLeftRight size={15}/> Transferir entre contas</button></div></div><div className="finance-account-list">{accounts.map(account => <div className="finance-account" key={account.id}><div><b>{account.name}</b><small>{account.account_type}</small></div><strong>{money(accountBalances[account.id] || 0)}</strong></div>)}</div><p className="finance-note">O saldo inicial é um registro de abertura, não uma receita. Os saldos de cartões representam o valor líquido a receber da operadora. As taxas são calculadas a partir dos pagamentos e aparecem como despesas automaticamente. Quando houver repasse, transfira o valor líquido da conta de cartão para Banco ou PIX.</p></section>}
 
       
+
 {tab === 'fees' && <section className="finance-panel">
   <div className="finance-toolbar">
     <div>
@@ -618,11 +678,16 @@ const [filter, setFilter] = useState('all');
         Gerencie provedores, bandeiras, modalidades, canais e percentuais.
       </p>
     </div>
+
     <div className="finance-actions">
       <button className="finance-btn" onClick={load} disabled={busy}>
         <RefreshCw size={15}/> Atualizar
       </button>
-      <button className="finance-btn primary" onClick={() => openFeeEditor(null)} disabled={busy}>
+      <button
+        className="finance-btn primary"
+        onClick={() => openFeeEditor(null)}
+        disabled={busy}
+      >
         <Plus size={15}/> Nova taxa
       </button>
     </div>
@@ -630,7 +695,8 @@ const [filter, setFilter] = useState('all');
 
   {feeSettingsError && (
     <div className="finance-alert">
-      <AlertCircle size={17}/> Não foi possível carregar as configurações: {feeSettingsError}
+      <AlertCircle size={17}/>
+      Não foi possível carregar as configurações: {feeSettingsError}
     </div>
   )}
 
@@ -684,6 +750,7 @@ const [filter, setFilter] = useState('all');
                   >
                     Editar
                   </button>
+
                   <button
                     className="finance-btn"
                     disabled={busy}
@@ -692,6 +759,16 @@ const [filter, setFilter] = useState('all');
                     })}
                   >
                     {setting.is_active ? 'Desativar' : 'Ativar'}
+                  </button>
+
+                  <button
+                    type="button"
+                    className="finance-btn"
+                    disabled={busy}
+                    style={{ color: '#f87171', borderColor: '#dc2626' }}
+                    onClick={() => deleteFeeSetting(setting)}
+                  >
+                    Excluir
                   </button>
                 </div>
               </td>
