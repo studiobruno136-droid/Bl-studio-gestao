@@ -559,19 +559,14 @@ export default function Consignment({ notify = () => {} }) {
                   const selected = selectedShipmentId === shipment.id;
                   const remainingQty = shipment.consignment_items.reduce((sum, item) => sum + item.quantity_available, 0);
                   return (
-                    <button key={shipment.id} type="button" onClick={() => { setSelectedShipmentId(selected ? '' : shipment.id); setAdjustments({}); setError(''); }}
-                      style={{ textAlign: 'left', display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto auto', gap: 12, alignItems: 'center', padding: 13, borderRadius: 12, border: `1px solid ${selected ? '#8958c7' : '#352747'}`, background: selected ? '#2a1d3a' : '#110d19', color: '#f4eaff', cursor: 'pointer' }}>
-                      <span style={{ minWidth: 0 }}><strong>Remessa #{shipment.shipment_number}</strong><span style={{ display: 'block', color: '#a996bd', fontSize: 12, marginTop: 3 }}>{dateLabel(shipment.shipment_date)} · {shipment.consignment_items.length} item(ns)</span></span>
-                      <span style={{ textAlign: 'right', fontSize: 12, color: '#cdbbe2' }}>{quantity(remainingQty)} com a loja</span>
-                      <span style={{ display: 'flex', alignItems: 'center', gap: 7 }}><Status status={shipment.status} /><ChevronDown size={16} style={{ transform: selected ? 'rotate(180deg)' : 'none' }} /></span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-
-          {selectedShipment && (
+                    <div key={shipment.id} style={{ display: 'grid', gap: 9 }}>
+                      <button type="button" onClick={() => { setSelectedShipmentId(selected ? '' : shipment.id); setAdjustments({}); setError(''); }}
+                        style={{ textAlign: 'left', display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto auto', gap: 12, alignItems: 'center', padding: 13, borderRadius: 12, border: `1px solid ${selected ? '#8958c7' : '#352747'}`, background: selected ? '#2a1d3a' : '#110d19', color: '#f4eaff', cursor: 'pointer' }}>
+                        <span style={{ minWidth: 0 }}><strong>Remessa #{shipment.shipment_number}</strong><span style={{ display: 'block', color: '#a996bd', fontSize: 12, marginTop: 3 }}>{dateLabel(shipment.shipment_date)} · {shipment.consignment_items.length} item(ns)</span></span>
+                        <span style={{ textAlign: 'right', fontSize: 12, color: '#cdbbe2' }}>{quantity(remainingQty)} com a loja</span>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: 7 }}><Status status={shipment.status} /><ChevronDown size={16} style={{ transform: selected ? 'rotate(180deg)' : 'none' }} /></span>
+                      </button>
+                      {selected && selectedShipment && selectedShipment.id === shipment.id && (
             <section style={{ ...panelStyle, display: 'grid', gap: 14 }}>
               <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
                 <div><div style={{ color: '#bd94ff', fontSize: 11, fontWeight: 800, letterSpacing: '.1em' }}>DETALHES DA REMESSA</div><h2 style={{ margin: '5px 0' }}>Remessa #{selectedShipment.shipment_number}</h2><div style={{ color: '#b5a5c8', fontSize: 13 }}>Data: {dateLabel(selectedShipment.shipment_date)} · <Status status={selectedShipment.status} /></div>{selectedShipment.notes && <p style={{ color: '#a996bd', margin: '8px 0 0', fontSize: 13 }}>{selectedShipment.notes}</p>}</div>
@@ -616,7 +611,14 @@ export default function Consignment({ notify = () => {} }) {
                 </div>
               )}
             </section>
-          )}
+          
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
 
           <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', gap: 14 }}>
             <form onSubmit={registerPayment} style={{ ...panelStyle, display: 'grid', gap: 12, alignContent: 'start' }}>
