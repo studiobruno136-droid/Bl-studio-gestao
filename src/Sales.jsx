@@ -203,6 +203,37 @@ export default function Sales() {
     { id: 1, method: 'cash', amount: '' }
   ]);
 
+  const [paymentFeeSettings, setPaymentFeeSettings] = useState([]);
+  const [paymentFeeSettingsError, setPaymentFeeSettingsError] = useState('');
+  const [loadingPaymentFees, setLoadingPaymentFees] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    async function loadPaymentFeeSettings() {
+      setLoadingPaymentFees(true);
+      setPaymentFeeSettingsError('');
+      try {
+        const { data: userResult, error: userError } = await supabase.auth.getUser();
+        if (userError) throw userError;
+        if (!userResult?.user) throw new Error('Usuário não autenticado.');
+        const { data, error } = await supabase
+          .from('payment_fee_settings')
+          .select('payment_channel, card_brand, payment_method, fee_rate, is_active')
+          .eq('user_id', userResult.user.id)
+          .eq('is_active', true);
+        if (error) throw error;
+        if (active) setPaymentFeeSettings(data || []);
+      } catch (error) {
+        console.error('Erro ao carregar taxas de pagamento:', error);
+        if (active) setPaymentFeeSettingsError('Não foi possível carregar as taxas de pagamento. Confira as configurações no Financeiro.');
+      } finally {
+        if (active) setLoadingPaymentFees(false);
+      }
+    }
+    loadPaymentFeeSettings();
+    return () => { active = false; };
+  }, []);
+
   const [savingSale, setSavingSale] = useState(false);
   const [saleMessage, setSaleMessage] = useState('');
   const [saleError, setSaleError] = useState('');
@@ -1343,6 +1374,27 @@ export default function Sales() {
   const discountValue = Math.max(0, Math.min(parseMoney(discount), subtotal));
   const total = Math.max(0, subtotal - discountValue);
 
+  function getPaymentFee(payment) {
+    let paymentChannel = null;
+    let cardBrand = null;
+    let feeMethod = null;
+    if (payment.method === 'payment_link') {
+      paymentChannel = 'payment_link';
+      cardBrand = 'Link de pagamento';
+      feeMethod = 'payment_link';
+    } else if (payment.method === 'debit_card' || payment.method === 'credit_card') {
+      paymentChannel = 'infinite_tap';
+      cardBrand = payment.card_brand;
+      feeMethod = payment.method;
+    }
+    if (!paymentChannel || !cardBrand || !feeMethod) return null;
+    return paymentFeeSettings.find(item =>
+      item.payment_channel === paymentChannel &&
+      item.card_brand === cardBrand &&
+      item.payment_method === feeMethod
+    ) || null;
+  }
+
   // Calcula quanto cada pagamento cobre da venda.
   // Dinheiro pode exceder o saldo e gerar troco.
   // Outros métodos não podem ultrapassar o saldo restante.
@@ -1503,6 +1555,16 @@ export default function Sales() {
       return;
     }
 
+    if (payments.some(payment => ['debit_card', 'credit_card'].includes(payment.method) && !payment.card_brand)) {
+      setSaleError('Selecione a bandeira de cada pagamento com cartão.');
+      return;
+    }
+
+    if (payments.some(payment => ['debit_card', 'credit_card', 'payment_link'].includes(payment.method) && !getPaymentFee(payment))) {
+      setSaleError('Não há uma taxa ativa cadastrada para uma das formas de pagamento selecionadas. Confira Financeiro → Taxas de pagamento.');
+      return;
+    }
+
     if (remaining > 0.009) {
       setSaleError(
         `Ainda falta receber ${formatCurrency(remaining)} para finalizar a venda.`
@@ -1555,7 +1617,7 @@ export default function Sales() {
         unit_cost_snapshot: Number(
           item.itp_unit_cost ?? item.unit_cost ?? 0
         ),
-       
+        line_total: item.unit_price * item.quantity
       }));
 
       const { error: itemsError } = await supabase
@@ -1571,6 +1633,15 @@ export default function Sales() {
           sale_id: saleId,
           payment_method: payment.method,
           amount: Number(payment.applied.toFixed(2)),
+          card_brand: payment.method === 'payment_link'
+            ? 'Link de pagamento'
+            : (['debit_card', 'credit_card'].includes(payment.method) ? payment.card_brand : null),
+          payment_channel: payment.method === 'payment_link'
+            ? 'payment_link'
+            : (['debit_card', 'credit_card'].includes(payment.method) ? 'infinite_tap' : null),
+          fee_rate: getPaymentFee(payment) ? Number(getPaymentFee(payment).fee_rate) : 0,
+          fee_amount: Number((payment.applied * (getPaymentFee(payment) ? Number(getPaymentFee(payment).fee_rate) : 0) / 100).toFixed(2)),
+          net_amount: Number((payment.applied - (payment.applied * (getPaymentFee(payment) ? Number(getPaymentFee(payment).fee_rate) : 0) / 100)).toFixed(2)),
           notes: payment.method === 'cash' && payment.change > 0
             ? `Recebido: ${formatCurrency(payment.received)}; Troco: ${formatCurrency(payment.change)}`
             : null
@@ -2775,6 +2846,8 @@ export default function Sales() {
                     Informe quanto recebeu em cada forma de pagamento. O sistema calcula o troco automaticamente para dinheiro.
                   </p>
 
+                  {paymentFeeSettingsError && <p className="sales-error">{paymentFeeSettingsError}</p>}
+
                   {payments.map(payment => (
                     <div className="sales-pdv-payment-row" key={payment.id}>
                       <select
@@ -2786,7 +2859,21 @@ export default function Sales() {
                             {method.label}
                           </option>
                         ))}
+                        <option value="payment_link">Link de pagamento</option>
                       </select>
+
+                      {['debit_card', 'credit_card'].includes(payment.method) && (
+                        <select
+                          value={payment.card_brand || ''}
+                          onChange={e => updatePayment(payment.id, 'card_brand', e.target.value)}
+                          aria-label="Bandeira do cartão"
+                        >
+                          <option value="">Selecione a bandeira</option>
+                          <option value="Visa/Mastercard">Visa / Mastercard</option>
+                          <option value="Elo">Elo</option>
+                          <option value="AmEx">AmEx</option>
+                        </select>
+                      )}
 
                       <input
                         type="number"
@@ -2796,6 +2883,15 @@ export default function Sales() {
                         value={payment.amount}
                         onChange={e => updatePayment(payment.id, 'amount', e.target.value)}
                       />
+                      {['debit_card', 'credit_card', 'payment_link'].includes(payment.method) && (
+                        <small style={{ gridColumn: '1 / -1', display: 'block' }}>
+                          {loadingPaymentFees
+                            ? 'Carregando taxa...'
+                            : getPaymentFee(payment)
+                              ? `Taxa: ${Number(getPaymentFee(payment).fee_rate).toFixed(2).replace('.', ',')}% · Desconto estimado: ${formatCurrency((Math.max(0, parseMoney(payment.amount)) * Number(getPaymentFee(payment).fee_rate) / 100))}`
+                              : 'Taxa não cadastrada para esta combinação.'}
+                        </small>
+                      )}
 
                       {payments.length > 1 && (
                         <button
