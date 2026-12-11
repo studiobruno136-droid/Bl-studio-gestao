@@ -1603,19 +1603,17 @@ export default function Sales() {
       saleId = sale.id;
 
       // 2. Insere os itens com os dados e custos registrados no momento.
-      const saleItems = cart.map(item => ({
-        sale_id: saleId,
-        variant_id: item.id,
-        product_name_snapshot: item.products?.name || 'Produto',
-        variant_description_snapshot: getVariantDescription(item),
-        quantity: item.quantity,
-        unit_price: item.unit_price,
-        unit_cost_snapshot: Number(
-          item.itp_unit_cost ?? item.unit_cost ?? 0
-        ),
-        line_total: item.unit_price * item.quantity
-      }));
-
+     const saleItems = cart.map(item => ({
+  sale_id: saleId,
+  variant_id: item.id,
+  product_name_snapshot: item.products?.name || 'Produto',
+  variant_description_snapshot: getVariantDescription(item),
+  quantity: item.quantity,
+  unit_price: item.unit_price,
+  unit_cost_snapshot: Number(
+    item.itp_unit_cost ?? item.unit_cost ?? 0
+  )
+}));
       const { error: itemsError } = await supabase
         .from('sale_items')
         .insert(saleItems);
