@@ -500,6 +500,45 @@ export default function Consignment({ notify = () => {} }) {
     }
   }
 
+  async function registerOverviewReturn(item, requestedQuantity) {
+    if (saving) return;
+    const qty = requestedQuantity === 'all'
+      ? Number(item?.available || 0)
+      : Number(requestedQuantity);
+
+    if (!item?.id || !Number.isInteger(qty) || qty <= 0 || qty > Number(item.available || 0)) {
+      setError('A quantidade de reentrada é inválida ou supera o saldo que está na loja.');
+      return;
+    }
+
+    setSaving(true);
+    setError('');
+    setMessage('');
+    try {
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!authData?.user?.id) throw new Error('Sua sessão expirou. Entre novamente no sistema.');
+
+      const { error: insertError } = await supabase.from('consignment_returns').insert({
+        user_id: authData.user.id,
+        consignment_item_id: item.id,
+        quantity_returned: qty,
+        return_date: localDate(),
+        notes: `Reentrada registrada pela visão geral (${quantity(qty)} unidade(s))`
+      });
+      if (insertError) throw insertError;
+
+      setMessage(`Reentrada de ${quantity(qty)} unidade(s) de ${item.productName} — ${item.partnerName} registrada. O estoque foi atualizado automaticamente.`);
+      await loadData(true);
+      notify(`Reentrada de ${quantity(qty)} unidade(s) registrada com sucesso.`);
+    } catch (returnError) {
+      console.error('Erro ao registrar reentrada pela visão geral:', returnError);
+      setError(returnError.message || 'Não foi possível registrar a reentrada.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function registerPayment(event) {
     event.preventDefault();
     const amount = parseAmount(paymentAmount);
@@ -623,7 +662,7 @@ export default function Consignment({ notify = () => {} }) {
               <table style={{ width: '100%', minWidth: 850, borderCollapse: 'collapse', fontSize: 12 }}>
                 <thead>
                   <tr style={{ background: '#110d19', color: '#cdbbe2', textAlign: 'left' }}>
-                    {['Quadro / variação', 'Loja parceira', 'Remessa', 'Enviado', 'Vendido', 'Devolvido', 'Ainda na loja'].map(label => (
+                    {['Quadro / variação', 'Loja parceira', 'Remessa', 'Enviado', 'Vendido', 'Devolvido', 'Ainda na loja', 'Reentrada no estoque'].map(label => (
                       <th key={label} style={{ padding: '12px 10px', borderBottom: '1px solid #352747', whiteSpace: 'nowrap' }}>{label}</th>
                     ))}
                   </tr>
@@ -641,13 +680,20 @@ export default function Consignment({ notify = () => {} }) {
                       <td style={{ padding: '11px 10px' }}>{quantity(item.sold)}</td>
                       <td style={{ padding: '11px 10px' }}>{quantity(item.returned)}</td>
                       <td style={{ padding: '11px 10px', color: '#bd94ff', fontWeight: 800 }}>{quantity(item.available)}</td>
+                      <td style={{ padding: '9px 10px' }}>
+                        <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', minWidth: 205 }}>
+                          <button type="button" disabled={saving || item.available < 1} onClick={() => registerOverviewReturn(item, 1)} title="Registrar devolução de uma unidade" style={{ ...buttonBase, padding: '7px 9px', fontSize: 11, background: '#241a32' }}>1 unidade</button>
+                          <button type="button" disabled={saving || item.available < 2} onClick={() => registerOverviewReturn(item, 2)} title="Registrar devolução de duas unidades" style={{ ...buttonBase, padding: '7px 9px', fontSize: 11, background: '#241a32', opacity: item.available < 2 ? .45 : 1 }}>2 unidades</button>
+                          <button type="button" disabled={saving || item.available < 1} onClick={() => registerOverviewReturn(item, 'all')} title="Devolver todas as unidades que ainda estão nesta loja" style={{ ...buttonBase, padding: '7px 9px', fontSize: 11, background: '#244d36', borderColor: '#4b8b69', color: '#b9f1cd' }}>Total</button>
+                        </div>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           )}
-          <p style={{ margin: 0, color: '#8f7da4', fontSize: 11 }}>As quantidades são calculadas pelas remessas, vendas e devoluções registradas. Esta tela é apenas uma consulta e não altera o estoque.</p>
+          <p style={{ margin: 0, color: '#8f7da4', fontSize: 11 }}>As quantidades são calculadas pelas remessas, vendas e devoluções registradas. Use os botões de reentrada para registrar a devolução de 1 unidade, 2 unidades ou todo o saldo daquele quadro na loja. O estoque é atualizado pelo registro de devolução.</p>
         </section>
       ) : !partners.length ? (
         <div style={panelStyle}><Store size={25} color="#bd94ff" /><h3>Nenhum lojista cadastrado</h3><p style={{ color: '#b5a5c8' }}>Cadastre um cliente do tipo empresarial no módulo Clientes para iniciar uma consignação.</p></div>
