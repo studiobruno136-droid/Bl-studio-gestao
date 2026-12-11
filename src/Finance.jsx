@@ -84,7 +84,18 @@ function Finance({ notify = () => {} }) {
     from_account_id: '', to_account_id: '', amount: '', transfer_date: today(), notes: ''
   });
   const [categoryForm, setCategoryForm] = useState({ name: '', entry_type: 'expense' });
-  const [filter, setFilter] = useState('all');
+
+const [feeForm, setFeeForm] = useState({
+  provider: 'InfinitePay',
+  payment_channel: 'infinite_tap',
+  card_brand: 'Visa/Mastercard',
+  payment_method: 'debit_card',
+  fee_rate: '1.37',
+  is_active: true
+});
+
+const [editingFeeId, setEditingFeeId] = useState(null);
+const [filter, setFilter] = useState('all');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -308,33 +319,139 @@ function Finance({ notify = () => {} }) {
     filter === 'all' || item.type === filter
   ), [transactions, filter]);
 
-  const updateFeeSetting = async (setting, changes) => {
-    if (!userId || !setting?.id) return;
-    setBusy(true);
-    const payload = { ...changes, updated_at: new Date().toISOString() };
-    if (payload.fee_rate !== undefined) {
-      const rate = Number(payload.fee_rate);
-      if (!Number.isFinite(rate) || rate < 0 || rate > 100) {
-        notify('Informe uma taxa entre 0 e 100%.');
-        setBusy(false);
-        return;
-      }
-      payload.fee_rate = rate;
+    const openFeeEditor = setting => {
+    if (setting) {
+      setEditingFeeId(setting.id);
+      setFeeForm({
+        provider: setting.provider || 'InfinitePay',
+        payment_channel: setting.payment_channel || 'infinite_tap',
+        card_brand: setting.card_brand || '',
+        payment_method: setting.payment_method || 'debit_card',
+        fee_rate: String(setting.fee_rate ?? ''),
+        is_active: Boolean(setting.is_active)
+      });
+    } else {
+      setEditingFeeId(null);
+      setFeeForm({
+        provider: 'InfinitePay',
+        payment_channel: 'infinite_tap',
+        card_brand: 'Visa/Mastercard',
+        payment_method: 'debit_card',
+        fee_rate: '1.37',
+        is_active: true
+      });
     }
-    const { data, error } = await supabase
-      .from('payment_fee_settings')
-      .update(payload)
-      .eq('id', setting.id)
-      .eq('user_id', userId)
-      .select('id,provider,payment_channel,card_brand,payment_method,fee_rate,is_active')
-      .single();
-    setBusy(false);
-    if (error) {
-      notify('Não foi possível atualizar a taxa: ' + error.message);
+
+    setModal('fee');
+  };
+
+  const saveFeeSetting = async event => {
+    event.preventDefault();
+
+    const provider = feeForm.provider.trim();
+    const cardBrand = feeForm.card_brand.trim();
+    const rate = Number(String(feeForm.fee_rate).replace(',', '.'));
+
+    if (!provider || !cardBrand) {
+      notify('Preencha o provedor e o nome da bandeira.');
       return;
     }
-    setPaymentFeeSettings(current => current.map(item => item.id === setting.id ? data : item));
-    notify('Configuração de taxa atualizada. As vendas anteriores não serão alteradas.');
+
+    if (!Number.isFinite(rate) || rate < 0 || rate > 100) {
+      notify('Informe uma taxa válida entre 0 e 100%.');
+      return;
+    }
+
+    if (
+      feeForm.payment_channel === 'payment_link' &&
+      feeForm.payment_method !== 'payment_link'
+    ) {
+      notify('O canal Link de pagamento precisa usar a modalidade Link.');
+      return;
+    }
+
+    if (
+      feeForm.payment_channel === 'infinite_tap' &&
+      !['debit_card', 'credit_card'].includes(feeForm.payment_method)
+    ) {
+      notify('No InfiniteTap, selecione Débito ou Crédito.');
+      return;
+    }
+
+    const duplicate = paymentFeeSettings.find(item =>
+      item.id !== editingFeeId &&
+      item.provider === provider &&
+      item.payment_channel === feeForm.payment_channel &&
+      item.card_brand.trim().toLowerCase() === cardBrand.toLowerCase() &&
+      item.payment_method === feeForm.payment_method
+    );
+
+    if (duplicate) {
+      notify('Já existe uma configuração com esse provedor, canal, bandeira e modalidade.');
+      return;
+    }
+
+    const payload = {
+      provider,
+      payment_channel: feeForm.payment_channel,
+      card_brand: cardBrand,
+      payment_method: feeForm.payment_method,
+      fee_rate: rate,
+      is_active: Boolean(feeForm.is_active),
+      updated_at: new Date().toISOString()
+    };
+
+    setBusy(true);
+
+    let result;
+
+    if (editingFeeId) {
+      result = await supabase
+        .from('payment_fee_settings')
+        .update(payload)
+        .eq('id', editingFeeId)
+        .eq('user_id', userId)
+        .select('id,provider,payment_channel,card_brand,payment_method,fee_rate,is_active')
+        .single();
+    } else {
+      result = await supabase
+        .from('payment_fee_settings')
+        .insert({
+          ...payload,
+          user_id: userId
+        })
+        .select('id,provider,payment_channel,card_brand,payment_method,fee_rate,is_active')
+        .single();
+    }
+
+    setBusy(false);
+
+    if (result.error) {
+      notify(
+        'Não foi possível salvar a configuração: ' +
+        result.error.message
+      );
+      return;
+    }
+
+    if (editingFeeId) {
+      setPaymentFeeSettings(current =>
+        current.map(item =>
+          item.id === editingFeeId ? result.data : item
+        )
+      );
+    } else {
+      setPaymentFeeSettings(current => [...current, result.data]);
+    }
+
+    setModal('');
+    setEditingFeeId(null);
+
+    notify(
+      editingFeeId
+        ? 'Taxa atualizada. As vendas anteriores foram preservadas.'
+        : 'Nova taxa cadastrada com sucesso.'
+    );
   };
 
   const saveEntry = async event => {
@@ -492,31 +609,258 @@ function Finance({ notify = () => {} }) {
 
       {tab === 'accounts' && <section className="finance-panel"><div className="finance-toolbar"><div><h3>Contas financeiras</h3><p className="finance-muted">Contas separadas por origem do dinheiro.</p></div><div className="finance-actions"><button className="finance-btn" onClick={() => openEntry('opening_balance')}><Plus size={15}/> Informar saldo inicial</button><button className="finance-btn" onClick={() => { setTransferForm({ from_account_id: accounts[0]?.id || '', to_account_id: accounts[1]?.id || '', amount: '', transfer_date: today(), notes: '' }); setModal('transfer'); }}><ArrowLeftRight size={15}/> Transferir entre contas</button></div></div><div className="finance-account-list">{accounts.map(account => <div className="finance-account" key={account.id}><div><b>{account.name}</b><small>{account.account_type}</small></div><strong>{money(accountBalances[account.id] || 0)}</strong></div>)}</div><p className="finance-note">O saldo inicial é um registro de abertura, não uma receita. Os saldos de cartões representam o valor líquido a receber da operadora. As taxas são calculadas a partir dos pagamentos e aparecem como despesas automaticamente. Quando houver repasse, transfira o valor líquido da conta de cartão para Banco ou PIX.</p></section>}
 
-      {tab === 'fees' && <section className="finance-panel">
-        <div className="finance-toolbar">
-          <div><h3>Taxas de pagamento · InfinitePay</h3><p className="finance-muted">Edite os percentuais usados nas próximas vendas. Cada pagamento guarda uma cópia da taxa aplicada naquele momento.</p></div>
-          <button className="finance-btn" onClick={load} disabled={busy}><RefreshCw size={15}/> Atualizar</button>
-        </div>
-        {feeSettingsError && <div className="finance-alert"><AlertCircle size={17}/> Não foi possível carregar as configurações: {feeSettingsError}</div>}
-        {!feeSettingsError && paymentFeeSettings.length === 0 && <div className="finance-empty">Nenhuma taxa cadastrada.</div>}
-        {paymentFeeSettings.length > 0 && <div className="finance-table-wrap">
-          <table className="finance-table">
-            <thead><tr><th>Canal</th><th>Bandeira</th><th>Modalidade</th><th>Taxa (%)</th><th>Status</th><th>Ação</th></tr></thead>
-            <tbody>{paymentFeeSettings.map(setting => <tr key={setting.id}>
-              <td>{setting.payment_channel === 'payment_link' ? 'Link de pagamento' : 'InfiniteTap'}</td>
+      
+{tab === 'fees' && <section className="finance-panel">
+  <div className="finance-toolbar">
+    <div>
+      <h3>Taxas de pagamento · InfinitePay</h3>
+      <p className="finance-muted">
+        Gerencie provedores, bandeiras, modalidades, canais e percentuais.
+      </p>
+    </div>
+    <div className="finance-actions">
+      <button className="finance-btn" onClick={load} disabled={busy}>
+        <RefreshCw size={15}/> Atualizar
+      </button>
+      <button className="finance-btn primary" onClick={() => openFeeEditor(null)} disabled={busy}>
+        <Plus size={15}/> Nova taxa
+      </button>
+    </div>
+  </div>
+
+  {feeSettingsError && (
+    <div className="finance-alert">
+      <AlertCircle size={17}/> Não foi possível carregar as configurações: {feeSettingsError}
+    </div>
+  )}
+
+  {!feeSettingsError && paymentFeeSettings.length === 0 && (
+    <div className="finance-empty">Nenhuma taxa cadastrada.</div>
+  )}
+
+  {paymentFeeSettings.length > 0 && (
+    <div className="finance-table-wrap">
+      <table className="finance-table">
+        <thead>
+          <tr>
+            <th>Provedor</th>
+            <th>Canal</th>
+            <th>Bandeira</th>
+            <th>Modalidade</th>
+            <th>Taxa (%)</th>
+            <th>Status</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          {paymentFeeSettings.map(setting => (
+            <tr key={setting.id}>
+              <td>{setting.provider}</td>
+              <td>
+                {setting.payment_channel === 'payment_link'
+                  ? 'Link de pagamento'
+                  : 'InfiniteTap'}
+              </td>
               <td>{setting.card_brand}</td>
-              <td>{setting.payment_method === 'debit_card' ? 'Débito' : setting.payment_method === 'credit_card' ? 'Crédito' : 'Link'}</td>
-              <td><input className="finance-input" aria-label={`Taxa ${setting.card_brand}`} type="number" min="0" max="100" step="0.01" defaultValue={Number(setting.fee_rate).toFixed(2)} key={`${setting.id}-${setting.fee_rate}`} style={{ width: 105, padding: 7 }} onBlur={event => { const value = event.target.value; if (value !== '' && Number(value) !== Number(setting.fee_rate)) updateFeeSetting(setting, { fee_rate: value }); }}/></td>
-              <td><span className="finance-pill">{setting.is_active ? 'Ativa' : 'Inativa'}</span></td>
-              <td><button className="finance-btn" disabled={busy} onClick={() => updateFeeSetting(setting, { is_active: !setting.is_active })}>{setting.is_active ? 'Desativar' : 'Ativar'}</button></td>
-            </tr>)}</tbody>
-          </table>
-        </div>}
-        <div className="finance-alert" style={{ marginTop: 15 }}><AlertCircle size={17}/> Alterar ou desativar uma taxa afeta somente novas vendas. Pagamentos já registrados mantêm o percentual, o valor da taxa e o líquido gravados no histórico. AmEx débito não foi incluído porque a taxa não foi informada.</div>
-      </section>}
+              <td>
+                {setting.payment_method === 'debit_card'
+                  ? 'Débito'
+                  : setting.payment_method === 'credit_card'
+                    ? 'Crédito'
+                    : 'Link'}
+              </td>
+              <td>{Number(setting.fee_rate).toFixed(2)}%</td>
+              <td>
+                <span className="finance-pill">
+                  {setting.is_active ? 'Ativa' : 'Inativa'}
+                </span>
+              </td>
+              <td>
+                <div className="finance-actions">
+                  <button
+                    className="finance-btn"
+                    disabled={busy}
+                    onClick={() => openFeeEditor(setting)}
+                  >
+                    Editar
+                  </button>
+                  <button
+                    className="finance-btn"
+                    disabled={busy}
+                    onClick={() => updateFeeSetting(setting, {
+                      is_active: !setting.is_active
+                    })}
+                  >
+                    {setting.is_active ? 'Desativar' : 'Ativar'}
+                  </button>
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )}
+
+  <div className="finance-alert" style={{ marginTop: 15 }}>
+    <AlertCircle size={17}/>
+    As alterações afetam somente novas vendas. O histórico de taxas já aplicado
+    aos pagamentos permanece preservado. O PDV continua selecionando
+    automaticamente a maior taxa ativa da modalidade.
+  </div>
+</section>}
+
 
       {tab === 'categories' && <section className="finance-panel"><div className="finance-toolbar"><div><h3>Categorias</h3><p className="finance-muted">Organize receitas e despesas manuais.</p></div><button className="finance-btn primary" onClick={() => setModal('category')}><Plus size={15}/> Nova categoria</button></div><div className="finance-table-wrap"><table className="finance-table"><thead><tr><th>Categoria</th><th>Tipo</th></tr></thead><tbody>{categories.map(item => <tr key={item.id}><td><Tag size={14} style={{ verticalAlign: 'middle', marginRight: 7 }}/>{item.name}</td><td><span className="finance-pill">{item.entry_type === 'income' ? 'Receita' : 'Despesa'}</span></td></tr>)}</tbody></table></div></section>}
 
+      
+{modal === 'fee' && (
+  <div
+    className="finance-modal-bg"
+    onMouseDown={e => {
+      if (e.target === e.currentTarget) setModal('');
+    }}
+  >
+    <div className="finance-modal">
+      <div className="finance-modal-head">
+        <h3>{editingFeeId ? 'Editar taxa de pagamento' : 'Nova taxa de pagamento'}</h3>
+        <button type="button" onClick={() => setModal('')}>
+          <X size={19}/>
+        </button>
+      </div>
+
+      <form className="finance-modal-body" onSubmit={saveFeeSetting}>
+        <div className="finance-form-grid">
+          <label className="finance-label finance-span-2">
+            Provedor
+            <input
+              className="finance-input"
+              required
+              value={feeForm.provider}
+              onChange={e => setFeeForm(old => ({
+                ...old,
+                provider: e.target.value
+              }))}
+              placeholder="Ex.: InfinitePay"
+            />
+          </label>
+
+          <label className="finance-label">
+            Canal de pagamento
+            <select
+              className="finance-select"
+              value={feeForm.payment_channel}
+              onChange={e => setFeeForm(old => ({
+                ...old,
+                payment_channel: e.target.value,
+                payment_method: e.target.value === 'payment_link'
+                  ? 'payment_link'
+                  : old.payment_method === 'payment_link'
+                    ? 'debit_card'
+                    : old.payment_method,
+                card_brand: e.target.value === 'payment_link'
+                  ? 'Link de pagamento'
+                  : old.payment_channel === 'payment_link'
+                    ? 'Visa/Mastercard'
+                    : old.card_brand
+              }))}
+            >
+              <option value="infinite_tap">InfiniteTap (presencial)</option>
+              <option value="payment_link">Link de pagamento</option>
+            </select>
+          </label>
+
+          <label className="finance-label">
+            Modalidade
+            <select
+              className="finance-select"
+              value={feeForm.payment_method}
+              disabled={feeForm.payment_channel === 'payment_link'}
+              onChange={e => setFeeForm(old => ({
+                ...old,
+                payment_method: e.target.value
+              }))}
+            >
+              <option value="debit_card">Débito</option>
+              <option value="credit_card">Crédito</option>
+            </select>
+          </label>
+
+          <label className="finance-label finance-span-2">
+            Bandeira / identificação
+            <input
+              className="finance-input"
+              required
+              value={feeForm.card_brand}
+              onChange={e => setFeeForm(old => ({
+                ...old,
+                card_brand: e.target.value
+              }))}
+              placeholder="Ex.: Visa/Mastercard, Elo ou AmEx"
+            />
+          </label>
+
+          <label className="finance-label">
+            Taxa (%)
+            <input
+              className="finance-input"
+              type="number"
+              min="0"
+              max="100"
+              step="0.01"
+              required
+              value={feeForm.fee_rate}
+              onChange={e => setFeeForm(old => ({
+                ...old,
+                fee_rate: e.target.value
+              }))}
+              placeholder="Ex.: 2.58"
+            />
+          </label>
+
+          <label className="finance-label">
+            Status
+            <select
+              className="finance-select"
+              value={feeForm.is_active ? 'active' : 'inactive'}
+              onChange={e => setFeeForm(old => ({
+                ...old,
+                is_active: e.target.value === 'active'
+              }))}
+            >
+              <option value="active">Ativa</option>
+              <option value="inactive">Inativa</option>
+            </select>
+          </label>
+        </div>
+
+        <p className="finance-note">
+          O PDV usa automaticamente a maior taxa ativa de cada modalidade
+          no InfiniteTap. O Link de pagamento permanece separado.
+          Vendas anteriores não são alteradas.
+        </p>
+
+        <div className="finance-modal-actions">
+          <button
+            type="button"
+            className="finance-btn"
+            onClick={() => setModal('')}
+          >
+            Cancelar
+          </button>
+          <button
+            className="finance-btn primary"
+            disabled={busy}
+          >
+            {busy ? 'Salvando...' : 'Salvar taxa'}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+)}
+
+      
       {modal === 'entry' && <div className="finance-modal-bg" onMouseDown={e => { if (e.target === e.currentTarget) setModal(''); }}><div className="finance-modal"><div className="finance-modal-head"><h3>{entryForm.entry_type === 'opening_balance' ? 'Informar saldo inicial' : entryForm.entry_type === 'income' ? 'Novo lançamento de receita' : 'Novo lançamento de despesa'}</h3><button onClick={() => setModal('')}><X size={19}/></button></div><form className="finance-modal-body" onSubmit={saveEntry}><div className="finance-form-grid"><label className="finance-label finance-span-2">Descrição<input className="finance-input" required value={entryForm.description} onChange={e => setEntryForm(old => ({ ...old, description: e.target.value }))} placeholder="Ex.: Compra de embalagem"/></label><label className="finance-label">Valor (R$)<input className="finance-input" type="number" min="0.01" step="0.01" required value={entryForm.amount} onChange={e => setEntryForm(old => ({ ...old, amount: e.target.value }))}/></label>{entryForm.entry_type !== 'opening_balance' && <label className="finance-label">Situação<select className="finance-select" value={entryForm.status} onChange={e => setEntryForm(old => ({ ...old, status: e.target.value, account_id: e.target.value === 'paid' ? (old.account_id || accounts[0]?.id || '') : '' }))}><option value="paid">Já pago / recebido</option><option value="pending">Pendente</option></select></label>}{entryForm.entry_type !== 'opening_balance' && <label className="finance-label">Categoria<select className="finance-select" value={entryForm.category_id} onChange={e => setEntryForm(old => ({ ...old, category_id: e.target.value }))}><option value="">Sem categoria</option>{categories.filter(item => item.entry_type === entryForm.entry_type).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}{entryForm.status === 'paid' ? <label className="finance-label">Conta<select className="finance-select" required value={entryForm.account_id} onChange={e => setEntryForm(old => ({ ...old, account_id: e.target.value }))}>{accounts.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label> : <label className="finance-label">Vencimento<input className="finance-input" type="date" value={entryForm.due_date} onChange={e => setEntryForm(old => ({ ...old, due_date: e.target.value }))}/></label>}<label className="finance-label">{entryForm.entry_type === 'opening_balance' ? 'Data de referência do saldo' : entryForm.status === 'paid' ? 'Data do pagamento' : 'Data do lançamento'}<input className="finance-input" type="date" value={entryForm.entry_date} onChange={e => setEntryForm(old => ({ ...old, entry_date: e.target.value }))}/></label><label className="finance-label finance-span-2">Observações<textarea className="finance-textarea" rows="2" value={entryForm.notes} onChange={e => setEntryForm(old => ({ ...old, notes: e.target.value }))}/></label></div><div className="finance-modal-actions"><button type="button" className="finance-btn" onClick={() => setModal('')}>Cancelar</button><button className="finance-btn primary" disabled={busy}>{busy ? 'Salvando...' : 'Salvar lançamento'}</button></div></form></div></div>}
 
       {modal === 'transfer' && <div className="finance-modal-bg" onMouseDown={e => { if (e.target === e.currentTarget) setModal(''); }}><div className="finance-modal"><div className="finance-modal-head"><h3>Transferir entre contas</h3><button onClick={() => setModal('')}><X size={19}/></button></div><form className="finance-modal-body" onSubmit={saveTransfer}><div className="finance-form-grid"><label className="finance-label finance-span-2">Conta de origem<select className="finance-select" required value={transferForm.from_account_id} onChange={e => setTransferForm(old => ({ ...old, from_account_id: e.target.value }))}><option value="">Selecione</option>{accounts.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label className="finance-label finance-span-2">Conta de destino<select className="finance-select" required value={transferForm.to_account_id} onChange={e => setTransferForm(old => ({ ...old, to_account_id: e.target.value }))}><option value="">Selecione</option>{accounts.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label className="finance-label">Valor (R$)<input className="finance-input" type="number" min="0.01" step="0.01" required value={transferForm.amount} onChange={e => setTransferForm(old => ({ ...old, amount: e.target.value }))}/></label><label className="finance-label">Data<input className="finance-input" type="date" value={transferForm.transfer_date} onChange={e => setTransferForm(old => ({ ...old, transfer_date: e.target.value }))}/></label><label className="finance-label finance-span-2">Observações<input className="finance-input" value={transferForm.notes} onChange={e => setTransferForm(old => ({ ...old, notes: e.target.value }))}/></label></div><p className="finance-note">A transferência altera o saldo das duas contas, mas não é registrada como receita ou despesa.</p><div className="finance-modal-actions"><button type="button" className="finance-btn" onClick={() => setModal('')}>Cancelar</button><button className="finance-btn primary" disabled={busy}>{busy ? 'Transferindo...' : 'Confirmar transferência'}</button></div></form></div></div>}
