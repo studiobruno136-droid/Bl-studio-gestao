@@ -1,4 +1,104 @@
 
+    
+  
+
+import React, { useEffect, useMemo, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import Sales from './Sales';
+import Consignment from './Consignment';
+import {
+  Activity, ArrowDownToLine, ArrowLeftRight, Boxes, BriefcaseBusiness, ChartNoAxesCombined,
+  Check, ChevronDown, CircleDollarSign, ClipboardList, Cloud, Factory, FileText, LayoutDashboard,
+  LogOut, Menu, Package, Plus, Search, Settings as SettingsIcon, ShoppingBag, ShoppingCart,
+  Sparkles, Truck, Users, Wallet, X, AlertTriangle, RefreshCw, PackagePlus, ScanBarcode, Tags
+} from 'lucide-react';
+import { isSupabaseConfigured, supabase } from './supabase';
+import Products from './Productos';
+import Stock from './Stock';
+import Recipes from './Recipes';
+import Production from './Production';
+import Purchases from './Purchases';
+import Customers from './Customers';
+import Suppliers from './Suppliers';
+import Settings from './Settings';
+import './style.css';
+
+const money = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const num = (v) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
+
+function App() {
+  const [session, setSession] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [authError, setAuthError] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+  const [page, setPage] = useState('sales');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [toast, setToast] = useState('');
+  const [installPrompt, setInstallPrompt] = useState(null);
+
+  useEffect(() => {
+    if (!supabase) {
+      setAuthReady(true);
+      return;
+    }
+
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+      setAuthReady(true);
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
+
+    return () => listener.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    const handler = (e) => {
+      e.preventDefault();
+      setInstallPrompt(e);
+    };
+
+    window.addEventListener('beforeinstallprompt', handler);
+    return () => window.removeEventListener('beforeinstallprompt', handler);
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+
+    const id = setTimeout(() => setToast(''), 3500);
+    return () => clearTimeout(id);
+  }, [toast]);
+
+  const notify = (message) => setToast(message);
+
+  const signIn = async (e) => {
+    e.preventDefault();
+    setAuthBusy(true);
+    setAuthError('');
+
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+
+    if (error) setAuthError(error.message);
+    setAuthBusy(false);
+  };
+
+  const signUp = async () => {
+    if (!email || !password) {
+      setAuthError('Informe e-mail e senha.');
+      return;
+    }
+
+    setAuthBusy(true);
+    setAuthError('');
+
+    const { error } = await supabase.auth.signUp({ email, password });
+
+    setAuthError(error ? error.message : 'Cadastro solicitado. Confira seu e-mail para confirmar a conta.');
+    setAuthBusy(false);
+
+
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import Sales from './Sales';
