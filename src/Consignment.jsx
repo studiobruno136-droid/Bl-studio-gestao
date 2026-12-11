@@ -109,6 +109,9 @@ export default function Consignment({ notify = () => {} }) {
   const [search, setSearch] = useState('');
   const [activeTab, setActiveTab] = useState('remessas');
   const [overviewSearch, setOverviewSearch] = useState('');
+  const [showReturnModal, setShowReturnModal] = useState(false);
+  const [returnItem, setReturnItem] = useState(null);
+  const [returnQuantity, setReturnQuantity] = useState('1');
   const [showCreate, setShowCreate] = useState(false);
   const [saving, setSaving] = useState(false);
   const [shipmentDate, setShipmentDate] = useState(localDate());
@@ -502,9 +505,7 @@ export default function Consignment({ notify = () => {} }) {
 
   async function registerOverviewReturn(item, requestedQuantity) {
     if (saving) return;
-    const qty = requestedQuantity === 'all'
-      ? Number(item?.available || 0)
-      : Number(requestedQuantity);
+    const qty = Number(requestedQuantity);
 
     if (!item?.id || !Number.isInteger(qty) || qty <= 0 || qty > Number(item.available || 0)) {
       setError('A quantidade de reentrada é inválida ou supera o saldo que está na loja.');
@@ -529,6 +530,9 @@ export default function Consignment({ notify = () => {} }) {
       if (insertError) throw insertError;
 
       setMessage(`Reentrada de ${quantity(qty)} unidade(s) de ${item.productName} — ${item.partnerName} registrada. O estoque foi atualizado automaticamente.`);
+      setShowReturnModal(false);
+      setReturnItem(null);
+      setReturnQuantity('1');
       await loadData(true);
       notify(`Reentrada de ${quantity(qty)} unidade(s) registrada com sucesso.`);
     } catch (returnError) {
@@ -681,11 +685,28 @@ export default function Consignment({ notify = () => {} }) {
                       <td style={{ padding: '11px 10px' }}>{quantity(item.returned)}</td>
                       <td style={{ padding: '11px 10px', color: '#bd94ff', fontWeight: 800 }}>{quantity(item.available)}</td>
                       <td style={{ padding: '9px 10px' }}>
-                        <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', minWidth: 205 }}>
-                          <button type="button" disabled={saving || item.available < 1} onClick={() => registerOverviewReturn(item, 1)} title="Registrar devolução de uma unidade" style={{ ...buttonBase, padding: '7px 9px', fontSize: 11, background: '#241a32' }}>1 unidade</button>
-                          <button type="button" disabled={saving || item.available < 2} onClick={() => registerOverviewReturn(item, 2)} title="Registrar devolução de duas unidades" style={{ ...buttonBase, padding: '7px 9px', fontSize: 11, background: '#241a32', opacity: item.available < 2 ? .45 : 1 }}>2 unidades</button>
-                          <button type="button" disabled={saving || item.available < 1} onClick={() => registerOverviewReturn(item, 'all')} title="Devolver todas as unidades que ainda estão nesta loja" style={{ ...buttonBase, padding: '7px 9px', fontSize: 11, background: '#244d36', borderColor: '#4b8b69', color: '#b9f1cd' }}>Total</button>
-                        </div>
+                        <button
+                          type="button"
+                          disabled={saving || item.available < 1}
+                          onClick={() => {
+                            setReturnItem(item);
+                            setReturnQuantity('1');
+                            setShowReturnModal(true);
+                            setError('');
+                            setMessage('');
+                          }}
+                          title="Registrar reentrada no estoque"
+                          style={{
+                            ...buttonBase,
+                            padding: '8px 12px',
+                            fontSize: 12,
+                            background: '#244d36',
+                            borderColor: '#4b8b69',
+                            color: '#b9f1cd'
+                          }}
+                        >
+                          <RotateCcw size={14} /> Reentrada
+                        </button>
                       </td>
                     </tr>
                   ))}
@@ -693,7 +714,7 @@ export default function Consignment({ notify = () => {} }) {
               </table>
             </div>
           )}
-          <p style={{ margin: 0, color: '#8f7da4', fontSize: 11 }}>As quantidades são calculadas pelas remessas, vendas e devoluções registradas. Use os botões de reentrada para registrar a devolução de 1 unidade, 2 unidades ou todo o saldo daquele quadro na loja. O estoque é atualizado pelo registro de devolução.</p>
+          <p style={{ margin: 0, color: '#8f7da4', fontSize: 11 }}>As quantidades são calculadas pelas remessas, vendas e devoluções registradas. Use o botão Reentrada para informar quantas unidades daquele quadro a loja está devolvendo. O estoque é atualizado pelo registro de devolução.</p>
         </section>
       ) : !partners.length ? (
         <div style={panelStyle}><Store size={25} color="#bd94ff" /><h3>Nenhum lojista cadastrado</h3><p style={{ color: '#b5a5c8' }}>Cadastre um cliente do tipo empresarial no módulo Clientes para iniciar uma consignação.</p></div>
@@ -806,6 +827,110 @@ export default function Consignment({ notify = () => {} }) {
             </div>
           </section>
         </>
+      )}
+
+      {showReturnModal && returnItem && (
+        <div
+          role="presentation"
+          onMouseDown={event => {
+            if (event.target === event.currentTarget && !saving) {
+              setShowReturnModal(false);
+              setReturnItem(null);
+            }
+          }}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 1100,
+            background: '#05030acc',
+            display: 'grid',
+            placeItems: 'center',
+            padding: 16
+          }}
+        >
+          <form
+            onSubmit={event => {
+              event.preventDefault();
+              registerOverviewReturn(returnItem, returnQuantity);
+            }}
+            style={{
+              width: 'min(420px, 100%)',
+              background: '#1a1424',
+              border: '1px solid #49365f',
+              borderRadius: 18,
+              padding: 22,
+              display: 'grid',
+              gap: 16,
+              boxShadow: '0 24px 80px #0009'
+            }}
+          >
+            <div>
+              <h2 style={{ margin: 0 }}>Reentrada no estoque</h2>
+              <p style={{ color: '#b5a5c8', fontSize: 13, marginBottom: 0 }}>
+                {returnItem.productName}
+              </p>
+              <p style={{ color: '#a996bd', fontSize: 12 }}>
+                Loja: {returnItem.partnerName}
+              </p>
+            </div>
+
+            <div style={{
+              padding: 12,
+              borderRadius: 10,
+              background: '#110d19',
+              color: '#cdbbe2',
+              fontSize: 13
+            }}>
+              Quantidade disponível na loja: <strong>{quantity(returnItem.available)}</strong>
+            </div>
+
+            <Field label="Quantas unidades deseja devolver ao estoque?">
+              <input
+                type="number"
+                min="1"
+                max={returnItem.available}
+                step="1"
+                value={returnQuantity}
+                onChange={event => setReturnQuantity(event.target.value)}
+                style={baseInput}
+                autoFocus
+                required
+              />
+            </Field>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 9 }}>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => {
+                  setShowReturnModal(false);
+                  setReturnItem(null);
+                }}
+                style={buttonBase}
+              >
+                Cancelar
+              </button>
+
+              <button
+                type="submit"
+                disabled={
+                  saving ||
+                  !Number.isInteger(Number(returnQuantity)) ||
+                  Number(returnQuantity) <= 0 ||
+                  Number(returnQuantity) > returnItem.available
+                }
+                style={{
+                  ...buttonBase,
+                  background: '#8958c7',
+                  borderColor: '#8958c7',
+                  color: '#fff'
+                }}
+              >
+                {saving ? 'Registrando...' : 'OK'}
+              </button>
+            </div>
+          </form>
+        </div>
       )}
 
       {showCreate && (
