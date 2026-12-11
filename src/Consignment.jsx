@@ -107,6 +107,8 @@ export default function Consignment({ notify = () => {} }) {
   const [partnerId, setPartnerId] = useState('');
   const [selectedShipmentId, setSelectedShipmentId] = useState('');
   const [search, setSearch] = useState('');
+  const [activeTab, setActiveTab] = useState('remessas');
+  const [overviewSearch, setOverviewSearch] = useState('');
   const [showCreate, setShowCreate] = useState(false);
   const [saving, setSaving] = useState(false);
   const [shipmentDate, setShipmentDate] = useState(localDate());
@@ -244,6 +246,56 @@ export default function Consignment({ notify = () => {} }) {
     if (shipment.status !== 'open' || !shipment.stock_posted_at) return sum;
     return sum + shipment.consignment_items.reduce((itemSum, item) => itemSum + item.quantity_available, 0);
   }, 0);
+
+  // Visão geral: somente itens de remessas confirmadas e ainda abertas,
+  // com saldo físico positivo nas lojas parceiras.
+  const allConsignmentItems = useMemo(() => shipments
+    .filter(shipment => shipment.status === 'open' && shipment.stock_posted_at)
+    .flatMap(shipment => items
+      .filter(item => item.shipment_id === shipment.id)
+      .map(item => {
+        const itemSales = sales.filter(row => row.consignment_item_id === item.id);
+        const itemReturns = returns.filter(row => row.consignment_item_id === item.id);
+        const sent = Number(item.quantity_sent || 0);
+        const sold = itemSales.reduce((sum, row) => sum + Number(row.quantity_sold || 0), 0);
+        const returned = itemReturns.reduce((sum, row) => sum + Number(row.quantity_returned || 0), 0);
+        const available = Math.max(0, sent - sold - returned);
+        const variant = variantsById.get(item.variant_id);
+        const partner = partnersById.get(shipment.customer_id);
+        return {
+          id: item.id,
+          shipmentId: shipment.id,
+          shipmentNumber: shipment.shipment_number,
+          shipmentDate: shipment.shipment_date,
+          partnerId: shipment.customer_id,
+          partnerName: partner?.name || 'Loja não localizada',
+          productName: variant?.products?.name || 'Produto sem nome',
+          productCode: variant?.products?.code || '',
+          sku: variant?.sku || '',
+          finish: variant?.finish || '',
+          size: variant?.size || '',
+          style: variant?.style || '',
+          sent,
+          sold,
+          returned,
+          available
+        };
+      })
+      .filter(item => item.available > 0))
+    .sort((a, b) => a.productName.localeCompare(b.productName, 'pt-BR') || a.partnerName.localeCompare(b.partnerName, 'pt-BR')),
+    [shipments, items, sales, returns, variantsById, partnersById]);
+
+  const filteredOverviewItems = allConsignmentItems.filter(item => {
+    const query = overviewSearch.trim().toLowerCase();
+    if (!query) return true;
+    return [item.productName, item.productCode, item.sku, item.finish, item.size, item.style,
+      item.partnerName, item.shipmentNumber]
+      .some(value => String(value || '').toLowerCase().includes(query));
+  });
+  const overviewTotalAtStores = allConsignmentItems.reduce((sum, item) => sum + item.available, 0);
+  const overviewProductCount = new Set(allConsignmentItems.map(item => item.productName + '|' + item.sku)).size;
+  const overviewPartnerCount = new Set(allConsignmentItems.map(item => item.partnerId)).size;
+  const overviewShipmentCount = new Set(allConsignmentItems.map(item => item.shipmentId)).size;
 
   const filteredShipments = partnerShipments.filter(row => {
     const query = search.trim().toLowerCase();
@@ -530,8 +582,73 @@ export default function Consignment({ notify = () => {} }) {
         </button>
       </section>
 
+      <nav style={{ display: 'flex', gap: 8, flexWrap: 'wrap', borderBottom: '1px solid #352747', paddingBottom: 10 }} aria-label="Seções da consignação">
+        <button type="button" onClick={() => setActiveTab('remessas')} style={{ ...buttonBase, background: activeTab === 'remessas' ? '#8958c7' : '#1a1424', borderColor: activeTab === 'remessas' ? '#8958c7' : '#49365f', color: '#fff' }}>
+          <Truck size={16} /> Remessas por lojista
+        </button>
+        <button type="button" onClick={() => setActiveTab('geral')} style={{ ...buttonBase, background: activeTab === 'geral' ? '#8958c7' : '#1a1424', borderColor: activeTab === 'geral' ? '#8958c7' : '#49365f', color: '#fff' }}>
+          <Package size={16} /> Quadros em consignação
+        </button>
+      </nav>
+
       {loading ? (
         <div style={{ ...panelStyle, color: '#b5a5c8', textAlign: 'center', padding: 34 }}>Carregando dados da consignação...</div>
+      ) : activeTab === 'geral' ? (
+        <section style={{ ...panelStyle, display: 'grid', gap: 14 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
+            <div>
+              <h2 style={{ margin: 0, fontSize: 20 }}>Quadros atualmente em consignação</h2>
+              <p style={{ margin: '4px 0 0', color: '#b5a5c8', fontSize: 13 }}>Visão geral de todos os lojistas. Exibe apenas remessas confirmadas e quantidades que ainda estão fisicamente nas lojas.</p>
+            </div>
+            <div style={{ position: 'relative', minWidth: 220, flex: '0 1 320px' }}>
+              <Search size={16} style={{ position: 'absolute', left: 10, top: 12, color: '#8f7da4' }} />
+              <input value={overviewSearch} onChange={event => setOverviewSearch(event.target.value)} placeholder="Buscar quadro, código ou loja..." style={{ ...baseInput, paddingLeft: 34 }} />
+            </div>
+          </div>
+
+          <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: 10 }}>
+            {metricCard('Unidades nas lojas', quantity(overviewTotalAtStores), Package, 'Saldo físico ainda em consignação')}
+            {metricCard('Modelos / variações', quantity(overviewProductCount), Store, 'Itens diferentes com saldo nas lojas')}
+            {metricCard('Lojas com quadros', quantity(overviewPartnerCount), Store, 'Parceiros com saldo em aberto')}
+            {metricCard('Remessas ativas', quantity(overviewShipmentCount), Truck, 'Remessas com produtos ainda nas lojas')}
+          </section>
+
+          {!filteredOverviewItems.length ? (
+            <div style={{ border: '1px dashed #49365f', borderRadius: 12, padding: 24, textAlign: 'center', color: '#b5a5c8' }}>
+              <Package size={26} style={{ marginBottom: 8 }} />
+              <div>{allConsignmentItems.length ? 'Nenhum quadro corresponde à sua busca.' : 'Não há quadros atualmente em consignação.'}</div>
+            </div>
+          ) : (
+            <div style={{ overflowX: 'auto', border: '1px solid #352747', borderRadius: 12 }}>
+              <table style={{ width: '100%', minWidth: 850, borderCollapse: 'collapse', fontSize: 12 }}>
+                <thead>
+                  <tr style={{ background: '#110d19', color: '#cdbbe2', textAlign: 'left' }}>
+                    {['Quadro / variação', 'Loja parceira', 'Remessa', 'Enviado', 'Vendido', 'Devolvido', 'Ainda na loja'].map(label => (
+                      <th key={label} style={{ padding: '12px 10px', borderBottom: '1px solid #352747', whiteSpace: 'nowrap' }}>{label}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredOverviewItems.map(item => (
+                    <tr key={item.id} style={{ borderBottom: '1px solid #352747' }}>
+                      <td style={{ padding: '11px 10px' }}>
+                        <strong>{item.productName}</strong>
+                        <div style={{ color: '#a996bd', marginTop: 3 }}>{[item.productCode, item.sku, item.finish, item.size, item.style].filter(Boolean).join(' · ') || 'Sem detalhes da variação'}</div>
+                      </td>
+                      <td style={{ padding: '11px 10px', whiteSpace: 'nowrap' }}>{item.partnerName}</td>
+                      <td style={{ padding: '11px 10px', whiteSpace: 'nowrap' }}>#{item.shipmentNumber}<div style={{ color: '#8f7da4', marginTop: 3 }}>{dateLabel(item.shipmentDate)}</div></td>
+                      <td style={{ padding: '11px 10px' }}>{quantity(item.sent)}</td>
+                      <td style={{ padding: '11px 10px' }}>{quantity(item.sold)}</td>
+                      <td style={{ padding: '11px 10px' }}>{quantity(item.returned)}</td>
+                      <td style={{ padding: '11px 10px', color: '#bd94ff', fontWeight: 800 }}>{quantity(item.available)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <p style={{ margin: 0, color: '#8f7da4', fontSize: 11 }}>As quantidades são calculadas pelas remessas, vendas e devoluções registradas. Esta tela é apenas uma consulta e não altera o estoque.</p>
+        </section>
       ) : !partners.length ? (
         <div style={panelStyle}><Store size={25} color="#bd94ff" /><h3>Nenhum lojista cadastrado</h3><p style={{ color: '#b5a5c8' }}>Cadastre um cliente do tipo empresarial no módulo Clientes para iniciar uma consignação.</p></div>
       ) : !partnerId ? (
