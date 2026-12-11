@@ -1555,7 +1555,7 @@ export default function Sales() {
         unit_cost_snapshot: Number(
           item.itp_unit_cost ?? item.unit_cost ?? 0
         ),
-        line_total: item.unit_price * item.quantity
+       
       }));
 
       const { error: itemsError } = await supabase
