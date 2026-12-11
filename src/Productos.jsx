@@ -10,7 +10,6 @@ import {
 
 const BUCKET = 'product-images';
 
-
 export default function Products({ notify }) {
   const [products, setProducts] = useState([]);
   const [variantsByProduct, setVariantsByProduct] = useState({});
@@ -511,7 +510,6 @@ export default function Products({ notify }) {
     setLinkingOption(true);
 
     try {
-      // Mantém também o vínculo do atributo com o produto.
       const { data: existingAttributeLinks, error: attributeReadError } = await supabase
         .from('product_attributes')
         .select('attribute_id')
@@ -625,7 +623,6 @@ export default function Products({ notify }) {
     setAddingVariant(true);
 
     try {
-      // Consulta os atributos já associados ao produto.
       const { data: existingLinks, error: linksError } = await supabase
         .from('product_attributes')
         .select('attribute_id')
@@ -646,7 +643,6 @@ export default function Products({ notify }) {
           attribute_id: value.attribute_id
         }));
 
-      // Associa ao produto os atributos que ainda não estavam vinculados.
       if (missingLinks.length > 0) {
         const { error: insertLinksError } = await supabase
           .from('product_attributes')
@@ -657,7 +653,6 @@ export default function Products({ notify }) {
         }
       }
 
-      // Garante que cada opção escolhida esteja liberada para este produto.
       const { error: optionLinksError } = await supabase
         .from('product_attribute_options')
         .upsert(attributeValues.map(value => ({
@@ -690,7 +685,6 @@ export default function Products({ notify }) {
         throw new Error('Erro ao criar variação: ' + variantError.message);
       }
 
-      // Salva os atributos e as opções da nova variação.
       const valuesToInsert = attributeValues.map(value => ({
         variant_id: newVariant.id,
         attribute_id: value.attribute_id,
@@ -702,7 +696,6 @@ export default function Products({ notify }) {
         .insert(valuesToInsert);
 
       if (valuesError) {
-        // Se os atributos falharem, tenta excluir a variação incompleta.
         const { error: rollbackError } = await supabase
           .from('product_variants')
           .delete()
@@ -935,6 +928,7 @@ export default function Products({ notify }) {
 
   return (
     <div>
+      {/* Cabeçalho do módulo */}
       <div style={{
         display: 'flex',
         justifyContent: 'space-between',
@@ -944,39 +938,31 @@ export default function Products({ notify }) {
         marginBottom: 22
       }}>
         <div>
-          
-<div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-  <button
-    type="button"
-    style={buttonStyle}
-    onClick={loadData}
-  >
-    <RefreshCw size={16} /> Atualizar
-  </button>
+          <h2 style={{ margin: 0 }}>Produtos</h2>
+        </div>
 
-  <button
-    type="button"
-    style={buttonStyle}
-    onClick={() => setShowBarcodePrinter(true)}
-  >
-    <Printer size={16} /> Imprimir etiquetas
-  </button>
-
-  <button
-    type="button"
-    style={primaryButton}
-    onClick={() => setShowForm(true)}
-  >
-    <Plus size={17} /> Novo produto
-  </button>
-</div>
-
-
-        <div style={{ display: 'flex', gap: 8 }}>
-          <button style={buttonStyle} onClick={loadData}>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            style={buttonStyle}
+            onClick={loadData}
+          >
             <RefreshCw size={16} /> Atualizar
           </button>
-          <button style={primaryButton} onClick={() => setShowForm(true)}>
+
+          <button
+            type="button"
+            style={buttonStyle}
+            onClick={() => setShowBarcodePrinter(true)}
+          >
+            <Printer size={16} /> Imprimir etiquetas
+          </button>
+
+          <button
+            type="button"
+            style={primaryButton}
+            onClick={() => setShowForm(true)}
+          >
             <Plus size={17} /> Novo produto
           </button>
         </div>
@@ -1286,7 +1272,6 @@ export default function Products({ notify }) {
               />
             </div>
 
-            {/* Nova seção para adicionar variações ao produto existente. */}
             <div style={{
               borderTop: '1px solid var(--border, #444)',
               margin: '24px 0'
@@ -1435,7 +1420,6 @@ export default function Products({ notify }) {
               ].map(([field, title]) => (
                 <div key={field}>
                   <label style={labelStyle}>{title}</label>
-
                   <input
                     style={inputStyle}
                     type="number"
@@ -1911,15 +1895,6 @@ export default function Products({ notify }) {
                 placeholder="Ex.: Camisetas"
                 required
               />
-                  
-{showBarcodePrinter && (
-  <BarcodeLabelPrinter
-    products={products}
-    variantsByProduct={variantsByProduct}
-    onClose={() => setShowBarcodePrinter(false)}
-  />
-)}
-
             </div>
 
             <div style={{ marginBottom: 20 }}>
@@ -1951,6 +1926,15 @@ export default function Products({ notify }) {
             </div>
           </form>
         </div>
+      )}
+
+      {/* Janela de impressão de etiquetas: fora dos outros formulários */}
+      {showBarcodePrinter && (
+        <BarcodeLabelPrinter
+          products={products}
+          variantsByProduct={variantsByProduct}
+          onClose={() => setShowBarcodePrinter(false)}
+        />
       )}
     </div>
   );
