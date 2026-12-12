@@ -13,7 +13,7 @@ test.describe('Clientes — operações em ambiente isolado', () => {
     await expect(page.getByText('Loja Otaku')).toBeVisible();
     await expect(page.getByText('Loja Bloqueada')).toBeVisible();
     await expect(page.getByText('Total de cadastros').locator('..').locator('strong')).toHaveText('4');
-    await expect(page.getByText('Clientes', { exact: true }).locator('..').locator('strong')).toHaveText('1');
+    await expect(page.locator('.blc-stat').filter({ hasText: 'Clientes' }).locator('strong')).toHaveText('1');
     await expect(page.getByText('Aguardando aprovação: 1')).toBeVisible();
   });
 
@@ -64,6 +64,7 @@ test.describe('Clientes — operações em ambiente isolado', () => {
   test('cadastra lojista com situação pendente e mantém o status no catálogo', async ({ page }) => {
     await page.getByRole('button', { name: 'Novo lojista' }).click();
     await page.getByLabel('Nome da loja').fill('Loja Teste Atacado');
+    await page.getByLabel('Situação do lojista').selectOption('pending');
     await page.getByRole('button', { name: 'Cadastrar', exact: true }).click();
 
     const row = page.locator('.blc-customer').filter({ hasText: 'Loja Teste Atacado' });
