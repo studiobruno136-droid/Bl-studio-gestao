@@ -7,12 +7,12 @@ test.describe('Produtos — impressão de etiquetas em ambiente isolado', () => 
   });
 
   test('exibe somente variações com código de barras', async ({ page }) => {
-    await expect(page.getByText('Variações com código de barras')).toBeVisible();
+    await expect(page.getByText('Variações com código')).toBeVisible();
     await expect(page.getByText('BL-TEST-001')).toBeVisible();
     await expect(page.getByText('BL-TEST-002')).toBeVisible();
     await expect(page.getByText('BL-TEST-004')).toBeVisible();
     await expect(page.getByText('QD-TEST-003')).toHaveCount(0);
-    await expect(page.getByText('3', { exact: true })).toBeVisible();
+    await expect(page.locator('input[type="number"][min="0"][max="3300"]')).toHaveCount(3);
   });
 
   test('filtra por nome, SKU e código de barras', async ({ page }) => {
@@ -32,20 +32,27 @@ test.describe('Produtos — impressão de etiquetas em ambiente isolado', () => 
   });
 
   test('calcula etiquetas e folhas, limita quantidade e limpa seleção', async ({ page }) => {
-    const quantityInputs = page.getByLabel('Quantidade');
+    const quantityInputs = page.locator('input[type="number"][min="0"][max="3300"]');
+    const selectedLabels = page.getByText('Etiquetas selecionadas').locator('..').locator('strong');
+    const requiredSheets = page.getByText('Folhas necessárias').locator('..').locator('strong');
 
-    await expect(page.getByText('Etiquetas selecionadas')).toBeVisible();
-    await expect(page.getByText('Folhas necessárias')).toBeVisible();
+    await expect(selectedLabels).toHaveText('0');
+    await expect(requiredSheets).toHaveText('0');
     await expect(page.getByRole('button', { name: 'Imprimir 0 etiqueta(s)' })).toBeDisabled();
 
     await quantityInputs.nth(0).fill('34');
-    await expect(page.getByText('34', { exact: true })).toBeVisible();
-    await expect(page.getByText('2', { exact: true })).toBeVisible();
+    await expect(quantityInputs.nth(0)).toHaveValue('34');
+    await expect(selectedLabels).toHaveText('34');
+    await expect(requiredSheets).toHaveText('2');
 
     await quantityInputs.nth(0).fill('99999');
     await expect(quantityInputs.nth(0)).toHaveValue('3300');
+    await expect(selectedLabels).toHaveText('3300');
+    await expect(requiredSheets).toHaveText('100');
 
     await page.getByRole('button', { name: 'Limpar seleção' }).click();
+    await expect(selectedLabels).toHaveText('0');
+    await expect(requiredSheets).toHaveText('0');
     await expect(page.getByRole('button', { name: 'Imprimir 0 etiqueta(s)' })).toBeDisabled();
   });
 
