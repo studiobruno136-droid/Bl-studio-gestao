@@ -1563,3 +1563,7 @@
   .sales-history-detail-grid { grid-template-columns: 1fr; }
   .sales-history-modal { padding: 15px; }
 }
+
+.sales-history-status-actions { display: grid; gap: 9px; margin-top: 17px; padding: 12px; border: 1px solid #49365f; border-radius: 10px; background: #110d19; }
+.sales-history-status-actions > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.sales-history-status-actions button { flex: 1 1 130px; }
