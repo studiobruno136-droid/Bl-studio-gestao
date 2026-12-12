@@ -583,7 +583,7 @@ export default function Consignment({ notify = () => {} }) {
   }
 
   function openShipmentWhatsApp() {
-    const phone = String(selectedPartner?.whatsapp || selectedPartner?.phone || '').replace(/\\D/g, '');
+    const phone = String(selectedPartner?.whatsapp || selectedPartner?.phone || '').replace(/\D/g, '');
     if (!phone || !selectedShipment) return;
     const lines = [
       `Olá, ${selectedPartner.name}! 💜 A B&L Studio confirma sua remessa em consignação.`,
@@ -599,7 +599,7 @@ export default function Consignment({ notify = () => {} }) {
       'Guarde esta mensagem como comprovante da remessa.',
       'B&L Studio — De fã para fãs. 💜'
     ];
-    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(lines.join('\\n'))}`, '_blank', 'noopener,noreferrer');
+    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(lines.join('\n'))}`, '_blank', 'noopener,noreferrer');
   }
 
   const metricCard = (label, value, icon, detail) => {
