@@ -2,7 +2,7 @@ name: B&L Studio - Verificação de qualidade
 
 on:
   push:
-    branches: [main, test/playwright-smoke, test/products-readonly]
+    branches: [main, test/playwright-smoke, test/products-readonly, test/products-catalog-readonly]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -35,6 +35,8 @@ jobs:
 
       - name: Executar testes automatizados
         run: npm run test:e2e
+        env:
+          E2E_PRODUCTS_HARNESS: '1'
 
       - name: Salvar evidências em caso de falha
         if: failure()
