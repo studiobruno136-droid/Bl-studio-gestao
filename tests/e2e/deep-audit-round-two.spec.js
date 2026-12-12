@@ -176,14 +176,14 @@ test.describe('Auditoria aprofundada — Estoque, matérias-primas e produção'
   test('produção congela custo unitário no momento em que adiciona o item', async ({ page }) => {
     await page.goto('/tests/e2e/fixtures/production-harness.html');
     await expect(page.getByRole('heading', { name: 'Produção', exact: true })).toBeVisible();
-    await page.getByRole('button', { name: /Nova ordem/ }).click();
-    await page.getByRole('button', { name: /Criar ordem/ }).click();
-    await expect(page.getByText(/Ordem #/)).toBeVisible();
-    const variant = page.locator('select').last();
-    await variant.selectOption('variant-1');
-    await page.getByLabel('Quantidade solicitada').fill('2');
-    await page.getByRole('button', { name: /Adicionar item/ }).click();
+    await page.getByRole('button', { name: 'Abrir' }).first().click();
+    await page.getByText('Produto / acabamento', { exact: true }).locator('..').locator('select').selectOption('variant-1');
+    await page.getByText('Quantidade solicitada', { exact: true }).locator('..').locator('input').fill('2');
+    await page.getByRole('button', { name: 'Adicionar item' }).click();
     const write = await page.evaluate(() => window.__productionMockWrites.find(row => row.table === 'production_items'));
-    expect(write.payload).toMatchObject({ variant_id: 'variant-1', quantity_requested: 2, unit_cost_snapshot: 2.5 });
+    expect(write.payload).toMatchObject({
+      user_id: 'test-user', production_order_id: 'order-1', variant_id: 'variant-1',
+      quantity_requested: 2, quantity_produced: 0, unit_cost_snapshot: 2.5
+    });
   });
 });
