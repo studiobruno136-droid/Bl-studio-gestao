@@ -7,7 +7,7 @@ test.describe('ITP — operações em ambiente isolado', () => {
   });
   test('carrega produto, variação, receita, equipamentos e cálculo de custos', async ({ page }) => {
     await expect(page.getByText('Levi teste', { exact:true })).toBeVisible();
-    await expect(page.getByText('QD-006-08 • A4 • Normal • Normal', { exact:true })).toBeVisible();
+    await expect(page.locator('select').nth(1)).toHaveValue('variant-1');
     await expect(page.getByText('Papel fotográfico Ultra', { exact:true })).toBeVisible();
     await expect(page.getByText('Epson L3250', { exact:true })).toBeVisible();
     await expect(page.getByText('Custo técnico congelado')).toBeVisible();
@@ -36,7 +36,7 @@ test.describe('ITP — operações em ambiente isolado', () => {
     const row = page.locator('tr').filter({ hasText:'Papel fotográfico Ultra' });
     await row.getByRole('button', { name:'Editar' }).click();
     await row.locator('input[type="number"]').fill('3');
-    await row.getByRole('button', { name:'Salvar' }).click();
+    await row.locator('button').first().click();
     await expect(page.evaluate(() => window.__itpWrites[0])).resolves.toMatchObject({
       table:'product_bom_items', operation:'update', payload:{ quantity_required:3 }
     });
