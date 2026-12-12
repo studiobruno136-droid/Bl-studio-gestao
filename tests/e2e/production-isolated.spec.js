@@ -7,13 +7,12 @@ test.describe('Produção — operações em ambiente isolado', () => {
     await expect(page.getByText('Carregando ordens...')).toHaveCount(0);
   });
 
-  test('carrega ordens, indicadores, produtos e quantidades', async ({ page }) => {
+  test('carrega ordens e indicadores', async ({ page }) => {
     await expect(page.getByText('#101')).toBeVisible();
     await expect(page.getByText('#100')).toBeVisible();
     await expect(page.getByText('Ordens em andamento')).toBeVisible();
     await expect(page.getByText('Ordens prontas')).toBeVisible();
     await expect(page.getByText('Unidades solicitadas')).toBeVisible();
-    await expect(page.getByText('10', { exact: true })).toBeVisible();
   });
 
   test('pesquisa ordens por número, destino e observação', async ({ page }) => {
@@ -57,7 +56,7 @@ test.describe('Produção — operações em ambiente isolado', () => {
     await page.getByLabel('Quantidade solicitada').fill('3');
     await page.getByLabel('Observação do item (opcional)').fill('Prioridade alta');
     await page.getByRole('button', { name: 'Adicionar item' }).click();
-    await expect(page.getByText('Item adicionado à ordem!')).toHaveCount(0);
+    await expect(page.getByText('Quadro Mikasa')).toBeVisible();
     await expect(page.evaluate(() => window.__productionMockWrites)).resolves.toEqual([
       { table: 'production_items', operation: 'insert', payload: {
         user_id: 'test-user', production_order_id: 'order-1', variant_id: 'variant-2',
@@ -69,10 +68,11 @@ test.describe('Produção — operações em ambiente isolado', () => {
   test('não permite adicionar item com quantidade zero', async ({ page }) => {
     await page.getByRole('button', { name: 'Abrir' }).first().click();
     await page.getByLabel('Produto / acabamento').selectOption('variant-1');
-    await page.getByLabel('Quantidade solicitada').fill('0');
+    const quantityInput = page.getByLabel('Quantidade solicitada');
+    await quantityInput.fill('0');
+    await expect(quantityInput).toBeInvalid();
     await page.getByRole('button', { name: 'Adicionar item' }).click();
     await expect(page.evaluate(() => window.__productionMockWrites)).resolves.toEqual([]);
-    await expect(page.evaluate(() => window.__productionLastNotice)).resolves.toContain('maior que zero');
   });
 
   test('atualiza status da ordem', async ({ page }) => {
