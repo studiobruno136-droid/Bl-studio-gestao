@@ -20,11 +20,11 @@ test.describe('Compras — operações em ambiente isolado',()=>{
   });
   test('valida item obrigatório e quantidade positiva sem gravar compra',async({page})=>{
     await page.getByRole('button',{name:'Nova compra'}).first().click();
-    await page.getByLabel('Matéria-prima').selectOption('');
+    await page.locator('.modal-form select').nth(2).selectOption('');
     await page.getByRole('button',{name:'Cadastrar compra'}).click();
     await expect(page.evaluate(()=>window.__purchaseMockWrites)).resolves.toEqual([]);
     await expect(page.evaluate(()=>window.__lastPurchaseNotice)).resolves.toContain('Confira os itens');
-    await page.getByLabel('Matéria-prima').selectOption('material-1');
+    await page.locator('.modal-form select').nth(2).selectOption('material-1');
     await page.getByLabel('Quantidade').fill('0');
     await page.getByRole('button',{name:'Cadastrar compra'}).click();
     await expect(page.evaluate(()=>window.__purchaseMockWrites)).resolves.toEqual([]);
@@ -32,7 +32,7 @@ test.describe('Compras — operações em ambiente isolado',()=>{
   test('cadastra compra com frete e desconto e cria item com snapshot',async({page})=>{
     await page.getByRole('button',{name:'Nova compra'}).first().click();
     await page.getByLabel('Fornecedor').selectOption('supplier-1');
-    await page.getByLabel('Matéria-prima').selectOption('material-1');
+    await page.locator('.modal-form select').nth(2).selectOption('material-1');
     await page.getByLabel('Quantidade').fill('3');
     await page.getByLabel('Custo unitário (R$)').fill('12');
     await page.getByLabel('Frete (R$)').fill('5');
@@ -56,10 +56,11 @@ test.describe('Compras — operações em ambiente isolado',()=>{
     await expect(page.getByText('Recebimento parcial teste')).toBeVisible();
     await page.getByRole('button',{name:'Registrar pagamento'}).click();
     await page.getByLabel('Valor pago (R$)').fill('999');
+    await page.locator('.modal-form').last().evaluate(form => { form.noValidate = true; });
     await page.getByRole('button',{name:'Salvar pagamento'}).click();
     const writes=await page.evaluate(()=>window.__purchaseMockWrites);
     expect(writes.some(x=>x.table==='purchase_receipts')).toBe(true);
     expect(writes.some(x=>x.table==='purchase_payments')).toBe(false);
-    await expect(page.evaluate(()=>window.__lastPurchaseNotice)).resolves.toContain('até');
+    await expect(page.evaluate(()=>window.__lastPurchaseNotice)).resolves.toContain('Informe um pagamento maior que zero e até');
   });
 });
