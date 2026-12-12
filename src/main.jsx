@@ -17,6 +17,7 @@ import Recipes from './Recipes';
 import Production from './Production';
 import Purchases from './Purchases';
 import Customers from './Customers';
+import Reports from './Reports';
 import Suppliers from './Suppliers';
 import Settings from './Settings';
 import './style.css';
@@ -278,13 +279,15 @@ function App() {
             <Sales notify={notify} />
           ) : page === 'consignment' ? (
             <Consignment notify={notify} />
-          ) : page === 'finance' ? (
-            <Finance notify={notify} />
-          ) : page === 'settings' ? (
-            <Settings />
-          ) : (
-            <ModulePage page={page} />
-          )}
+      ) : page === 'finance' ? (
+  <Finance notify={notify} />
+) : page === 'reports' ? (
+  <Reports />
+) : page === 'settings' ? (
+  <Settings />
+) : (
+  <ModulePage page={page} />
+)}
         </div>
       </main>
 
