@@ -19,7 +19,7 @@ class Query{
  async execute(){
  const rows=tables[this.table]||[];let result=[];
  if(this.op==='select'){result=rows.filter(row=>this.filters.every(fn=>fn(row))).map(row=>({...row}));if(this.orderBy){const {column,ascending}=this.orderBy;result.sort((a,b)=>String(a[column]??'').localeCompare(String(b[column]??''))*(ascending?1:-1));}}
- if(this.op==='insert'){const payloads=Array.isArray(this.payload)?this.payload:[this.payload];result=payloads.map((p,i)=>({id:this.table+'-'+(rows.length+i+1),created_at:new Date().toISOString(),...p}));rows.push(...result);globalThis.__consignmentWrites.push({table:this.table,operation:'insert',payload:this.payload});}
+ if(this.op==='insert'){const payloads=Array.isArray(this.payload)?this.payload:[this.payload];result=payloads.map((p,i)=>({id:this.table+'-'+(rows.length+i+1),created_at:new Date().toISOString(),...(this.table==='consignment_shipments'?{shipment_number:Math.max(0,...rows.map(row=>Number(row.shipment_number||0)))+i+1}:{}),...p}));rows.push(...result);globalThis.__consignmentWrites.push({table:this.table,operation:'insert',payload:this.payload});}
  if(this.op==='update'){result=rows.filter(row=>this.filters.every(fn=>fn(row)));result.forEach(row=>Object.assign(row,this.payload));globalThis.__consignmentWrites.push({table:this.table,operation:'update',payload:this.payload});}
  if(this.op==='delete'){result=rows.filter(row=>this.filters.every(fn=>fn(row)));result.forEach(row=>rows.splice(rows.indexOf(row),1));globalThis.__consignmentWrites.push({table:this.table,operation:'delete'});}
  return {data:this.singleResult?(result[0]||null):result,error:null};

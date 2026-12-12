@@ -12,6 +12,14 @@ export default defineConfig({
       const normalizedImporter = importer?.replaceAll('\\', '/').split('?')[0];
 
       if (
+        process.env.E2E_SALES_HISTORY_HARNESS === '1' &&
+        normalizedImporter?.endsWith('/src/SalesHistory.jsx') &&
+        source === './supabase'
+      ) {
+        return path.resolve(root, 'tests/e2e/fixtures/sales-history-supabase-mock.js');
+      }
+
+      if (
         process.env.E2E_SALES_HARNESS === '1' &&
         normalizedImporter?.endsWith('/src/Sales.jsx') &&
         source === './supabase'
@@ -49,6 +57,14 @@ export default defineConfig({
         source === './supabase'
       ) {
         return path.resolve(root, 'tests/e2e/fixtures/finance-supabase-mock.js');
+      }
+
+      if (
+        process.env.E2E_ADD_VARIANT_HARNESS === '1' &&
+        normalizedImporter?.endsWith('/src/AddProductVariant.jsx') &&
+        source === './supabase'
+      ) {
+        return path.resolve(root, 'tests/e2e/fixtures/add-variant-supabase-mock.js');
       }
 
       if (
