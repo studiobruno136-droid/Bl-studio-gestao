@@ -111,6 +111,15 @@ export default defineConfig({
         return path.resolve(root, 'tests/e2e/fixtures/production-supabase-mock.js');
       }
 
+
+      if (
+        process.env.E2E_SETTINGS_HARNESS === '1' &&
+        normalizedImporter?.endsWith('/src/Settings.jsx') &&
+        source === './supabase'
+      ) {
+        return path.resolve(root, 'tests/e2e/fixtures/settings-supabase-mock.js');
+      }
+
       if (
         process.env.E2E_ITP_HARNESS === '1' &&
         normalizedImporter?.endsWith('/src/Recipes.jsx') &&
