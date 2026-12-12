@@ -154,7 +154,14 @@ export default function SalesHistory() {
       'Produtos:',
       ...(sale.sale_items || []).map(item => `• ${item.product_name_snapshot || 'Produto'} — ${item.variant_description_snapshot || 'Variação'} — ${item.quantity} un. × ${money(item.unit_price)}`),
       `Total: ${money(sale.total_amount)}`,
-      `Pagamento: ${(sale.sale_payments || []).map(payment => PAYMENT_METHODS.find(method => method.value === payment.payment_method)?.label || payment.payment_method).join(', ') || 'Não informado'}`,
+      'Pagamentos:',
+      ...((sale.sale_payments || []).map(payment => {
+        const method = PAYMENT_METHODS.find(item => item.value === payment.payment_method)?.label || payment.payment_method;
+        return `• ${method}: ${money(payment.amount)}${payment.notes ? ` — ${payment.notes}` : ''}`;
+      }).length ? (sale.sale_payments || []).map(payment => {
+        const method = PAYMENT_METHODS.find(item => item.value === payment.payment_method)?.label || payment.payment_method;
+        return `• ${method}: ${money(payment.amount)}${payment.notes ? ` — ${payment.notes}` : ''}`;
+      }) : ['Não informado']),
       '',
       'B&L Studio — De fã para fãs. 💜'
     ];
