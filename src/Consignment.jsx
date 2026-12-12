@@ -583,7 +583,8 @@ export default function Consignment({ notify = () => {} }) {
   }
 
   function openShipmentWhatsApp() {
-    const phone = String(selectedPartner?.whatsapp || selectedPartner?.phone || '').replace(/\D/g, '');
+    const rawPhone = String(selectedPartner?.whatsapp || selectedPartner?.phone || '').replace(/\D/g, '');
+    const phone = rawPhone ? (rawPhone.startsWith('55') ? rawPhone : `55${rawPhone}`) : '';
     if (!phone || !selectedShipment) return;
     const lines = [
       `Olá, ${selectedPartner.name}! 💜 A B&L Studio confirma sua remessa em consignação.`,
