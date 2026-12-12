@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 test.describe('Produtos — catálogo em ambiente isolado e somente leitura', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/tests/e2e/fixtures/products-catalog-harness.html');
-    await expect(page.getByRole('heading', { name: 'Produtos' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Produtos', exact: true })).toBeVisible();
     await expect(page.getByText('Carregando produtos...')).toHaveCount(0);
   });
 
