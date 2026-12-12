@@ -34,7 +34,7 @@ test.describe('Auditoria aprofundada — Vendas/PDV', () => {
     await page.goto('/tests/e2e/fixtures/sales-harness.html');
     await page.getByLabel('Buscar produto manualmente').fill('Quadro Teste');
     const product = page.locator('.sales-pdv-product-suggestion').filter({ hasText: 'Quadro Teste' });
-    await product.getByRole('button').click();
+    await product.locator('.sales-pdv-product-select').click();
     const payment = page.locator('.sales-pdv-payment-row').first();
     await payment.locator('select').selectOption('pix');
     await payment.locator('input[type="number"]').fill('25');
