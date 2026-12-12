@@ -56,6 +56,14 @@ export default defineConfig({
       }
 
       if (
+        process.env.E2E_PURCHASES_HARNESS === '1' &&
+        normalizedImporter?.endsWith('/src/Purchases.jsx') &&
+        source === './supabase'
+      ) {
+        return path.resolve(root, 'tests/e2e/fixtures/purchases-supabase-mock.js');
+      }
+
+      if (
         process.env.E2E_PRODUCTION_HARNESS === '1' &&
         normalizedImporter?.endsWith('/src/Production.jsx') &&
         source === './supabase'
