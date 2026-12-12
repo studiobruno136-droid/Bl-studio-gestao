@@ -42,7 +42,8 @@ jobs:
           E2E_STOCK_HARNESS: '1'
           E2E_MATERIALS_HARNESS: '1'
           E2E_PRODUCTION_HARNESS: '1'
-          E2E_PURCHASES_HARNESS: '1'\n          E2E_SETTINGS_HARNESS: '1'
+          E2E_PURCHASES_HARNESS: '1'
+          E2E_SETTINGS_HARNESS: '1'
 
       - name: Salvar evidências em caso de falha
         if: failure()
