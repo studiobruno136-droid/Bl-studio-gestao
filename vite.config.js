@@ -87,6 +87,14 @@ export default defineConfig({
         return path.resolve(root, 'tests/e2e/fixtures/production-supabase-mock.js');
       }
 
+      if (
+        process.env.E2E_REPORTS_HARNESS === '1' &&
+        normalizedImporter?.endsWith('/src/Reports.jsx') &&
+        source === './supabase'
+      ) {
+        return path.resolve(root, 'tests/e2e/fixtures/reports-supabase-mock.js');
+      }
+
       return null;
     }
   }]
