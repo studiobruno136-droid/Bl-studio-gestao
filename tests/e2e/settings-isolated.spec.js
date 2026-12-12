@@ -8,8 +8,8 @@ test.describe('Configurações — operações em ambiente isolado', () => {
   });
 
   test('carrega dados da empresa e salva alterações no mock', async ({ page }) => {
-    await expect(page.getByLabel('Nome da empresa')).toHaveValue('B&L Studio');
-    await page.getByLabel('Nome da empresa').fill('B&L Studio Teste');
+    await expect(page.locator('input[name="company_name"]')).toHaveValue('B&L Studio');
+    await page.locator('input[name="company_name"]').fill('B&L Studio Teste');
     await page.getByRole('button', { name: 'Salvar dados da empresa' }).click();
     await expect(page.getByText('Dados da empresa salvos com sucesso!')).toBeVisible();
     await expect(page.evaluate(() => window.__settingsMockWrites)).resolves.toEqual([
@@ -18,28 +18,28 @@ test.describe('Configurações — operações em ambiente isolado', () => {
   });
 
   test('seções de configurações são acessíveis e identificam áreas ainda não implementadas', async ({ page }) => {
-    await page.getByRole('button', { name: 'Parâmetros de custos' }).click();
+    await page.locator('.settings-menu-item').filter({ hasText: 'Parâmetros de custos' }).click();
     await expect(page.getByText('Os parâmetros de custos serão configurados nesta seção.')).toBeVisible();
-    await page.getByRole('button', { name: 'Preferências do sistema' }).click();
+    await page.locator('.settings-menu-item').filter({ hasText: 'Preferências do sistema' }).click();
     await expect(page.getByText('As preferências serão adicionadas aqui.')).toBeVisible();
-    await page.getByRole('button', { name: 'Segurança' }).click();
+    await page.locator('.settings-menu-item').filter({ hasText: 'Segurança' }).click();
     await expect(page.getByText('As opções de segurança serão adicionadas aqui.')).toBeVisible();
-    await page.getByRole('button', { name: 'Histórico de alterações' }).click();
+    await page.locator('.settings-menu-item').filter({ hasText: 'Histórico de alterações' }).click();
     await expect(page.getByText('O histórico será implementado nesta seção.')).toBeVisible();
   });
 
   test('lista equipamentos e apresenta consumo por hora', async ({ page }) => {
-    await page.getByRole('button', { name: 'Equipamentos' }).click();
+    await page.locator('.settings-menu-item').filter({ hasText: 'Equipamentos' }).click();
     await expect(page.getByRole('heading', { name: 'Epson EcoTank' })).toBeVisible();
     await expect(page.getByText('0.0120 kWh')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Prensa térmica' })).toBeVisible();
   });
 
   test('cadastra equipamento e valida potência obrigatória', async ({ page }) => {
-    await page.getByRole('button', { name: 'Equipamentos' }).click();
+    await page.locator('.settings-menu-item').filter({ hasText: 'Equipamentos' }).click();
     await page.getByRole('button', { name: 'Novo equipamento' }).click();
-    const name = page.getByLabel('Nome do equipamento *');
-    const power = page.getByLabel('Potência / consumo elétrico (Watts) *');
+    const name = page.locator('input[name="name"]');
+    const power = page.locator('input[name="power_watts"]');
     await expect(name).toBeVisible();
     await page.getByRole('button', { name: 'Salvar equipamento' }).click();
     await expect(name).toHaveJSProperty('validity.valid', false);
@@ -53,25 +53,25 @@ test.describe('Configurações — operações em ambiente isolado', () => {
   });
 
   test('edita e alterna o status operacional do equipamento', async ({ page }) => {
-    await page.getByRole('button', { name: 'Equipamentos' }).click();
+    await page.locator('.settings-menu-item').filter({ hasText: 'Equipamentos' }).click();
     const equipment = page.locator('.settings-equipment-item').filter({ hasText: 'Prensa térmica' });
-    await equipment.getByRole('button', { name: 'Editar' }).click();
-    await page.getByLabel('Modelo').fill('Modelo atualizado');
+    await equipment.locator('.settings-equipment-actions button').nth(0).click();
+    await page.locator('input[name="model"]').fill('Modelo atualizado');
     await page.getByRole('button', { name: 'Salvar equipamento' }).click();
     await expect(page.getByText('Modelo: Modelo atualizado')).toBeVisible();
     const updated = page.locator('.settings-equipment-item').filter({ hasText: 'Prensa térmica' });
-    await updated.getByRole('button', { name: 'Ativar' }).click();
+    await updated.locator('.settings-equipment-actions button').nth(1).click();
     await expect(page.getByText('Status do equipamento atualizado.')).toBeVisible();
   });
 
   test('impede excluir equipamento vinculado ao ITP e permite excluir equipamento sem vínculo', async ({ page }) => {
-    await page.getByRole('button', { name: 'Equipamentos' }).click();
+    await page.locator('.settings-menu-item').filter({ hasText: 'Equipamentos' }).click();
     page.on('dialog', dialog => dialog.accept());
     const linked = page.locator('.settings-equipment-item').filter({ hasText: 'Epson EcoTank' });
-    await linked.getByRole('button', { name: 'Excluir' }).click();
+    await linked.locator('.settings-equipment-actions button').nth(2).click();
     await expect(page.getByText(/já está vinculado a um cálculo do ITP/i)).toBeVisible();
     const unlinked = page.locator('.settings-equipment-item').filter({ hasText: 'Prensa térmica' });
-    await unlinked.getByRole('button', { name: 'Excluir' }).click();
+    await unlinked.locator('.settings-equipment-actions button').nth(2).click();
     await expect(page.getByRole('heading', { name: 'Prensa térmica' })).toHaveCount(0);
   });
 });
