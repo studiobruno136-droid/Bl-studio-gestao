@@ -57,16 +57,23 @@ begin
     raise exception 'Situação de pedido inválida.';
   end if;
 
-  update public.sales
-     set fulfillment_status = p_next_status
+  select coalesce(fulfillment_status, 'pending')
+    into v_previous_status
+    from public.sales
    where id = p_sale_id
      and user_id = auth.uid()
      and status = 'completed'
-  returning coalesce(fulfillment_status, 'pending') into v_previous_status;
+   for update;
 
   if not found then
     raise exception 'Venda não encontrada ou não permite alteração do andamento.';
   end if;
+
+  update public.sales
+     set fulfillment_status = p_next_status
+   where id = p_sale_id
+     and user_id = auth.uid()
+     and status = 'completed';
 
   insert into public.sales_activity_log
     (user_id, sale_id, action, previous_value, new_value)
