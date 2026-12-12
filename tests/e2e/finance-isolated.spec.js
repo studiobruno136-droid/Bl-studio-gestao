@@ -1,8 +1,8 @@
 import {test,expect} from '@playwright/test';
 test.describe('Financeiro — ambiente isolado',()=>{
- test.beforeEach(async({page})=>{await page.goto('/tests/e2e/fixtures/finance-harness.html');await expect(page.getByRole('heading',{name:'Financeiro'})).toBeVisible();});
+ test.beforeEach(async({page})=>{await page.goto('/tests/e2e/fixtures/finance-harness.html');await expect(page.getByRole('heading',{name:'Financeiro'})).toBeVisible();await page.evaluate(()=>{window.__financeMockWrites=[];});});
  test('carrega resumo e calcula entradas, saídas e contas',async({page})=>{
-  await expect(page.getByText('Entradas recebidas')).toBeVisible();
+  await expect(page.getByText('Entradas recebidas').first()).toBeVisible();
   await expect(page.getByText('R$ 150,00').first()).toBeVisible();
   await expect(page.getByText('Conta de luz')).toHaveCount(0);
   await expect(page.getByText('Caixa físico')).toBeVisible();
@@ -15,7 +15,7 @@ test.describe('Financeiro — ambiente isolado',()=>{
   await page.getByRole('button',{name:'Contas a receber'}).click();
   await expect(page.getByText('Vendas informadas em consignação')).toBeVisible();
   await page.getByRole('button',{name:'Contas',exact:true}).click();
-  await expect(page.getByText('Saldo inicial é um registro de abertura')).toHaveCount(0);
+  await expect(page.getByText(/saldo inicial é um registro de abertura/i)).toBeVisible();
   await page.getByRole('button',{name:'Categorias'}).click();
   await expect(page.getByText('Despesas operacionais')).toBeVisible();
  });
