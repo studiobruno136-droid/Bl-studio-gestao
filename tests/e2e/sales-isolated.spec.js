@@ -19,16 +19,16 @@ test.describe('Vendas/PDV — operações isoladas', () => {
     await page.getByLabel('Buscar produto manualmente').fill('Quadro sem preço');
     const product = page.locator('.sales-pdv-product').filter({ hasText: 'Quadro sem preço' });
     await expect(product).toBeVisible();
-    const addButton = product.getByRole('button');
-    await expect(addButton).toBeDisabled();
-    await expect(addButton).toHaveAttribute('title', /preço de varejo/);
+    const selectButton = product.locator('.sales-pdv-product-select');
+    await expect(selectButton).toBeDisabled();
+    await expect(selectButton).toHaveAttribute('title', /preço de varejo/);
   });
 
   test('adiciona produto com preço ao carrinho', async ({ page }) => {
     await page.getByLabel('Buscar produto manualmente').fill('Quadro Teste');
     const product = page.locator('.sales-pdv-product').filter({ hasText: 'Quadro Teste' });
     await expect(product).toBeVisible();
-    await product.getByRole('button').click();
+    await product.getByRole('button', { name: /Adicionar Quadro Teste/ }).click();
     await expect(page.getByText('Subtotal')).toBeVisible();
     const cartItem = page.locator('.sales-pdv-cart-item').filter({ hasText: 'Quadro Teste' });
     await expect(cartItem).toBeVisible();
