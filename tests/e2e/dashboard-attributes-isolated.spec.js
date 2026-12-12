@@ -10,7 +10,7 @@ test.describe('Dashboard e Atributos — ambiente isolado', () => {
     await page.getByRole('button', { name: 'Dashboard' }).click();
     await expect(page.getByRole('heading', { name: 'Visão geral' })).toBeVisible();
     await expect(page.getByText('Produtos cadastrados')).toBeVisible();
-    await expect(page.getByText('Matérias-primas')).toBeVisible();
+    await expect(page.locator('.stat-card .stat-label').filter({ hasText: /^Matérias-primas$/ })).toBeVisible();
     await expect(page.getByText('Ordens de produção')).toBeVisible();
     await expect(page.getByText('Vendas registradas')).toBeVisible();
     await expect(page.locator('.stat-card').nth(0).locator('.stat-value')).toHaveText('12');
@@ -55,7 +55,8 @@ test.describe('Dashboard e Atributos — ambiente isolado', () => {
     await page.getByRole('button', { name: 'Salvar atributo' }).click();
     await expect(page.getByText('Acabamento', { exact: true })).toBeVisible();
     await page.getByLabel('Nova opção para Acabamento').fill('Dourado');
-    await page.getByRole('button', { name: 'Adicionar opção' }).click();
+    const optionForm = page.locator('form').filter({ has: page.getByLabel('Nova opção para Acabamento') });
+    await optionForm.getByRole('button', { name: 'Adicionar opção' }).click();
     await expect(page.getByText('Dourado', { exact: true })).toBeVisible();
     await expect(page.evaluate(() => window.__dashboardAttributesWrites.map(item => item.table))).resolves.toEqual(['attributes', 'attribute_options']);
   });
