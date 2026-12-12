@@ -9,7 +9,23 @@ export default defineConfig({
     name: 'bl-isolated-e2e-test-mocks',
     enforce: 'pre',
     resolveId(source, importer) {
-      const normalizedImporter = importer?.replaceAll('\\\\', '/');
+      const normalizedImporter = importer?.replaceAll('\\', '/').split('?')[0];
+
+      if (
+        process.env.E2E_DASHBOARD_ATTRIBUTES_HARNESS === '1' &&
+        (normalizedImporter?.endsWith('/src/main.jsx') || normalizedImporter?.endsWith('src/main.jsx')) &&
+        source === './supabase'
+      ) {
+        return path.resolve(root, 'tests/e2e/fixtures/dashboard-attributes-supabase-mock.js');
+      }
+
+      if (
+        process.env.E2E_DASHBOARD_ATTRIBUTES_HARNESS === '1' &&
+        normalizedImporter?.endsWith('/src/Sales.jsx') &&
+        source === './supabase'
+      ) {
+        return path.resolve(root, 'tests/e2e/fixtures/dashboard-attributes-supabase-mock.js');
+      }
 
       if (
         process.env.E2E_CONSIGNMENT_HARNESS === '1' &&
