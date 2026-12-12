@@ -168,6 +168,10 @@ export default function Sales() {
   const [barcodeInput, setBarcodeInput] = useState('');
   const [cart, setCart] = useState([]);
 
+  // Clientes opcionais vinculados às vendas padrão para emissão de comprovantes.
+  const [saleCustomers, setSaleCustomers] = useState([]);
+  const [selectedSaleCustomer, setSelectedSaleCustomer] = useState(null);
+
   // Parceiros/lojistas do atacado.
   const [wholesalePartners, setWholesalePartners] = useState([]);
   const [loadingWholesalePartners, setLoadingWholesalePartners] = useState(false);
@@ -417,6 +421,31 @@ export default function Sales() {
       active = false;
     };
   }, [mode, eventView]);
+
+  // Permite associar uma venda padrão a um cadastro para enviar o comprovante.
+  useEffect(() => {
+    if (mode !== 'standard') {
+      setSaleCustomers([]);
+      setSelectedSaleCustomer(null);
+      return;
+    }
+    let active = true;
+    async function loadSaleCustomers() {
+      const { data, error } = await supabase
+        .from('customers')
+        .select('id, name, customer_type, whatsapp, phone')
+        .order('name', { ascending: true });
+      if (!active) return;
+      if (error) {
+        console.error('Erro ao carregar clientes para venda:', error);
+        setSaleCustomers([]);
+      } else {
+        setSaleCustomers(data || []);
+      }
+    }
+    loadSaleCustomers();
+    return () => { active = false; };
+  }, [mode]);
 
   // No atacado, consulta somente os cadastros empresariais do usuário logado.
   useEffect(() => {
@@ -1581,7 +1610,11 @@ export default function Sales() {
         .from('sales')
         .insert({
           sale_mode: mode,
-          customer_id: mode === 'wholesale' ? selectedWholesalePartner.id : null,
+          customer_id: mode === 'wholesale'
+            ? selectedWholesalePartner.id
+            : mode === 'standard'
+              ? (selectedSaleCustomer?.id || null)
+              : null,
           ...(mode === 'event' ? {
             event_id: selectedEvent.id,
             register_session_id: openSession.id
@@ -2260,6 +2293,25 @@ export default function Sales() {
                   </div>
                   {isEvent && <span className="sales-status-pill open">CAIXA ABERTO</span>}
                 </div>
+
+                {mode === 'standard' && (
+                  <div className="sales-pdv-products" style={{ marginBottom: 18 }}>
+                    <label htmlFor="saleCustomer">Cliente (opcional)</label>
+                    <select
+                      id="saleCustomer"
+                      value={selectedSaleCustomer?.id || ''}
+                      onChange={event => setSelectedSaleCustomer(saleCustomers.find(customer => customer.id === event.target.value) || null)}
+                    >
+                      <option value="">Venda sem cliente vinculado</option>
+                      {saleCustomers.map(customer => (
+                        <option key={customer.id} value={customer.id}>
+                          {customer.name}{customer.customer_type === 'business' ? ' · Lojista' : ''}
+                        </option>
+                      ))}
+                    </select>
+                    <small>Ao selecionar um cadastro com WhatsApp, será possível preparar o comprovante após a venda.</small>
+                  </div>
+                )}
 
                 {mode === 'wholesale' && (
                   <div className="sales-pdv-products" style={{ marginBottom: 18 }}>
