@@ -10,7 +10,8 @@ test.describe('Auditoria aprofundada — Vendas/PDV', () => {
   test('finaliza venda com dinheiro acima do total e registra somente o valor aplicado + troco', async ({ page }) => {
     await page.goto('/tests/e2e/fixtures/sales-harness.html');
     await expect(page.getByRole('heading', { name: 'Venda', exact: true })).toBeVisible();
-    const product = page.locator('.sales-pdv-product').filter({ hasText: 'Quadro Teste' });
+    await page.getByLabel('Buscar produto manualmente').fill('Quadro Teste');
+    const product = page.locator('.sales-pdv-product-suggestion').filter({ hasText: 'Quadro Teste' });
     await product.getByRole('button').click();
     await page.locator('.sales-pdv-payment-row input[type="number"]').first().fill('25');
     await expect(page.getByText('Troco', { exact: true })).toBeVisible();
@@ -31,7 +32,8 @@ test.describe('Auditoria aprofundada — Vendas/PDV', () => {
 
   test('não permite finalizar venda com pagamento PIX acima do saldo restante', async ({ page }) => {
     await page.goto('/tests/e2e/fixtures/sales-harness.html');
-    const product = page.locator('.sales-pdv-product').filter({ hasText: 'Quadro Teste' });
+    await page.getByLabel('Buscar produto manualmente').fill('Quadro Teste');
+    const product = page.locator('.sales-pdv-product-suggestion').filter({ hasText: 'Quadro Teste' });
     await product.getByRole('button').click();
     const payment = page.locator('.sales-pdv-payment-row').first();
     await payment.locator('select').selectOption('pix');
