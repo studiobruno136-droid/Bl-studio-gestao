@@ -20,6 +20,14 @@ export default defineConfig({
       }
 
       if (
+        process.env.E2E_DASHBOARD_ATTRIBUTES_HARNESS === '1' &&
+        normalizedImporter?.endsWith('/src/Sales.jsx') &&
+        source === './supabase'
+      ) {
+        return path.resolve(root, 'tests/e2e/fixtures/dashboard-attributes-supabase-mock.js');
+      }
+
+      if (
         process.env.E2E_CONSIGNMENT_HARNESS === '1' &&
         normalizedImporter?.endsWith('/src/Consignment.jsx') &&
         source === './supabase'
