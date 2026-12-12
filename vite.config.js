@@ -12,6 +12,14 @@ export default defineConfig({
       const normalizedImporter = importer?.replaceAll('\\', '/').split('?')[0];
 
       if (
+        process.env.E2E_SALES_HARNESS === '1' &&
+        normalizedImporter?.endsWith('/src/Sales.jsx') &&
+        source === './supabase'
+      ) {
+        return path.resolve(root, 'tests/e2e/fixtures/sales-supabase-mock.js');
+      }
+
+      if (
         process.env.E2E_DASHBOARD_ATTRIBUTES_HARNESS === '1' &&
         (normalizedImporter?.endsWith('/src/main.jsx') || normalizedImporter?.endsWith('src/main.jsx')) &&
         source === './supabase'
