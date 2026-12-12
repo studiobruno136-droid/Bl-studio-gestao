@@ -590,13 +590,16 @@ export default function Consignment({ notify = () => {} }) {
       '',
       `Remessa nº ${selectedShipment.shipment_number}`,
       `Data: ${dateLabel(selectedShipment.shipment_date)}`,
-      'Produtos enviados:',
+      'Resumo dos produtos:',
       ...(selectedShipment.consignment_items || []).map(item =>
-        `• ${item.variant?.products?.name || 'Produto'} — ${variantLabel(item.variant)} — ${quantity(item.quantity_sent)} un. × ${money(item.agreed_unit_price)}`
+        `• ${item.variant?.products?.name || 'Produto'} — ${variantLabel(item.variant)} | Enviados: ${quantity(item.quantity_sent)} | Vendidos: ${quantity(item.quantity_sold_total)} | Devolvidos: ${quantity(item.quantity_returned_total)} | Com a loja: ${quantity(item.quantity_available)} | Unitário: ${money(item.agreed_unit_price)}`
       ),
-      `Valor total acordado: ${money((selectedShipment.consignment_items || []).reduce((sum, item) => sum + Number(item.quantity_sent || 0) * Number(item.agreed_unit_price || 0), 0))}`,
+      `Valor enviado na remessa: ${money((selectedShipment.consignment_items || []).reduce((sum, item) => sum + Number(item.quantity_sent || 0) * Number(item.agreed_unit_price || 0), 0))}`,
+      `Total vendido em consignação: ${money(totalSales)}`,
+      `Total recebido: ${money(totalReceived)}`,
+      `Saldo pendente: ${money(outstanding)}`,
       '',
-      'Guarde esta mensagem como comprovante da remessa.',
+      'Guarde esta mensagem como comprovante e resumo da movimentação consignada.',
       'B&L Studio — De fã para fãs. 💜'
     ];
     window.open(`https://wa.me/${phone}?text=${encodeURIComponent(lines.join('\n'))}`, '_blank', 'noopener,noreferrer');
