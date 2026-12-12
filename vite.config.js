@@ -55,6 +55,14 @@ export default defineConfig({
         return path.resolve(root, 'tests/e2e/fixtures/stock-supabase-mock.js');
       }
 
+      if (
+        process.env.E2E_PRODUCTION_HARNESS === '1' &&
+        normalizedImporter?.endsWith('/src/Production.jsx') &&
+        source === './supabase'
+      ) {
+        return path.resolve(root, 'tests/e2e/fixtures/production-supabase-mock.js');
+      }
+
       return null;
     }
   }]
