@@ -1495,3 +1495,71 @@
     padding: 10px;
   }
 }
+
+
+/* Histórico e detalhes de vendas */
+.sales-history-area {
+  margin-top: 24px;
+  padding: 18px;
+  border: 1px solid var(--sales-border);
+  border-radius: 15px;
+  background: var(--sales-panel);
+  color: var(--sales-text);
+}
+.sales-history-area .sales-pdv-section-heading { margin: 0; }
+.sales-history-area .sales-pdv-section-heading h3 { margin: 0 0 5px; }
+.sales-history-area .sales-pdv-section-heading p { margin: 0; color: var(--sales-muted); font-size: 12px; }
+.sales-history-area button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  border: 1px solid var(--sales-border); border-radius: 9px; padding: 9px 12px;
+  background: var(--sales-bg); color: var(--sales-text); font: inherit; font-size: 12px;
+  font-weight: 700; cursor: pointer;
+}
+.sales-history-area button:disabled { opacity: .55; cursor: not-allowed; }
+.sales-history-panel { margin-top: 16px; }
+.sales-history-toolbar { display: flex; gap: 9px; margin-bottom: 12px; }
+.sales-history-toolbar input, .sales-history-edit-payment select {
+  min-width: 0; flex: 1; padding: 10px 12px; border: 1px solid var(--sales-border);
+  border-radius: 9px; background: var(--sales-bg); color: var(--sales-text); font: inherit;
+}
+.sales-history-list { display: grid; gap: 8px; }
+.sales-history-row {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 12px; border: 1px solid var(--sales-border); border-radius: 10px;
+  background: var(--sales-bg);
+}
+.sales-history-row > div { display: grid; gap: 4px; min-width: 0; }
+.sales-history-row small, .sales-history-modal small { color: var(--sales-muted); font-size: 11px; overflow-wrap: anywhere; }
+.sales-history-overlay {
+  position: fixed; inset: 0; z-index: 1400; display: flex; align-items: center;
+  justify-content: center; padding: 14px; background: rgba(5,3,9,.82);
+}
+.sales-history-modal {
+  width: min(760px, 100%); max-height: 92vh; overflow: auto; padding: 20px;
+  border: 1px solid var(--sales-border); border-radius: 16px;
+  background: #1a1424; color: #f4eaff; box-shadow: 0 22px 70px #0009;
+}
+.sales-history-modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.sales-history-modal-head h3 { margin: 0 0 5px; }
+.sales-history-modal h4 { margin: 20px 0 10px; }
+.sales-history-modal-head button { padding: 7px; }
+.sales-history-detail-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin-top: 16px; }
+.sales-history-detail-grid > div { display: grid; gap: 5px; padding: 11px; border: 1px solid #352747; border-radius: 9px; background: #110d19; }
+.sales-history-items { display: grid; gap: 8px; }
+.sales-history-items > div { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 11px; border: 1px solid #352747; border-radius: 9px; background: #110d19; }
+.sales-history-items > div > div { display: grid; gap: 4px; min-width: 0; }
+.sales-history-total-lines { display: grid; gap: 7px; margin-top: 12px; padding: 12px; border-radius: 9px; background: #110d19; }
+.sales-history-total-lines > div { display: flex; justify-content: space-between; gap: 10px; }
+.sales-history-edit-button { margin-top: 7px; padding: 6px 8px !important; font-size: 11px !important; }
+.sales-history-edit-payment { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
+.sales-history-edit-payment select { flex: 1 1 160px; }
+.sales-history-whatsapp { width: 100%; margin-top: 18px; background: #245b43 !important; border-color: #357b5c !important; color: #fff !important; }
+.sales-history-muted { color: #b5a5c8; font-size: 11px; line-height: 1.5; }
+.sales-history-notice { padding: 9px 11px; border-radius: 8px; background: #203b31; color: #9be0ba; font-size: 12px; }
+@media(max-width:600px) {
+  .sales-history-toolbar { flex-direction: column; }
+  .sales-history-row { align-items: flex-start; flex-direction: column; }
+  .sales-history-row button { width: 100%; }
+  .sales-history-detail-grid { grid-template-columns: 1fr; }
+  .sales-history-modal { padding: 15px; }
+}
