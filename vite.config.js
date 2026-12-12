@@ -12,6 +12,14 @@ export default defineConfig({
       const normalizedImporter = importer?.replaceAll('\\\\', '/');
 
       if (
+        process.env.E2E_CONSIGNMENT_HARNESS === '1' &&
+        normalizedImporter?.endsWith('/src/Consignment.jsx') &&
+        source === './supabase'
+      ) {
+        return path.resolve(root, 'tests/e2e/fixtures/consignment-supabase-mock.js');
+      }
+
+      if (
         process.env.E2E_FINANCE_HARNESS === '1' &&
         normalizedImporter?.endsWith('/src/Finance.jsx') &&
         source === './supabase'
