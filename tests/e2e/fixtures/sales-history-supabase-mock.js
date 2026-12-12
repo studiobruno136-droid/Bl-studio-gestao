@@ -16,6 +16,7 @@ const sales = [
 ];
 const tables = {
   sales,
+  sale_payments:sales.flatMap(sale=>sale.sale_payments),
   sales_activity_log:[],
   payment_fee_settings:[{id:'fee-1',payment_method:'credit_card',payment_channel:'infinite_tap',card_brand:'Visa',fee_rate:2.5,is_active:true}]
 };
