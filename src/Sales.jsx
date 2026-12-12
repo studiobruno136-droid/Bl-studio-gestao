@@ -1747,20 +1747,17 @@ export default function Sales() {
   const currentPriceLabel = mode === 'wholesale' ? 'Atacado' : 'Varejo';
   const wholesaleCartQuantity = cart.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
 
-  const filteredProducts = products.filter(product => {
-    const query = productSearch.trim().toLowerCase();
-
-    if (!query) return true;
-
-    return [
-      product.products?.name,
-      product.products?.code,
-      product.sku,
-      product.barcode,
-      product.finish,
-      product.size
-    ].some(value => String(value || '').toLowerCase().includes(query));
-  });
+  const searchTerm = productSearch.trim().toLocaleLowerCase('pt-BR');
+  const filteredProducts = searchTerm
+    ? products.filter(product => [
+        product.products?.name,
+        product.products?.code,
+        product.sku,
+        product.barcode,
+        product.finish,
+        product.size
+      ].some(value => String(value || '').toLocaleLowerCase('pt-BR').includes(searchTerm))).slice(0, 8)
+    : [];
 
   const colors = isEvent
     ? {
@@ -2698,30 +2695,37 @@ export default function Sales() {
                       placeholder="Nome, código, SKU ou acabamento..."
                     />
 
-                    {loadingProducts && <p>Carregando produtos...</p>}
                     {productError && <p className="sales-error">{productError}</p>}
 
-                    {!loadingProducts && filteredProducts.length === 0 && (
-                      <p className="sales-pdv-empty">Nenhum produto encontrado.</p>
+                    {searchTerm && loadingProducts && (
+                      <p className="sales-pdv-search-hint">Buscando produtos...</p>
                     )}
 
-                    {!loadingProducts && filteredProducts.length > 0 && (
-                      <div className="sales-pdv-product-list">
+                    {searchTerm && !loadingProducts && filteredProducts.length === 0 && (
+                      <p className="sales-pdv-search-hint">Nenhum produto encontrado para essa pesquisa.</p>
+                    )}
+
+                    {searchTerm && !loadingProducts && filteredProducts.length > 0 && (
+                      <div className="sales-pdv-product-list" role="listbox" aria-label="Sugestões de produtos">
                         {filteredProducts.map(product => (
-                          <div className="sales-pdv-product" key={product.id}>
-                            <div>
+                          <div className="sales-pdv-product sales-pdv-product-suggestion" key={product.id}>
+                            <button
+                              type="button"
+                              className="sales-pdv-product-select"
+                              onClick={() => addToCart(product)}
+                              disabled={Number(product[currentPriceField] || 0) <= 0}
+                              title={Number(product[currentPriceField] || 0) <= 0 ? `Cadastre um preço de ${currentPriceLabel.toLowerCase()} para vender` : 'Selecionar produto'}
+                            >
                               <strong>{product.products?.name || 'Produto'}</strong>
-                              <span>{getVariantDescription(product)}</span>
-                              <small>
-                                Estoque: {product.stock_quantity} ·
-                                {' '}{currentPriceLabel}: {formatCurrency(product[currentPriceField])}
-                              </small>
-                            </div>
+                              <span>Código: {product.sku || 'Não informado'}</span>
+                              <small>Estoque: {Number(product.stock_quantity || 0)}</small>
+                            </button>
                             <button
                               type="button"
                               onClick={() => addToCart(product)}
                               disabled={Number(product[currentPriceField] || 0) <= 0}
-                              title={Number(product[currentPriceField] || 0) <= 0 ? `Cadastre um preço de ${currentPriceLabel.toLowerCase()} para vender` : 'Adicionar ao carrinho'}
+                              aria-label={`Adicionar ${product.products?.name || 'produto'} ao carrinho`}
+                              title="Adicionar ao carrinho"
                             >
                               <Plus size={18} />
                             </button>
