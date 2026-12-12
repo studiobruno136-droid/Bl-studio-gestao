@@ -1,5 +1,1 @@
-import React from 'react';
-import { createRoot } from 'react-dom/client';
-import App from '../../../src/main.jsx';
-
-createRoot(document.getElementById('root')).render(<App />);
+import '../../../src/main.jsx';
