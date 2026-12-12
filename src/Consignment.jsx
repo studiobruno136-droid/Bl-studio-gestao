@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle, CheckCircle2, ChevronDown, CreditCard, DollarSign,
   Package, Plus, RefreshCw, RotateCcw, Search, Send, Store, Trash2,
-  Truck, Wallet, X
+  Truck, Wallet, X, MessageCircle
 } from 'lucide-react';
 import { supabase } from './supabase';
 
@@ -582,6 +582,26 @@ export default function Consignment({ notify = () => {} }) {
     }
   }
 
+  function openShipmentWhatsApp() {
+    const phone = String(selectedPartner?.whatsapp || selectedPartner?.phone || '').replace(/\\D/g, '');
+    if (!phone || !selectedShipment) return;
+    const lines = [
+      `Olá, ${selectedPartner.name}! 💜 A B&L Studio confirma sua remessa em consignação.`,
+      '',
+      `Remessa nº ${selectedShipment.shipment_number}`,
+      `Data: ${dateLabel(selectedShipment.shipment_date)}`,
+      'Produtos enviados:',
+      ...(selectedShipment.consignment_items || []).map(item =>
+        `• ${item.variant?.products?.name || 'Produto'} — ${variantLabel(item.variant)} — ${quantity(item.quantity_sent)} un. × ${money(item.agreed_unit_price)}`
+      ),
+      `Valor total acordado: ${money((selectedShipment.consignment_items || []).reduce((sum, item) => sum + Number(item.quantity_sent || 0) * Number(item.agreed_unit_price || 0), 0))}`,
+      '',
+      'Guarde esta mensagem como comprovante da remessa.',
+      'B&L Studio — De fã para fãs. 💜'
+    ];
+    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(lines.join('\\n'))}`, '_blank', 'noopener,noreferrer');
+  }
+
   const metricCard = (label, value, icon, detail) => {
     const Icon = icon;
     return (
@@ -754,7 +774,12 @@ export default function Consignment({ notify = () => {} }) {
             <section style={{ ...panelStyle, display: 'grid', gap: 14 }}>
               <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
                 <div><div style={{ color: '#bd94ff', fontSize: 11, fontWeight: 800, letterSpacing: '.1em' }}>DETALHES DA REMESSA</div><h2 style={{ margin: '5px 0' }}>Remessa #{selectedShipment.shipment_number}</h2><div style={{ color: '#b5a5c8', fontSize: 13 }}>Data: {dateLabel(selectedShipment.shipment_date)} · <Status status={selectedShipment.status} /></div>{selectedShipment.notes && <p style={{ color: '#a996bd', margin: '8px 0 0', fontSize: 13 }}>{selectedShipment.notes}</p>}</div>
-                <button type="button" onClick={() => setSelectedShipmentId('')} style={buttonBase}><X size={15} /> Fechar detalhes</button>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  {(selectedPartner?.whatsapp || selectedPartner?.phone) && (
+                    <button type="button" onClick={openShipmentWhatsApp} style={{ ...buttonBase, background: '#245b43', borderColor: '#357b5c', color: '#fff' }}><MessageCircle size={15} /> Comprovante WhatsApp</button>
+                  )}
+                  <button type="button" onClick={() => setSelectedShipmentId('')} style={buttonBase}><X size={15} /> Fechar detalhes</button>
+                </div>
               </div>
 
               {selectedShipment.status === 'draft' && (
