@@ -66,7 +66,7 @@ export default function SalesHistory() {
 
   function openWhatsApp(sale) {
     const customer = sale.customers;
-    const phone = String(customer?.whatsapp || customer?.phone || '').replace(/\\D/g, '');
+    const phone = String(customer?.whatsapp || customer?.phone || '').replace(/\D/g, '');
     if (!phone) return;
     const lines = [
       'Olá! 💜 Obrigado por comprar na B&L Studio!',
@@ -80,7 +80,7 @@ export default function SalesHistory() {
       '',
       'B&L Studio — De fã para fãs. 💜'
     ];
-    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(lines.join('\\n'))}`, '_blank', 'noopener,noreferrer');
+    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(lines.join('\n'))}`, '_blank', 'noopener,noreferrer');
   }
 
   async function savePaymentMethod(payment) {
