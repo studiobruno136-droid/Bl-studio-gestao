@@ -1,0 +1,366 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { Search, RefreshCw, Eye, X, MessageCircle, Pencil, Check, AlertCircle } from 'lucide-react';
+import { supabase } from './supabase';
+
+const PAYMENT_METHODS = [
+  { value: 'cash', label: 'Dinheiro' },
+  { value: 'pix', label: 'PIX' },
+  { value: 'debit_card', label: 'Cartão de débito' },
+  { value: 'credit_card', label: 'Cartão de crédito' },
+  { value: 'transfer', label: 'Transferência' },
+  { value: 'other', label: 'Outro' },
+  { value: 'payment_link', label: 'Link de pagamento' }
+];
+
+const money = value => Number(value || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const dateTime = value => value ? new Date(value).toLocaleString('pt-BR') : 'Não informado';
+const modeLabel = value => ({ standard: 'Padrão', wholesale: 'Atacado', event: 'Evento' }[value] || value || 'Não informado');
+const statusLabel = value => ({ draft: 'Rascunho', completed: 'Concluída', cancelled: 'Cancelada' }[value] || value || 'Não informado');
+const fulfillmentLabel = value => ({ pending: 'Aguardando separação', separating: 'Separando', ready: 'Pronto', delivered: 'Entregue' }[value || 'pending'] || value || 'Aguardando separação');
+
+export default function SalesHistory() {
+  const [open, setOpen] = useState(false);
+  const [sales, setSales] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [search, setSearch] = useState('');
+  const [selected, setSelected] = useState(null);
+  const [editingPayment, setEditingPayment] = useState(null);
+  const [nextMethod, setNextMethod] = useState('cash');
+  const [savingPayment, setSavingPayment] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [activity, setActivity] = useState([]);
+  const [savingStatus, setSavingStatus] = useState(false);
+
+  async function loadSales() {
+    setLoading(true);
+    setError('');
+    const { data, error: queryError } = await supabase
+      .from('sales')
+      .select(`
+        id, sale_number, sale_mode, status, fulfillment_status, created_at, subtotal, discount, total_amount, notes, customer_id,
+        customers(id, name, whatsapp, phone),
+        sale_items(id, product_name_snapshot, variant_description_snapshot, quantity, unit_price),
+        sale_payments(id, payment_method, amount, notes, payment_date, fee_rate, fee_amount, net_amount, payment_channel, card_brand)
+      `)
+      .order('created_at', { ascending: false })
+      .limit(150);
+    if (queryError) {
+      setError('Não foi possível carregar o histórico: ' + queryError.message);
+      setSales([]);
+    } else {
+      setSales(data || []);
+    }
+    setLoading(false);
+  }
+
+  useEffect(() => {
+    if (open) loadSales();
+  }, [open]);
+
+  const filtered = useMemo(() => {
+    const term = search.trim().toLocaleLowerCase('pt-BR');
+    if (!term) return sales;
+    return sales.filter(sale =>
+      [sale.sale_number, sale.customers?.name, sale.status, modeLabel(sale.sale_mode)]
+        .some(value => String(value || '').toLocaleLowerCase('pt-BR').includes(term))
+    );
+  }, [sales, search]);
+
+  async function loadActivity(saleId) {
+    const { data, error: activityError } = await supabase
+      .from('sales_activity_log')
+      .select('id, action, previous_value, new_value, created_at')
+      .eq('sale_id', saleId)
+      .order('created_at', { ascending: false });
+    if (activityError) {
+      setActivity([]);
+      return;
+    }
+    setActivity(data || []);
+  }
+
+  async function cancelDraftSale() {
+    if (!selected?.id || selected.status !== 'draft') return;
+    if (!window.confirm('Cancelar este rascunho de venda?')) return;
+    setSavingStatus(true);
+    setError('');
+    try {
+      const { error: cancelError } = await supabase
+        .from('sales')
+        .update({ status: 'cancelled' })
+        .eq('id', selected.id)
+        .eq('status', 'draft');
+      if (cancelError) throw cancelError;
+      const { error: logError } = await supabase.from('sales_activity_log').insert({
+        sale_id: selected.id,
+        action: 'draft_sale_cancelled',
+        previous_value: { status: 'draft' },
+        new_value: { status: 'cancelled' }
+      });
+      if (logError) throw logError;
+      const updated = { ...selected, status: 'cancelled' };
+      setSelected(updated);
+      setSales(current => current.map(sale => sale.id === selected.id ? updated : sale));
+      await loadActivity(selected.id);
+      setNotice('Rascunho cancelado.');
+    } catch (cancelError) {
+      setError(cancelError.message || 'Não foi possível cancelar o rascunho.');
+    } finally {
+      setSavingStatus(false);
+    }
+  }
+
+  async function updateFulfillmentStatus(nextStatus) {
+    if (!selected?.id || selected.status !== 'completed' || savingStatus) return;
+    setSavingStatus(true);
+    setError('');
+    try {
+      const previousStatus = selected.fulfillment_status || 'pending';
+      const { error: updateError } = await supabase
+        .from('sales')
+        .update({ fulfillment_status: nextStatus })
+        .eq('id', selected.id)
+        .eq('status', 'completed');
+      if (updateError) throw updateError;
+      const { error: logError } = await supabase.from('sales_activity_log').insert({
+        sale_id: selected.id,
+        action: 'fulfillment_status_changed',
+        previous_value: { fulfillment_status: previousStatus },
+        new_value: { fulfillment_status: nextStatus }
+      });
+      if (logError) throw logError;
+      const updated = { ...selected, fulfillment_status: nextStatus };
+      setSelected(updated);
+      setSales(current => current.map(sale => sale.id === selected.id ? updated : sale));
+      await loadActivity(selected.id);
+      setNotice('Situação do pedido atualizada.');
+    } catch (statusError) {
+      setError(statusError.message || 'Não foi possível atualizar a situação do pedido.');
+    } finally {
+      setSavingStatus(false);
+    }
+  }
+
+  function openWhatsApp(sale) {
+    const customer = sale.customers;
+    const phone = String(customer?.whatsapp || customer?.phone || '').replace(/\D/g, '');
+    if (!phone) return;
+    const lines = [
+      'Olá! 💜 Obrigado por comprar na B&L Studio!',
+      '',
+      `Comprovante da venda nº ${sale.sale_number || sale.id}.`,
+      `Data: ${dateTime(sale.created_at)}`,
+      'Produtos:',
+      ...(sale.sale_items || []).map(item => `• ${item.product_name_snapshot || 'Produto'} — ${item.variant_description_snapshot || 'Variação'} — ${item.quantity} un. × ${money(item.unit_price)}`),
+      `Total: ${money(sale.total_amount)}`,
+      `Pagamento: ${(sale.sale_payments || []).map(payment => PAYMENT_METHODS.find(method => method.value === payment.payment_method)?.label || payment.payment_method).join(', ') || 'Não informado'}`,
+      '',
+      'B&L Studio — De fã para fãs. 💜'
+    ];
+    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(lines.join('\n'))}`, '_blank', 'noopener,noreferrer');
+  }
+
+  async function savePaymentMethod(payment) {
+    if (!selected || !payment?.id || !nextMethod) return;
+    const previousLabel = PAYMENT_METHODS.find(method => method.value === payment.payment_method)?.label || payment.payment_method;
+    const nextLabel = PAYMENT_METHODS.find(method => method.value === nextMethod)?.label || nextMethod;
+    if (payment.payment_method === nextMethod) {
+      setEditingPayment(null);
+      return;
+    }
+
+    setSavingPayment(true);
+    setNotice('');
+    setError('');
+    try {
+      let feeRate = 0;
+      let paymentChannel = null;
+      let cardBrand = null;
+      if (['debit_card', 'credit_card'].includes(nextMethod)) {
+        const { data: feeRows, error: feeError } = await supabase
+          .from('payment_fee_settings')
+          .select('payment_channel, card_brand, fee_rate')
+          .eq('payment_method', nextMethod)
+          .eq('is_active', true)
+          .limit(2);
+        if (feeError) throw feeError;
+        if (!feeRows?.length) throw new Error('Cadastre uma taxa ativa para essa forma de pagamento no Financeiro antes de fazer a correção.');
+        if (feeRows.length > 1) throw new Error('Há mais de uma taxa ativa para essa forma de pagamento. Ajuste as taxas no Financeiro antes de corrigir este lançamento para evitar aplicar uma taxa incorreta.');
+        const fee = feeRows[0];
+        feeRate = Number(fee.fee_rate || 0);
+        paymentChannel = fee.payment_channel || null;
+        cardBrand = fee.card_brand || null;
+      }
+
+      const amount = Number(payment.amount || 0);
+      const feeAmount = Number((amount * feeRate / 100).toFixed(2));
+      const previousNotes = payment.notes ? payment.notes + ' | ' : '';
+      const auditNote = `Forma de pagamento corrigida em ${new Date().toLocaleString('pt-BR')}: ${previousLabel} → ${nextLabel}`;
+      const { error: updateError } = await supabase
+        .from('sale_payments')
+        .update({
+          payment_method: nextMethod,
+          payment_channel: paymentChannel,
+          card_brand: cardBrand,
+          fee_rate: feeRate,
+          fee_amount: feeAmount,
+          net_amount: Number((amount - feeAmount).toFixed(2)),
+          notes: nextMethod === 'cash'
+            ? (payment.notes?.includes('Recebido:') ? previousNotes + auditNote : auditNote + ' | Valor recebido/troco não informado nesta correção.')
+            : auditNote
+        })
+        .eq('id', payment.id);
+      if (updateError) throw updateError;
+      const { error: activityError } = await supabase.from('sales_activity_log').insert({
+        sale_id: selected.id,
+        action: 'payment_method_changed',
+        previous_value: { payment_method: payment.payment_method, fee_rate: payment.fee_rate || 0, notes: payment.notes || null },
+        new_value: { payment_method: nextMethod, fee_rate: feeRate }
+      });
+      if (activityError) throw activityError;
+
+      setNotice('Forma de pagamento atualizada. A correção também foi registrada no histórico da venda.');
+      setEditingPayment(null);
+      await loadSales();
+      const refreshed = await supabase.from('sales').select(`
+        id, sale_number, sale_mode, status, fulfillment_status, created_at, subtotal, discount, total_amount, notes, customer_id,
+        customers(id, name, whatsapp, phone),
+        sale_items(id, product_name_snapshot, variant_description_snapshot, quantity, unit_price),
+        sale_payments(id, payment_method, amount, notes, payment_date, fee_rate, fee_amount, net_amount, payment_channel, card_brand)
+      `).eq('id', selected.id).single();
+      if (!refreshed.error) setSelected(refreshed.data);
+    } catch (saveError) {
+      setError(saveError.message || 'Não foi possível corrigir a forma de pagamento.');
+    } finally {
+      setSavingPayment(false);
+    }
+  }
+
+  return (
+    <section className="sales-history-area">
+      <div className="sales-pdv-section-heading">
+        <div>
+          <h3>Histórico de vendas</h3>
+          <p>Consulte os comprovantes e os detalhes das vendas registradas.</p>
+        </div>
+        <button type="button" onClick={() => setOpen(value => !value)}>{open ? 'Ocultar histórico' : 'Abrir histórico'}</button>
+      </div>
+
+      {open && (
+        <div className="sales-history-panel">
+          <div className="sales-history-toolbar">
+            <input value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar por número ou cliente..." />
+            <button type="button" onClick={loadSales} disabled={loading}><RefreshCw size={16} /> Atualizar</button>
+          </div>
+          {error && <p className="sales-error"><AlertCircle size={15} /> {error}</p>}
+          {notice && <p className="sales-history-notice">{notice}</p>}
+          {loading ? <p>Carregando vendas...</p> : filtered.length === 0 ? <p>Nenhuma venda encontrada.</p> : (
+            <div className="sales-history-list">
+              {filtered.map(sale => (
+                <div className="sales-history-row" key={sale.id}>
+                  <div>
+                    <strong>Venda nº {sale.sale_number || '—'}</strong>
+                    <small>{dateTime(sale.created_at)} · {sale.customers?.name || 'Venda sem cliente vinculado'}</small>
+                    <small>{modeLabel(sale.sale_mode)} · {statusLabel(sale.status)} · {money(sale.total_amount)}</small>
+                  </div>
+                  <button type="button" onClick={() => { setSelected(sale); setNotice(''); setError(''); loadActivity(sale.id); }}><Eye size={16} /> Exibir</button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {selected && (
+        <div className="sales-history-overlay" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !savingPayment) { setSelected(null); setEditingPayment(null); } }}>
+          <div className="sales-history-modal" role="dialog" aria-modal="true" aria-label={`Detalhes da venda ${selected.sale_number || ''}`}>
+            <div className="sales-history-modal-head">
+              <div><h3>Venda nº {selected.sale_number || '—'}</h3><small>{dateTime(selected.created_at)}</small></div>
+              <button type="button" aria-label="Fechar" onClick={() => { setSelected(null); setEditingPayment(null); }}><X size={20} /></button>
+            </div>
+            <div className="sales-history-detail-grid">
+              <div><small>Tipo</small><strong>{modeLabel(selected.sale_mode)}</strong></div>
+              <div><small>Situação</small><strong>{statusLabel(selected.status)}</strong></div>
+              <div><small>Cliente / lojista</small><strong>{selected.customers?.name || 'Não vinculado'}</strong></div>
+              <div><small>Consignação</small><strong>{/consign/i.test(selected.notes || '') ? 'Relacionada à consignação' : 'Não'}</strong></div>
+              <div><small>Andamento do pedido</small><strong>{fulfillmentLabel(selected.fulfillment_status)}</strong></div>
+            </div>
+            {selected.status === 'draft' && (
+              <div className="sales-history-status-actions">
+                <strong>Rascunho ainda não finalizado</strong>
+                <button type="button" onClick={cancelDraftSale} disabled={savingStatus}>Cancelar rascunho</button>
+              </div>
+            )}
+            {selected.status === 'completed' && (
+              <div className="sales-history-status-actions">
+                <strong>Andamento do pedido</strong>
+                <div>
+                  <button type="button" onClick={() => updateFulfillmentStatus('separating')} disabled={savingStatus || selected.fulfillment_status === 'separating'}>Separar</button>
+                  <button type="button" onClick={() => updateFulfillmentStatus('ready')} disabled={savingStatus || selected.fulfillment_status === 'ready'}>Marcar pronto</button>
+                  <button type="button" onClick={() => updateFulfillmentStatus('delivered')} disabled={savingStatus || selected.fulfillment_status === 'delivered'}>Marcar entregue</button>
+                </div>
+              </div>
+            )}
+            {selected.status === 'completed' && (
+              <p className="sales-history-muted">O cancelamento de uma venda concluída ainda não está liberado: exige estorno controlado do estoque e do financeiro para evitar divergências.</p>
+            )}
+            <h4>Produtos</h4>
+            <div className="sales-history-items">
+              {(selected.sale_items || []).map(item => (
+                <div key={item.id}><div><strong>{item.product_name_snapshot}</strong><small>{item.variant_description_snapshot || 'Variação'}</small><small>{item.quantity} × {money(item.unit_price)}</small></div><strong>{money(Number(item.quantity || 0) * Number(item.unit_price || 0))}</strong></div>
+              ))}
+            </div>
+            <div className="sales-history-total-lines">
+              <div><span>Subtotal</span><strong>{money(selected.subtotal)}</strong></div>
+              <div><span>Desconto</span><strong>{money(selected.discount)}</strong></div>
+              <div><span>Total</span><strong>{money(selected.total_amount)}</strong></div>
+            </div>
+            <h4>Formas de pagamento</h4>
+            <div className="sales-history-items">
+              {(selected.sale_payments || []).map(payment => (
+                <div key={payment.id}>
+                  <div>
+                    <strong>{PAYMENT_METHODS.find(method => method.value === payment.payment_method)?.label || payment.payment_method}</strong>
+                    <small>Valor aplicado: {money(payment.amount)}</small>
+                    {payment.notes && <small>{payment.notes}</small>}
+                    {editingPayment === payment.id ? (
+                      <div className="sales-history-edit-payment">
+                        <select value={nextMethod} onChange={event => setNextMethod(event.target.value)}>
+                          {PAYMENT_METHODS.map(method => <option key={method.value} value={method.value}>{method.label}</option>)}
+                        </select>
+                        <button type="button" onClick={() => savePaymentMethod(payment)} disabled={savingPayment}><Check size={15} /> Salvar</button>
+                        <button type="button" onClick={() => setEditingPayment(null)}>Cancelar</button>
+                      </div>
+                    ) : (
+                      <button type="button" className="sales-history-edit-button" onClick={() => { setEditingPayment(payment.id); setNextMethod(payment.payment_method); }}><Pencil size={14} /> Corrigir forma</button>
+                    )}
+                  </div>
+                  <strong>{money(payment.amount)}</strong>
+                </div>
+              ))}
+            </div>
+            <h4>Histórico de alterações</h4>
+            {activity.length ? (
+              <div className="sales-history-items">
+                {activity.map(entry => (
+                  <div key={entry.id}>
+                    <div>
+                      <strong>{entry.action === 'payment_method_changed' ? 'Forma de pagamento corrigida' : 'Situação do pedido alterada'}</strong>
+                      <small>{dateTime(entry.created_at)}</small>
+                      <small>{JSON.stringify(entry.previous_value || {})} → {JSON.stringify(entry.new_value || {})}</small>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : <p className="sales-history-muted">Nenhuma alteração registrada nesta venda.</p>}
+            {selected.customers?.whatsapp || selected.customers?.phone ? (
+              <button type="button" className="sales-history-whatsapp" onClick={() => openWhatsApp(selected)}><MessageCircle size={17} /> Preparar comprovante no WhatsApp</button>
+            ) : <p className="sales-history-muted">Esta venda não tem cliente com telefone/WhatsApp vinculado.</p>}
+            <p className="sales-history-muted">O envio abre o WhatsApp com a mensagem preenchida; é necessário tocar em Enviar. O envio automático exige integração oficial e credenciais.</p>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
