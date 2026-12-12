@@ -9,10 +9,14 @@ test.describe('Vendas/PDV — operações isoladas', () => {
 
   test('abre no modo padrão e carrega o catálogo fictício', async ({ page }) => {
     await expect(page.getByRole('button', { name: /Venda padrão/ })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.sales-pdv-product')).toHaveCount(0);
+    await page.getByLabel('Buscar produto manualmente').fill('Quadro');
     await expect(page.getByText('Quadro Teste', { exact: true })).toBeVisible();
+    await expect(page.getByText('Quadro sem preço', { exact: true })).toBeVisible();
   });
 
   test('impede adicionar produto sem preço de varejo', async ({ page }) => {
+    await page.getByLabel('Buscar produto manualmente').fill('Quadro sem preço');
     const product = page.locator('.sales-pdv-product').filter({ hasText: 'Quadro sem preço' });
     await expect(product).toBeVisible();
     const addButton = product.getByRole('button');
@@ -21,6 +25,7 @@ test.describe('Vendas/PDV — operações isoladas', () => {
   });
 
   test('adiciona produto com preço ao carrinho', async ({ page }) => {
+    await page.getByLabel('Buscar produto manualmente').fill('Quadro Teste');
     const product = page.locator('.sales-pdv-product').filter({ hasText: 'Quadro Teste' });
     await expect(product).toBeVisible();
     await product.getByRole('button').click();
