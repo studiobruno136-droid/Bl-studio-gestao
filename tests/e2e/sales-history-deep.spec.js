@@ -15,7 +15,7 @@ test.describe('Auditoria aprofundada — Histórico de vendas', () => {
 
   test('filtra histórico por cliente e número da venda', async ({ page }) => {
     await page.getByRole('button', { name: 'Abrir histórico' }).click();
-    const search=page.getByPlaceholder(/Buscar por venda, cliente ou status/i);
+    const search=page.getByPlaceholder(/Buscar por número ou cliente/i);
     await search.fill('Cliente Teste');
     await expect(page.getByText('Venda nº 1001')).toBeVisible();
     await search.fill('1000');
