@@ -25,7 +25,9 @@ test.describe('Vendas/PDV — operações isoladas', () => {
     await expect(product).toBeVisible();
     await product.getByRole('button').click();
     await expect(page.getByText('Subtotal')).toBeVisible();
-    await expect(page.getByText('R$ 20,00')).toBeVisible();
+    const cartItem = page.locator('.sales-pdv-cart-item').filter({ hasText: 'Quadro Teste' });
+    await expect(cartItem).toBeVisible();
+    await expect(cartItem).toContainText('R$ 20,00');
   });
 
   test('valida código de barras não cadastrado', async ({ page }) => {
