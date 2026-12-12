@@ -2,15 +2,20 @@ name: B&L Studio - Verificação de qualidade
 
 on:
   push:
-    branches: [main, test/playwright-smoke]
+    branches: [main, test/playwright-smoke, test/products-readonly]
   pull_request:
     branches: [main]
   workflow_dispatch:
 
 jobs:
   build-and-e2e:
-    name: Compilação e teste de abertura
+    name: Compilação e testes automatizados
     runs-on: ubuntu-latest
+    env:
+      VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+      E2E_TEST_EMAIL: ${{ secrets.E2E_TEST_EMAIL }}
+      E2E_TEST_PASSWORD: ${{ secrets.E2E_TEST_PASSWORD }}
 
     steps:
       - name: Baixar código
