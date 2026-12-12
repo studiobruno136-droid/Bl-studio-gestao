@@ -14,13 +14,13 @@ test.describe('Auditoria aprofundada — Criação de variantes', () => {
 
   test('cria variante, vincula somente atributos ausentes e grava opções', async ({page})=>{
     page.on('dialog',dialog=>dialog.accept());
-    await page.getByLabel('Tamanho').selectOption('size-a4');
-    await page.getByLabel('Acabamento').selectOption('finish-gold');
-    await page.getByLabel('Estoque inicial').fill('3');
-    await page.getByLabel('Estoque mínimo').fill('1');
-    await page.getByLabel('Custo unitário (R$)').fill('4');
-    await page.getByLabel('Preço varejo (R$)').fill('20');
-    await page.getByLabel('Preço atacado (R$)').fill('12');
+    await page.locator('select').nth(0).selectOption('size-a4');
+    await page.locator('select').nth(1).selectOption('finish-gold');
+    await page.locator('input[type="number"]').nth(0).fill('3');
+    await page.locator('input[type="number"]').nth(1).fill('1');
+    await page.locator('input[type="number"]').nth(2).fill('4');
+    await page.locator('input[type="number"]').nth(3).fill('20');
+    await page.locator('input[type="number"]').nth(4).fill('12');
     await page.getByRole('button',{name:'Salvar nova variante'}).click();
     const state=await page.evaluate(()=>window.__variantState);
     const writes=await page.evaluate(()=>window.__variantWrites);
@@ -37,8 +37,8 @@ test.describe('Auditoria aprofundada — Criação de variantes', () => {
   });
 
   test('impede estoque inicial negativo pela validação do formulário', async ({page})=>{
-    await page.getByLabel('Tamanho').selectOption('size-a4');
-    await page.getByLabel('Estoque inicial').fill('-1');
+    await page.locator('select').nth(0).selectOption('size-a4');
+    await page.locator('input[type="number"]').nth(0).fill('-1');
     await page.getByRole('button',{name:'Salvar nova variante'}).click();
     await expect(page.evaluate(()=>window.__variantWrites)).resolves.toEqual([]);
   });
@@ -46,8 +46,8 @@ test.describe('Auditoria aprofundada — Criação de variantes', () => {
   test('remove a variante recém-criada se falhar a gravação dos atributos', async ({page})=>{
     page.on('dialog',dialog=>dialog.accept());
     await page.evaluate(()=>{window.__failAttributeValues=true;});
-    await page.getByLabel('Tamanho').selectOption('size-a4');
-    await page.getByLabel('Acabamento').selectOption('finish-gold');
+    await page.locator('select').nth(0).selectOption('size-a4');
+    await page.locator('select').nth(1).selectOption('finish-gold');
     await page.getByRole('button',{name:'Salvar nova variante'}).click();
     const state=await page.evaluate(()=>window.__variantState);
     const writes=await page.evaluate(()=>window.__variantWrites);
