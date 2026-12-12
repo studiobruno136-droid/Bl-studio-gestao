@@ -18,7 +18,7 @@ test('a aplicação abre sem erros e apresenta uma tela inicial válida', async 
   } else {
     await expect(page.locator('.app-shell')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Dashboard' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Vendas' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Vendas', exact: true })).toBeVisible();
   }
 
   expect(pageErrors).toEqual([]);
