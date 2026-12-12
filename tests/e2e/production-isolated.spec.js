@@ -56,7 +56,7 @@ test.describe('Produção — operações em ambiente isolado', () => {
     await page.getByText('Quantidade solicitada', { exact: true }).locator('..').locator('input').fill('3');
     await page.getByText('Observação do item (opcional)', { exact: true }).locator('..').locator('input').fill('Prioridade alta');
     await page.getByRole('button', { name: 'Adicionar item' }).click();
-    await expect(page.getByText('Quadro Mikasa')).toBeVisible();
+    await expect(page.getByText('Quadro Mikasa', { exact: true })).toBeVisible();
     await expect(page.evaluate(() => window.__productionMockWrites)).resolves.toEqual([
       { table: 'production_items', operation: 'insert', payload: {
         user_id: 'test-user', production_order_id: 'order-1', variant_id: 'variant-2',
@@ -70,7 +70,7 @@ test.describe('Produção — operações em ambiente isolado', () => {
     await page.getByText('Produto / acabamento', { exact: true }).locator('..').locator('select').selectOption('variant-1');
     const quantityInput = page.getByText('Quantidade solicitada', { exact: true }).locator('..').locator('input');
     await quantityInput.fill('0');
-    await expect(quantityInput).toBeInvalid();
+    expect(await quantityInput.evaluate(element => element.checkValidity())).toBe(false);
     await page.getByRole('button', { name: 'Adicionar item' }).click();
     await expect(page.evaluate(() => window.__productionMockWrites)).resolves.toEqual([]);
   });
