@@ -39,6 +39,7 @@ jobs:
         env:
           E2E_SALES_HARNESS: '1'
           E2E_SALES_HISTORY_HARNESS: '1'
+          E2E_ADD_VARIANT_HARNESS: '1'
           E2E_PRODUCTS_HARNESS: '1'
           E2E_SUPPLIERS_HARNESS: '1'
           E2E_CUSTOMERS_HARNESS: '1'
