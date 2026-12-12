@@ -2,6 +2,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import Sales from './Sales';
+import SalesHistory from './SalesHistory';
 import Consignment from './Consignment';
 import Finance from './Finance';
 import {
@@ -160,6 +161,7 @@ function App() {
       label: 'Comercial',
       items: [
         { id: 'sales', label: 'Vendas', icon: ShoppingBag },
+        { id: 'sales-history', label: 'Histórico de vendas', icon: FileText },
         { id: 'customers', label: 'Clientes', icon: Users },
         { id: 'suppliers', label: 'Fornecedores', icon: Truck },
         { id: 'consignment', label: 'Consignação', icon: BriefcaseBusiness }
@@ -278,6 +280,8 @@ function App() {
             <Suppliers notify={notify} />
           ) : page === 'sales' ? (
             <Sales notify={notify} />
+          ) : page === 'sales-history' ? (
+            <SalesHistory />
           ) : page === 'consignment' ? (
             <Consignment notify={notify} />
       ) : page === 'finance' ? (

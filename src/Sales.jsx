@@ -13,7 +13,6 @@ import {
 } from 'lucide-react';
 
 import './Sales.css';
-import SalesHistory from './SalesHistory';
 
 const MODES = {
   standard: {
@@ -2996,7 +2995,6 @@ export default function Sales() {
           </div>
         )}
 
-        <SalesHistory />
       </section>
     </div>
   );
