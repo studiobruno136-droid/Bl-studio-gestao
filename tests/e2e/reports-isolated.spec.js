@@ -8,7 +8,7 @@ test.describe('Relatórios — ambiente isolado',()=>{
  test('carrega indicadores calculados a partir de dados fictícios',async({page})=>{
   await expect(page.getByText('Faturamento concluído')).toBeVisible();
   await expect(page.getByText('R$ 100,00').first()).toBeVisible();
-  await expect(page.getByText('Vendas concluídas')).toBeVisible();
+  await expect(page.getByText('Vendas concluídas', { exact: true })).toBeVisible();
   await expect(page.getByText('Produtos mais vendidos')).toBeVisible();
   await expect(page.getByText('Quadro teste')).toBeVisible();
  });
