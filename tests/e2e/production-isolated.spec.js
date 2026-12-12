@@ -36,10 +36,10 @@ test.describe('Produção — operações em ambiente isolado', () => {
   test('cria ordem com destino, datas e observação', async ({ page }) => {
     await page.getByRole('button', { name: 'Nova ordem' }).click();
     await expect(page.getByRole('heading', { name: 'Nova ordem de produção' })).toBeVisible();
-    await page.getByLabel('Destino da produção').selectOption('Reposição para atacado');
-    await page.getByLabel('Data de confirmação').fill('2026-12-12');
-    await page.getByLabel('Prazo (opcional)').fill('2026-12-18');
-    await page.getByLabel('Observações (opcional)').fill('Ordem criada no teste');
+    await page.getByText('Destino da produção', { exact: true }).locator('..').locator('select').selectOption('Reposição para atacado');
+    await page.getByText('Data de confirmação', { exact: true }).locator('..').locator('input').fill('2026-12-12');
+    await page.getByText('Prazo (opcional)', { exact: true }).locator('..').locator('input').fill('2026-12-18');
+    await page.getByText('Observações (opcional)', { exact: true }).locator('..').locator('textarea').fill('Ordem criada no teste');
     await page.getByRole('button', { name: 'Criar ordem' }).click();
     await expect(page.getByRole('heading', { name: 'Ordem #102' })).toBeVisible();
     await expect(page.evaluate(() => window.__productionMockWrites)).resolves.toEqual([
@@ -52,9 +52,9 @@ test.describe('Produção — operações em ambiente isolado', () => {
 
   test('abre ordem e adiciona item com custo unitário congelado', async ({ page }) => {
     await page.getByRole('button', { name: 'Abrir' }).first().click();
-    await page.getByLabel('Produto / acabamento').selectOption('variant-2');
-    await page.getByLabel('Quantidade solicitada').fill('3');
-    await page.getByLabel('Observação do item (opcional)').fill('Prioridade alta');
+    await page.getByText('Produto / acabamento', { exact: true }).locator('..').locator('select').selectOption('variant-2');
+    await page.locator('.modalShade').last().getByText('Quantidade solicitada', { exact: true }).locator('..').locator('input').fill('3');
+    await page.getByText('Observação do item (opcional)', { exact: true }).locator('..').locator('input').fill('Prioridade alta');
     await page.getByRole('button', { name: 'Adicionar item' }).click();
     await expect(page.getByText('Quadro Mikasa')).toBeVisible();
     await expect(page.evaluate(() => window.__productionMockWrites)).resolves.toEqual([
@@ -67,8 +67,8 @@ test.describe('Produção — operações em ambiente isolado', () => {
 
   test('não permite adicionar item com quantidade zero', async ({ page }) => {
     await page.getByRole('button', { name: 'Abrir' }).first().click();
-    await page.getByLabel('Produto / acabamento').selectOption('variant-1');
-    const quantityInput = page.getByLabel('Quantidade solicitada');
+    await page.getByText('Produto / acabamento', { exact: true }).locator('..').locator('select').selectOption('variant-1');
+    const quantityInput = page.locator('.modalShade').last().getByText('Quantidade solicitada', { exact: true }).locator('..').locator('input');
     await quantityInput.fill('0');
     await expect(quantityInput).toBeInvalid();
     await page.getByRole('button', { name: 'Adicionar item' }).click();
@@ -77,7 +77,7 @@ test.describe('Produção — operações em ambiente isolado', () => {
 
   test('atualiza status da ordem', async ({ page }) => {
     await page.getByRole('button', { name: 'Abrir' }).first().click();
-    await page.locator('select').filter({ has: page.locator('option[value="in_production"]') }).selectOption('in_production');
+    await page.locator('.modalShade').last().locator('select').first().selectOption('in_production');
     await expect(page.evaluate(() => window.__productionMockWrites)).resolves.toEqual([
       { table: 'production_orders', operation: 'update', payload: { status: 'in_production' }, filters: [['id', 'order-1']] }
     ]);
@@ -100,7 +100,7 @@ test.describe('Produção — operações em ambiente isolado', () => {
 
   test('não oferece produtos de revenda para produção', async ({ page }) => {
     await page.getByRole('button', { name: 'Abrir' }).first().click();
-    const options = await page.getByLabel('Produto / acabamento').locator('option').allTextContents();
+    const options = await page.getByText('Produto / acabamento', { exact: true }).locator('..').locator('select option').allTextContents();
     expect(options.join(' ')).not.toContain('Caneca pronta');
   });
 });
