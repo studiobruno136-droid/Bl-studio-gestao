@@ -72,13 +72,14 @@ test.describe('Estoque — operações em ambiente isolado', () => {
   });
 
   test('registra entrada, atualiza saldo e registra histórico', async ({ page }) => {
-    await page.getByRole('button', { name: 'Movimentar' }).first().click();
+    const targetRow = page.locator('.table-panel').first().locator('tbody tr').filter({ hasText: 'QD-006-01' });
+    await targetRow.getByRole('button', { name: 'Movimentar' }).click();
     await page.getByLabel('Quantidade').fill('3');
     await page.getByLabel('Motivo / observação').fill('Entrada de teste');
     await page.getByRole('button', { name: 'Registrar movimentação' }).click();
 
     await expect(page.getByRole('heading', { name: 'Movimentar estoque' })).toHaveCount(0);
-    await expect(page.getByText('15', { exact: true })).toBeVisible();
+    await expect(page.locator('.table-panel').first().locator('tbody tr').filter({ hasText: 'QD-006-01' })).toContainText('15');
     await page.getByRole('button', { name: 'Ver histórico' }).click();
     await expect(page.getByText('Entrada de teste')).toBeVisible();
     await expect(page.evaluate(() => window.__stockMockWrites)).resolves.toEqual([
@@ -105,12 +106,13 @@ test.describe('Estoque — operações em ambiente isolado', () => {
   });
 
   test('registra ajuste positivo e negativo, inclusive saldo negativo', async ({ page }) => {
-    await page.getByRole('button', { name: 'Movimentar' }).nth(3).click();
+    const targetRow = page.locator('.table-panel').first().locator('tbody tr').filter({ hasText: 'QD-006-02' });
+    await targetRow.getByRole('button', { name: 'Movimentar' }).click();
     await page.getByLabel('Tipo de movimentação').selectOption('adjustment');
     await page.getByLabel('Quantidade').fill('-4');
     await page.getByRole('button', { name: 'Registrar movimentação' }).click();
 
-    await expect(page.getByText('-6', { exact: true })).toBeVisible();
+    await expect(page.locator('.table-panel').first().locator('tbody tr').filter({ hasText: 'QD-006-02' })).toContainText('-6');
     await expect(page.evaluate(() => window.__stockMockWrites)).resolves.toEqual([
       { table: 'stock_movements', operation: 'insert', payload: {
         user_id: 'test-user', variant_id: 'variant-4', movement_type: 'adjustment', quantity: -4, description: null
