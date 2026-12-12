@@ -144,7 +144,8 @@ export default function SalesHistory() {
 
   function openWhatsApp(sale) {
     const customer = sale.customers;
-    const phone = String(customer?.whatsapp || customer?.phone || '').replace(/\D/g, '');
+    const rawPhone = String(customer?.whatsapp || customer?.phone || '').replace(/\D/g, '');
+    const phone = rawPhone ? (rawPhone.startsWith('55') ? rawPhone : `55${rawPhone}`) : '';
     if (!phone) return;
     const lines = [
       'Olá! 💜 Obrigado por comprar na B&L Studio!',
