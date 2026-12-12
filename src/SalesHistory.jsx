@@ -183,11 +183,11 @@ export default function SalesHistory() {
           .select('payment_channel, card_brand, fee_rate')
           .eq('payment_method', nextMethod)
           .eq('is_active', true)
-          .order('fee_rate', { ascending: true })
-          .limit(1);
+          .limit(2);
         if (feeError) throw feeError;
-        const fee = feeRows?.[0];
-        if (!fee) throw new Error('Cadastre uma taxa ativa para essa forma de pagamento no Financeiro antes de fazer a correção.');
+        if (!feeRows?.length) throw new Error('Cadastre uma taxa ativa para essa forma de pagamento no Financeiro antes de fazer a correção.');
+        if (feeRows.length > 1) throw new Error('Há mais de uma taxa ativa para essa forma de pagamento. Ajuste as taxas no Financeiro antes de corrigir este lançamento para evitar aplicar uma taxa incorreta.');
+        const fee = feeRows[0];
         feeRate = Number(fee.fee_rate || 0);
         paymentChannel = fee.payment_channel || null;
         cardBrand = fee.card_brand || null;
