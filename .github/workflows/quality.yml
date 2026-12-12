@@ -2,7 +2,7 @@ name: B&L Studio - Verificação de qualidade
 
 on:
   push:
-    branches: [main, test/playwright-smoke, test/products-readonly, test/products-catalog-readonly, test/suppliers-isolated]
+    branches: [main, test/playwright-smoke, test/products-readonly, test/products-catalog-readonly, test/suppliers-isolated, test/customers-isolated]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -38,6 +38,7 @@ jobs:
         env:
           E2E_PRODUCTS_HARNESS: '1'
           E2E_SUPPLIERS_HARNESS: '1'
+          E2E_CUSTOMERS_HARNESS: '1'
 
       - name: Salvar evidências em caso de falha
         if: failure()
