@@ -45,7 +45,7 @@ test.describe('ITP — operações em ambiente isolado', () => {
     const row = page.locator('tr').filter({ hasText:'Papel fotográfico Ultra' });
     await row.getByRole('button', { name:'Editar' }).click();
     await row.locator('input[type="number"]').fill('0');
-    await row.getByRole('button', { name:'Salvar' }).click();
+    await row.locator('button').first().click();
     await expect(page.evaluate(() => window.__itpWrites)).resolves.toEqual([]);
   });
   test('salva tempo de produção, lote e margem no perfil', async ({ page }) => {
