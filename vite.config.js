@@ -60,6 +60,14 @@ export default defineConfig({
       }
 
       if (
+        process.env.E2E_ADD_VARIANT_HARNESS === '1' &&
+        normalizedImporter?.endsWith('/src/AddProductVariant.jsx') &&
+        source === './supabase'
+      ) {
+        return path.resolve(root, 'tests/e2e/fixtures/add-variant-supabase-mock.js');
+      }
+
+      if (
         process.env.E2E_PRODUCTS_HARNESS === '1' &&
         normalizedImporter?.endsWith('/src/Productos.jsx')
       ) {
