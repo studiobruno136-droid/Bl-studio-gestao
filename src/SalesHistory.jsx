@@ -207,7 +207,8 @@ export default function SalesHistory() {
           fee_amount: feeAmount,
           net_amount: Number((amount - feeAmount).toFixed(2)),
           notes: nextMethod === 'cash'
-            ? (payment.notes?.includes('Recebido:') ? previousNotes + auditNote : auditNote + ' | Valor recebido/troco não informado nesta correção.')\n            : auditNote
+            ? (payment.notes?.includes('Recebido:') ? previousNotes + auditNote : auditNote + ' | Valor recebido/troco não informado nesta correção.')
+            : auditNote
         })
         .eq('id', payment.id);
       if (updateError) throw updateError;
