@@ -12,7 +12,7 @@ test.describe('Auditoria aprofundada — Vendas/PDV', () => {
     await expect(page.getByRole('heading', { name: 'Venda', exact: true })).toBeVisible();
     await page.getByLabel('Buscar produto manualmente').fill('Quadro Teste');
     const product = page.locator('.sales-pdv-product-suggestion').filter({ hasText: 'Quadro Teste' });
-    await product.getByRole('button').click();
+    await product.locator('.sales-pdv-product-select').click();
     await page.locator('.sales-pdv-payment-row input[type="number"]').first().fill('25');
     await expect(page.getByText('Troco', { exact: true })).toBeVisible();
     await expect(page.getByText('R$ 5,00')).toBeVisible();
