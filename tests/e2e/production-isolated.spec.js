@@ -53,7 +53,7 @@ test.describe('Produção — operações em ambiente isolado', () => {
   test('abre ordem e adiciona item com custo unitário congelado', async ({ page }) => {
     await page.getByRole('button', { name: 'Abrir' }).first().click();
     await page.getByText('Produto / acabamento', { exact: true }).locator('..').locator('select').selectOption('variant-2');
-    await page.locator('.modalShade').last().getByText('Quantidade solicitada', { exact: true }).locator('..').locator('input').fill('3');
+    await page.getByText('Quantidade solicitada', { exact: true }).locator('..').locator('input').fill('3');
     await page.getByText('Observação do item (opcional)', { exact: true }).locator('..').locator('input').fill('Prioridade alta');
     await page.getByRole('button', { name: 'Adicionar item' }).click();
     await expect(page.getByText('Quadro Mikasa')).toBeVisible();
@@ -68,7 +68,7 @@ test.describe('Produção — operações em ambiente isolado', () => {
   test('não permite adicionar item com quantidade zero', async ({ page }) => {
     await page.getByRole('button', { name: 'Abrir' }).first().click();
     await page.getByText('Produto / acabamento', { exact: true }).locator('..').locator('select').selectOption('variant-1');
-    const quantityInput = page.locator('.modalShade').last().getByText('Quantidade solicitada', { exact: true }).locator('..').locator('input');
+    const quantityInput = page.getByText('Quantidade solicitada', { exact: true }).locator('..').locator('input');
     await quantityInput.fill('0');
     await expect(quantityInput).toBeInvalid();
     await page.getByRole('button', { name: 'Adicionar item' }).click();
@@ -77,7 +77,7 @@ test.describe('Produção — operações em ambiente isolado', () => {
 
   test('atualiza status da ordem', async ({ page }) => {
     await page.getByRole('button', { name: 'Abrir' }).first().click();
-    await page.locator('.modalShade').last().locator('select').first().selectOption('in_production');
+    await page.getByText('Status da ordem', { exact: true }).locator('..').locator('select').selectOption('in_production');
     await expect(page.evaluate(() => window.__productionMockWrites)).resolves.toEqual([
       { table: 'production_orders', operation: 'update', payload: { status: 'in_production' }, filters: [['id', 'order-1']] }
     ]);
