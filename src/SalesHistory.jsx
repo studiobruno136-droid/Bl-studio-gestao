@@ -80,6 +80,37 @@ export default function SalesHistory() {
     setActivity(data || []);
   }
 
+  async function cancelDraftSale() {
+    if (!selected?.id || selected.status !== 'draft') return;
+    if (!window.confirm('Cancelar este rascunho de venda?')) return;
+    setSavingStatus(true);
+    setError('');
+    try {
+      const { error: cancelError } = await supabase
+        .from('sales')
+        .update({ status: 'cancelled' })
+        .eq('id', selected.id)
+        .eq('status', 'draft');
+      if (cancelError) throw cancelError;
+      const { error: logError } = await supabase.from('sales_activity_log').insert({
+        sale_id: selected.id,
+        action: 'draft_sale_cancelled',
+        previous_value: { status: 'draft' },
+        new_value: { status: 'cancelled' }
+      });
+      if (logError) throw logError;
+      const updated = { ...selected, status: 'cancelled' };
+      setSelected(updated);
+      setSales(current => current.map(sale => sale.id === selected.id ? updated : sale));
+      await loadActivity(selected.id);
+      setNotice('Rascunho cancelado.');
+    } catch (cancelError) {
+      setError(cancelError.message || 'Não foi possível cancelar o rascunho.');
+    } finally {
+      setSavingStatus(false);
+    }
+  }
+
   async function updateFulfillmentStatus(nextStatus) {
     if (!selected?.id || selected.status !== 'completed' || savingStatus) return;
     setSavingStatus(true);
@@ -253,6 +284,12 @@ export default function SalesHistory() {
               <div><small>Consignação</small><strong>{/consign/i.test(selected.notes || '') ? 'Relacionada à consignação' : 'Não'}</strong></div>
               <div><small>Andamento do pedido</small><strong>{fulfillmentLabel(selected.fulfillment_status)}</strong></div>
             </div>
+            {selected.status === 'draft' && (
+              <div className="sales-history-status-actions">
+                <strong>Rascunho ainda não finalizado</strong>
+                <button type="button" onClick={cancelDraftSale} disabled={savingStatus}>Cancelar rascunho</button>
+              </div>
+            )}
             {selected.status === 'completed' && (
               <div className="sales-history-status-actions">
                 <strong>Andamento do pedido</strong>
@@ -262,6 +299,9 @@ export default function SalesHistory() {
                   <button type="button" onClick={() => updateFulfillmentStatus('delivered')} disabled={savingStatus || selected.fulfillment_status === 'delivered'}>Marcar entregue</button>
                 </div>
               </div>
+            )}
+            {selected.status === 'completed' && (
+              <p className="sales-history-muted">O cancelamento de uma venda concluída ainda não está liberado: exige estorno controlado do estoque e do financeiro para evitar divergências.</p>
             )}
             <h4>Produtos</h4>
             <div className="sales-history-items">
