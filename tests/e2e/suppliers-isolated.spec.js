@@ -51,16 +51,19 @@ test.describe('Fornecedores — operações em ambiente isolado', () => {
   test('visualiza e edita fornecedor sem perder campos não alterados', async ({ page }) => {
     const row = page.getByRole('row').filter({ hasText: 'Papelaria Alfa' });
     await row.getByTitle('Visualizar').click();
-    await expect(page.getByRole('heading', { name: 'Dados do fornecedor' })).toBeVisible();
-    await expect(page.getByText('contato@alfa.test')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Editar' }).click();
+    const detailsModal = page.locator('.modal').last();
+    await expect(detailsModal.getByRole('heading', { name: 'Dados do fornecedor' })).toBeVisible();
+    await expect(detailsModal.getByText('contato@alfa.test', { exact: true })).toBeVisible();
+
+    await detailsModal.getByRole('button', { name: 'Editar' }).click();
     const name = page.getByLabel('Nome / Razão social *');
     await name.fill('Papelaria Alfa Atualizada');
     await page.getByRole('button', { name: 'Salvar alterações' }).click();
 
     await expect(page.getByText('Papelaria Alfa Atualizada')).toBeVisible();
-    await expect(page.getByText('contato@alfa.test')).toBeVisible();
+    const updatedRow = page.getByRole('row').filter({ hasText: 'Papelaria Alfa Atualizada' });
+    await expect(updatedRow.getByText('contato@alfa.test', { exact: true })).toBeVisible();
     await expect(page.evaluate(() => window.__suppliersMockWrites)).resolves.toEqual([
       { table: 'suppliers', operation: 'update' }
     ]);
