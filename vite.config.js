@@ -40,6 +40,14 @@ export default defineConfig({
       }
 
       if (
+        process.env.E2E_MATERIALS_HARNESS === '1' &&
+        normalizedImporter?.endsWith('/src/Materials.jsx') &&
+        source === './supabase'
+      ) {
+        return path.resolve(root, 'tests/e2e/fixtures/materials-supabase-mock.js');
+      }
+
+      if (
         process.env.E2E_STOCK_HARNESS === '1' &&
         normalizedImporter?.endsWith('/src/Stock.jsx') &&
         source === './supabase'
