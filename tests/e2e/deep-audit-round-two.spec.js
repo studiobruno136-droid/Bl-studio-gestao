@@ -13,7 +13,7 @@ test.describe('Auditoria aprofundada — Vendas/PDV', () => {
     const product = page.locator('.sales-pdv-product').filter({ hasText: 'Quadro Teste' });
     await product.getByRole('button').click();
     await page.locator('.sales-pdv-payment-row input[type="number"]').first().fill('25');
-    await expect(page.getByText('Troco')).toBeVisible();
+    await expect(page.getByText('Troco', { exact: true })).toBeVisible();
     await expect(page.getByText('R$ 5,00')).toBeVisible();
     await page.getByRole('button', { name: /Finalizar venda/ }).click();
     await expect(page.getByText('Venda finalizada com sucesso!')).toBeVisible();
@@ -36,7 +36,7 @@ test.describe('Auditoria aprofundada — Vendas/PDV', () => {
     const payment = page.locator('.sales-pdv-payment-row').first();
     await payment.locator('select').selectOption('pix');
     await payment.locator('input[type="number"]').fill('25');
-    await expect(page.getByText(/PIX, cartões e transferências não podem ultrapassar/)).toBeVisible();
+    await expect(page.locator('.sales-pdv-alert.error')).toContainText('PIX, cartões e transferências não podem ultrapassar');
     await expect(page.getByRole('button', { name: /Finalizar venda/ })).toBeDisabled();
     await expect(page.evaluate(() => window.__salesMockWrites)).resolves.toEqual([]);
   });
@@ -97,7 +97,7 @@ test.describe('Auditoria aprofundada — Compras', () => {
     await page.getByRole('button', { name: 'Registrar pagamento' }).click();
     await page.getByLabel('Valor pago (R$)').fill('40');
     await page.getByRole('button', { name: 'Salvar pagamento' }).click();
-    await expect(page.getByText('Pagamento registrado!')).toBeVisible();
+    await expect(page.evaluate(() => window.__lastPurchaseNotice)).resolves.toBe('Pagamento registrado!');
     const write = await page.evaluate(() => window.__purchaseMockWrites.find(row => row.table === 'purchase_payments'));
     expect(write.payload).toMatchObject({ user_id: 'test-user', purchase_id: 'purchase-1', amount: 40 });
   });
@@ -112,7 +112,7 @@ test.describe('Auditoria aprofundada — Compras', () => {
     page.on('dialog', dialog => dialog.accept());
     await page.getByRole('button', { name: 'Detalhes' }).click();
     await page.getByRole('button', { name: 'Cancelar compra' }).click();
-    await expect(page.getByText('Compra cancelada. Os recebimentos anteriores foram preservados.')).toBeVisible();
+    await expect(page.evaluate(() => window.__lastPurchaseNotice)).resolves.toBe('Compra cancelada. Os recebimentos anteriores foram preservados.');
     const state = await page.evaluate(() => window.__purchaseMockState);
     expect(state.purchases.find(row => row.id === 'purchase-1').status).toBe('cancelled');
     expect(state.purchase_receipts).toHaveLength(1);
