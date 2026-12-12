@@ -206,14 +206,14 @@ export default function SalesHistory() {
           fee_rate: feeRate,
           fee_amount: feeAmount,
           net_amount: Number((amount - feeAmount).toFixed(2)),
-          notes: previousNotes + auditNote
+          notes: nextMethod === 'cash'\n            ? (payment.notes?.includes('Recebido:') ? previousNotes + auditNote : auditNote + ' | Valor recebido/troco não informado nesta correção.')\n            : auditNote
         })
         .eq('id', payment.id);
       if (updateError) throw updateError;
       const { error: activityError } = await supabase.from('sales_activity_log').insert({
         sale_id: selected.id,
         action: 'payment_method_changed',
-        previous_value: { payment_method: payment.payment_method, fee_rate: payment.fee_rate || 0 },
+        previous_value: { payment_method: payment.payment_method, fee_rate: payment.fee_rate || 0, notes: payment.notes || null },
         new_value: { payment_method: nextMethod, fee_rate: feeRate }
       });
       if (activityError) throw activityError;
