@@ -9,7 +9,47 @@ export default defineConfig({
     name: 'bl-isolated-e2e-test-mocks',
     enforce: 'pre',
     resolveId(source, importer) {
-      const normalizedImporter = importer?.replaceAll('\\\\', '/');
+      const normalizedImporter = importer?.replaceAll('\\', '/').split('?')[0];
+
+      if (
+        process.env.E2E_SALES_HARNESS === '1' &&
+        normalizedImporter?.endsWith('/src/Sales.jsx') &&
+        source === './supabase'
+      ) {
+        return path.resolve(root, 'tests/e2e/fixtures/sales-supabase-mock.js');
+      }
+
+      if (
+        process.env.E2E_DASHBOARD_ATTRIBUTES_HARNESS === '1' &&
+        (normalizedImporter?.endsWith('/src/main.jsx') || normalizedImporter?.endsWith('src/main.jsx')) &&
+        source === './supabase'
+      ) {
+        return path.resolve(root, 'tests/e2e/fixtures/dashboard-attributes-supabase-mock.js');
+      }
+
+      if (
+        process.env.E2E_DASHBOARD_ATTRIBUTES_HARNESS === '1' &&
+        normalizedImporter?.endsWith('/src/Sales.jsx') &&
+        source === './supabase'
+      ) {
+        return path.resolve(root, 'tests/e2e/fixtures/dashboard-attributes-supabase-mock.js');
+      }
+
+      if (
+        process.env.E2E_CONSIGNMENT_HARNESS === '1' &&
+        normalizedImporter?.endsWith('/src/Consignment.jsx') &&
+        source === './supabase'
+      ) {
+        return path.resolve(root, 'tests/e2e/fixtures/consignment-supabase-mock.js');
+      }
+
+      if (
+        process.env.E2E_FINANCE_HARNESS === '1' &&
+        normalizedImporter?.endsWith('/src/Finance.jsx') &&
+        source === './supabase'
+      ) {
+        return path.resolve(root, 'tests/e2e/fixtures/finance-supabase-mock.js');
+      }
 
       if (
         process.env.E2E_PRODUCTS_HARNESS === '1' &&
@@ -71,6 +111,7 @@ export default defineConfig({
         return path.resolve(root, 'tests/e2e/fixtures/production-supabase-mock.js');
       }
 
+
       if (
         process.env.E2E_SETTINGS_HARNESS === '1' &&
         normalizedImporter?.endsWith('/src/Settings.jsx') &&
@@ -78,6 +119,15 @@ export default defineConfig({
       ) {
         return path.resolve(root, 'tests/e2e/fixtures/settings-supabase-mock.js');
       }
+
+      if (
+        process.env.E2E_REPORTS_HARNESS === '1' &&
+        normalizedImporter?.endsWith('/src/Reports.jsx') &&
+        source === './supabase'
+      ) {
+        return path.resolve(root, 'tests/e2e/fixtures/reports-supabase-mock.js');
+      }
+
 
       return null;
     }
