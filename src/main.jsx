@@ -22,6 +22,7 @@ import Customers from './Customers';
 import Reports from './Reports';
 import Suppliers from './Suppliers';
 import Settings from './Settings';
+import ShippingPackages from './ShippingPackages';
 import './style.css';
 
 const money = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -154,7 +155,8 @@ function App() {
         { id: 'production', label: 'Produção', icon: Factory },
         { id: 'recipes', label: 'ITP', icon: ClipboardList },
         { id: 'purchases', label: 'Compras', icon: ShoppingCart },
-        { id: 'attributes', label: 'Atributos', icon: Tags }
+        { id: 'attributes', label: 'Atributos', icon: Tags },
+        { id: 'shipping-packages', label: 'Embalagens', icon: PackagePlus }
       ]
     },
     {
