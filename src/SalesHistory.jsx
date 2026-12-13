@@ -86,19 +86,10 @@ export default function SalesHistory() {
     setSavingStatus(true);
     setError('');
     try {
-      const { error: cancelError } = await supabase
-        .from('sales')
-        .update({ status: 'cancelled' })
-        .eq('id', selected.id)
-        .eq('status', 'draft');
-      if (cancelError) throw cancelError;
-      const { error: logError } = await supabase.from('sales_activity_log').insert({
-        sale_id: selected.id,
-        action: 'draft_sale_cancelled',
-        previous_value: { status: 'draft' },
-        new_value: { status: 'cancelled' }
+      const { error: cancelError } = await supabase.rpc('cancel_draft_sale_with_activity', {
+        p_sale_id: selected.id
       });
-      if (logError) throw logError;
+      if (cancelError) throw cancelError;
       const updated = { ...selected, status: 'cancelled' };
       setSelected(updated);
       setSales(current => current.map(sale => sale.id === selected.id ? updated : sale));
@@ -116,20 +107,11 @@ export default function SalesHistory() {
     setSavingStatus(true);
     setError('');
     try {
-      const previousStatus = selected.fulfillment_status || 'pending';
-      const { error: updateError } = await supabase
-        .from('sales')
-        .update({ fulfillment_status: nextStatus })
-        .eq('id', selected.id)
-        .eq('status', 'completed');
-      if (updateError) throw updateError;
-      const { error: logError } = await supabase.from('sales_activity_log').insert({
-        sale_id: selected.id,
-        action: 'fulfillment_status_changed',
-        previous_value: { fulfillment_status: previousStatus },
-        new_value: { fulfillment_status: nextStatus }
+      const { error: updateError } = await supabase.rpc('update_sale_fulfillment_with_activity', {
+        p_sale_id: selected.id,
+        p_next_status: nextStatus
       });
-      if (logError) throw logError;
+      if (updateError) throw updateError;
       const updated = { ...selected, fulfillment_status: nextStatus };
       setSelected(updated);
       setSales(current => current.map(sale => sale.id === selected.id ? updated : sale));
@@ -202,28 +184,21 @@ export default function SalesHistory() {
       const feeAmount = Number((amount * feeRate / 100).toFixed(2));
       const previousNotes = payment.notes ? payment.notes + ' | ' : '';
       const auditNote = `Forma de pagamento corrigida em ${new Date().toLocaleString('pt-BR')}: ${previousLabel} → ${nextLabel}`;
-      const { error: updateError } = await supabase
-        .from('sale_payments')
-        .update({
-          payment_method: nextMethod,
-          payment_channel: paymentChannel,
-          card_brand: cardBrand,
-          fee_rate: feeRate,
-          fee_amount: feeAmount,
-          net_amount: Number((amount - feeAmount).toFixed(2)),
-          notes: nextMethod === 'cash'
-            ? (payment.notes?.includes('Recebido:') ? previousNotes + auditNote : auditNote + ' | Valor recebido/troco não informado nesta correção.')
-            : auditNote
-        })
-        .eq('id', payment.id);
-      if (updateError) throw updateError;
-      const { error: activityError } = await supabase.from('sales_activity_log').insert({
-        sale_id: selected.id,
-        action: 'payment_method_changed',
-        previous_value: { payment_method: payment.payment_method, fee_rate: payment.fee_rate || 0, notes: payment.notes || null },
-        new_value: { payment_method: nextMethod, fee_rate: feeRate }
+      const nextNotes = nextMethod === 'cash'
+        ? (payment.notes?.includes('Recebido:') ? previousNotes + auditNote : auditNote + ' | Valor recebido/troco não informado nesta correção.')
+        : auditNote;
+      const { error: updateError } = await supabase.rpc('update_sale_payment_method_with_activity', {
+        p_sale_id: selected.id,
+        p_payment_id: payment.id,
+        p_payment_method: nextMethod,
+        p_payment_channel: paymentChannel,
+        p_card_brand: cardBrand,
+        p_fee_rate: feeRate,
+        p_fee_amount: feeAmount,
+        p_net_amount: Number((amount - feeAmount).toFixed(2)),
+        p_notes: nextNotes
       });
-      if (activityError) throw activityError;
+      if (updateError) throw updateError;
 
       setNotice('Forma de pagamento atualizada. A correção também foi registrada no histórico da venda.');
       setEditingPayment(null);

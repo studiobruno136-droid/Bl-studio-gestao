@@ -342,28 +342,35 @@ export default function Purchases({ notify }) {
     }
 
     setBusy(true);
+    try {
+      const { data: userData, error: authError } = await supabase.auth.getUser();
+      if (authError || !userData?.user?.id) {
+        notify('Sua sessão expirou. Entre novamente para registrar o recebimento.');
+        return;
+      }
 
-    const { data: userData } = await supabase.auth.getUser();
+      const { error } = await supabase.from('purchase_receipts').insert({
+        user_id: userData.user.id,
+        purchase_id: selectedPurchase.id,
+        purchase_item_id: showReceipt.id,
+        quantity_received: amount,
+        received_at: new Date(`${receiptForm.received_at}T12:00:00`).toISOString(),
+        notes: receiptForm.notes.trim() || null
+      });
 
-    const { error } = await supabase.from('purchase_receipts').insert({
-      user_id: userData.user.id,
-      purchase_id: selectedPurchase.id,
-      purchase_item_id: showReceipt.id,
-      quantity_received: amount,
-      received_at: new Date(`${receiptForm.received_at}T12:00:00`).toISOString(),
-      notes: receiptForm.notes.trim() || null
-    });
+      if (error) {
+        notify('Não foi possível registrar o recebimento: ' + error.message);
+        return;
+      }
 
-    setBusy(false);
-
-    if (error) {
-      notify('Não foi possível registrar o recebimento: ' + error.message);
-      return;
+      setShowReceipt(null);
+      notify('Recebimento registrado! O estoque será atualizado pelo banco.');
+      await load();
+    } catch (saveError) {
+      notify('Erro inesperado ao registrar o recebimento: ' + (saveError?.message || 'tente novamente.'));
+    } finally {
+      setBusy(false);
     }
-
-    setShowReceipt(null);
-    notify('Recebimento registrado! O estoque será atualizado pelo banco.');
-    await load();
   };
 
   const openPayment = () => {
@@ -389,28 +396,35 @@ export default function Purchases({ notify }) {
     }
 
     setBusy(true);
+    try {
+      const { data: userData, error: authError } = await supabase.auth.getUser();
+      if (authError || !userData?.user?.id) {
+        notify('Sua sessão expirou. Entre novamente para registrar o pagamento.');
+        return;
+      }
 
-    const { data: userData } = await supabase.auth.getUser();
+      const { error } = await supabase.from('purchase_payments').insert({
+        user_id: userData.user.id,
+        purchase_id: selectedPurchase.id,
+        payment_method: paymentForm.payment_method,
+        amount,
+        payment_date: new Date(`${paymentForm.payment_date}T12:00:00`).toISOString(),
+        notes: paymentForm.notes.trim() || null
+      });
 
-    const { error } = await supabase.from('purchase_payments').insert({
-      user_id: userData.user.id,
-      purchase_id: selectedPurchase.id,
-      payment_method: paymentForm.payment_method,
-      amount,
-      payment_date: new Date(`${paymentForm.payment_date}T12:00:00`).toISOString(),
-      notes: paymentForm.notes.trim() || null
-    });
+      if (error) {
+        notify('Não foi possível registrar o pagamento: ' + error.message);
+        return;
+      }
 
-    setBusy(false);
-
-    if (error) {
-      notify('Não foi possível registrar o pagamento: ' + error.message);
-      return;
+      setShowPayment(false);
+      notify('Pagamento registrado!');
+      await load();
+    } catch (saveError) {
+      notify('Erro inesperado ao registrar o pagamento: ' + (saveError?.message || 'tente novamente.'));
+    } finally {
+      setBusy(false);
     }
-
-    setShowPayment(false);
-    notify('Pagamento registrado!');
-    await load();
   };
 
   const cancelPurchase = async purchase => {
