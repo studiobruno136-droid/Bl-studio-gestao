@@ -36,8 +36,12 @@ export default function SettingsAdvanced({ section }) {
         if (section === 'preferencias') {
           const { data, error } = await supabase.from('settings_preferences').select('default_sales_mode').eq('user_id', currentUser.id).maybeSingle();
           if (error) throw error;
-          if (data?.default_sales_mode) setDefaultSalesMode(data.default_sales_mode);
-          else setDefaultSalesMode(window.localStorage.getItem('bl_sales_mode') || 'standard');
+          if (data?.default_sales_mode) {
+            setDefaultSalesMode(data.default_sales_mode);
+            window.localStorage.setItem('bl_sales_mode', data.default_sales_mode);
+          } else {
+            setDefaultSalesMode(window.localStorage.getItem('bl_sales_mode') || 'standard');
+          }
         }
         if (section === 'historico') {
           const { data, error } = await supabase.from('settings_change_log').select('id,category,action,entity,old_values,new_values,created_at').eq('user_id', currentUser.id).order('created_at', { ascending: false }).limit(100);
