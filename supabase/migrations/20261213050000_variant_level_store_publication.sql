@@ -21,7 +21,8 @@ set publication_status = 'published'
 from public.products p
 where p.id = v.product_id
   and p.publication_status = 'published'
-  and v.publication_status = 'unpublished';
+  and v.publication_status = 'unpublished'
+  and v.retail_price > 0;
 
 -- Public catalog returns only variants individually marked as published.
 create or replace function public.get_public_store_catalog()
