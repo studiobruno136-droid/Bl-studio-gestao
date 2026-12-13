@@ -114,6 +114,7 @@ function StatusPill({ status }) {
 
 export default function Customers({ notify = () => {} }) {
   const [customers, setCustomers] = useState([]);
+  const [storeRequests, setStoreRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [search, setSearch] = useState('');
@@ -126,6 +127,18 @@ export default function Customers({ notify = () => {} }) {
 
   const load = async () => {
     setLoading(true);
+
+    const { data: requestData, error: requestError } = await supabase
+      .from('store_registration_requests')
+      .select('id, customer_type, name, document, phone, whatsapp, email, city, state, status, created_at')
+      .eq('status', 'pending')
+      .order('created_at', { ascending: false });
+    if (requestError) {
+      notify('Não foi possível carregar as solicitações da loja: ' + requestError.message);
+      setStoreRequests([]);
+    } else {
+      setStoreRequests(requestData || []);
+    }
 
     const { data, error } = await supabase
       .from('customers')
@@ -298,6 +311,24 @@ export default function Customers({ notify = () => {} }) {
   };
 
   // Verifica os vínculos através da função segura criada no Supabase.
+  const decideStoreRequest = async (requestId, decision) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const { error } = await supabase.rpc('approve_store_registration', {
+        p_request_id: requestId,
+        p_decision: decision,
+      });
+      if (error) throw error;
+      notify(decision === 'approved' ? 'Cadastro aprovado e adicionado aos clientes.' : 'Solicitação bloqueada.');
+      await load();
+    } catch (error) {
+      notify('Não foi possível atualizar a solicitação: ' + error.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const checkCustomerRelations = async (customerId) => {
     const { data, error } = await supabase.rpc(
       'check_customer_delete_dependencies',
@@ -399,6 +430,37 @@ export default function Customers({ notify = () => {} }) {
             </button>
           </div>
         </div>
+
+        {storeRequests.length > 0 && (
+          <section style={{ margin: '18px 0', padding: 16, border: '1px solid #49365f', borderRadius: 13, background: '#241a32' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+              <div>
+                <h3 style={{ margin: 0 }}>Solicitações da loja virtual</h3>
+                <p className="blc-muted" style={{ margin: '5px 0 0', fontSize: 13 }}>Cadastros enviados pelo site aguardando sua análise.</p>
+              </div>
+              <span className="blc-pill blc-pending">{storeRequests.length} pendente(s)</span>
+            </div>
+            <div className="blc-list" style={{ marginTop: 12 }}>
+              {storeRequests.map((request) => (
+                <div className="blc-customer" key={request.id}>
+                  <div className="blc-customer-main">
+                    <div className="blc-avatar">{request.customer_type === 'business' ? <Building2 size={21}/> : <UserRound size={21}/>}</div>
+                    <div style={{ minWidth: 0 }}>
+                      <div className="blc-customer-name">{request.name}</div>
+                      <div className="blc-meta">{request.customer_type === 'business' ? 'Solicitação de lojista' : 'Cadastro de cliente'}{request.email ? ' · ' + request.email : ''}</div>
+                      <div className="blc-meta">{[request.phone || request.whatsapp, request.city, request.state].filter(Boolean).join(' · ')}</div>
+                      <StatusPill status="pending"/>
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
+                    <button className="blc-primary" onClick={() => decideStoreRequest(request.id, 'approved')} disabled={busy}><Check size={16}/> Aprovar</button>
+                    <button className="blc-delete-btn" onClick={() => decideStoreRequest(request.id, 'blocked')} disabled={busy}><X size={16}/> Bloquear</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         <div className="blc-stats">
           <div className="blc-stat">
