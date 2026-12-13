@@ -290,6 +290,8 @@ function App() {
   <Finance notify={notify} />
 ) : page === 'reports' ? (
   <Reports />
+) : page === 'shipping-packages' ? (
+  <ShippingPackages notify={notify} />
 ) : page === 'settings' ? (
   <Settings />
 ) : (
