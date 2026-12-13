@@ -32,7 +32,7 @@ test.describe('Configurações — operações em ambiente isolado', () => {
     await expect(page.getByRole('heading', { name: 'Segurança' })).toBeVisible();
     await expect(page.getByLabel('E-mail atual')).toBeVisible();
     await expect(page.getByLabel('Novo e-mail')).toBeVisible();
-    await expect(page.getByLabel('Nova senha')).toBeVisible();
+    await expect(page.getByLabel('Nova senha', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Confirmar nova senha')).toBeVisible();
 
     await page.locator('.settings-menu-item').filter({ hasText: 'Histórico de alterações' }).click();
