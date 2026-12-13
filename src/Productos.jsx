@@ -1211,7 +1211,7 @@ export default function Products({ notify }) {
                                     </div>
                                   </div>
 
-                                  <ProductImages/
+                                  <ProductImages
                                     variant={variant}
                                     productName={product.name}
                                     notify={notify}
