@@ -1,6 +1,7 @@
 
 import React, { useEffect, useState } from 'react';
 import './Settings.css';
+import SettingsAdvanced from './SettingsAdvanced';
 import {
   Building2,
   Printer,
@@ -765,49 +766,13 @@ export default function Settings() {
             </div>
           )}
 
-          {/* PARÂMETROS DE CUSTOS */}
-          {activeSection === 'custos' && (
-            <div className="settings-card">
-              <h2>Parâmetros de custos</h2>
-              <p>Defina os valores utilizados nos cálculos do sistema.</p>
-              <div className="settings-empty">
-                Os parâmetros de custos serão configurados nesta seção.
-              </div>
-            </div>
-          )}
+          {activeSection === 'custos' && <SettingsAdvanced section="custos" />}
 
-          {/* PREFERÊNCIAS */}
-          {activeSection === 'preferencias' && (
-            <div className="settings-card">
-              <h2>Preferências do sistema</h2>
-              <p>Personalize o funcionamento do sistema.</p>
-              <div className="settings-empty">
-                As preferências serão adicionadas aqui.
-              </div>
-            </div>
-          )}
+          {activeSection === 'preferencias' && <SettingsAdvanced section="preferencias" />}
 
-          {/* SEGURANÇA */}
-          {activeSection === 'seguranca' && (
-            <div className="settings-card">
-              <h2>Segurança</h2>
-              <p>Configurações de acesso e proteção da conta.</p>
-              <div className="settings-empty">
-                As opções de segurança serão adicionadas aqui.
-              </div>
-            </div>
-          )}
+          {activeSection === 'seguranca' && <SettingsAdvanced section="seguranca" />}
 
-          {/* HISTÓRICO */}
-          {activeSection === 'historico' && (
-            <div className="settings-card">
-              <h2>Histórico de alterações</h2>
-              <p>Acompanhe as alterações realizadas nas configurações.</p>
-              <div className="settings-empty">
-                O histórico será implementado nesta seção.
-              </div>
-            </div>
-          )}
+          {activeSection === 'historico' && <SettingsAdvanced section="historico" />}
 
         </div>
       </div>

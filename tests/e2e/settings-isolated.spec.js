@@ -17,15 +17,26 @@ test.describe('Configurações — operações em ambiente isolado', () => {
     ]);
   });
 
-  test('seções de configurações são acessíveis e identificam áreas ainda não implementadas', async ({ page }) => {
+  test('seções avançadas de configurações exibem seus controles', async ({ page }) => {
     await page.locator('.settings-menu-item').filter({ hasText: 'Parâmetros de custos' }).click();
-    await expect(page.getByText('Os parâmetros de custos serão configurados nesta seção.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Parâmetros de custos' })).toBeVisible();
+    await expect(page.getByLabel('Mão de obra por hora (R$)')).toBeVisible();
+    await expect(page.getByLabel('Custo da energia elétrica por kWh (R$)')).toBeVisible();
+
     await page.locator('.settings-menu-item').filter({ hasText: 'Preferências do sistema' }).click();
-    await expect(page.getByText('As preferências serão adicionadas aqui.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Preferências do sistema' })).toBeVisible();
+    await expect(page.getByLabel('Modo padrão ao abrir o PDV')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Salvar preferência' })).toBeVisible();
+
     await page.locator('.settings-menu-item').filter({ hasText: 'Segurança' }).click();
-    await expect(page.getByText('As opções de segurança serão adicionadas aqui.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Segurança' })).toBeVisible();
+    await expect(page.getByLabel('E-mail atual')).toBeVisible();
+    await expect(page.getByLabel('Novo e-mail')).toBeVisible();
+    await expect(page.getByLabel('Nova senha')).toBeVisible();
+    await expect(page.getByLabel('Confirmar nova senha')).toBeVisible();
+
     await page.locator('.settings-menu-item').filter({ hasText: 'Histórico de alterações' }).click();
-    await expect(page.getByText('O histórico será implementado nesta seção.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Histórico de alterações' })).toBeVisible();
   });
 
   test('lista equipamentos e apresenta consumo por hora', async ({ page }) => {
