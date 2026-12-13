@@ -391,7 +391,7 @@ export default function Products({ notify }) {
           description: form.description.trim(),
           product_type: form.product_type,
           production_type: form.production_type,
-          publication_status: form.publication_status
+          publication_status: 'unpublished'
         },
         p_attribute_ids: attributeIds,
         p_variants: preparedVariants
@@ -467,8 +467,7 @@ export default function Products({ notify }) {
         category_id: productEditForm.category_id,
         description: productEditForm.description.trim(),
         product_type: productEditForm.product_type,
-        production_type: productEditForm.production_type,
-        publication_status: productEditForm.publication_status
+        production_type: productEditForm.production_type
       })
       .eq('id', editingProduct.id);
 
@@ -484,46 +483,40 @@ export default function Products({ notify }) {
     await loadData();
   }
 
-  async function toggleProductPublication(product) {
-    const isPublished = product.publication_status === 'published';
+  async function toggleVariantPublication(variant, productName) {
+    const isPublished = variant.publication_status === 'published';
     const nextStatus = isPublished ? 'unpublished' : 'published';
 
-    if (!isPublished) {
-      const productVariants = variantsByProduct[product.id] || [];
-      const hasSellableVariant = productVariants.some(variant =>
-        Number(variant.stock_quantity || 0) > 0 &&
-        Number(variant.retail_price || 0) > 0
-      );
-
-      if (!hasSellableVariant) {
-        message('Para publicar, cadastre ao menos uma variação com estoque e preço de varejo maiores que zero.');
-        return;
-      }
-    }
-
-    setUpdatingPublicationId(product.id);
-
-    const { error } = await supabase
-      .from('products')
-      .update({ publication_status: nextStatus })
-      .eq('id', product.id);
-
-    setUpdatingPublicationId(null);
-
-    if (error) {
-      message('Não foi possível alterar a publicação: ' + error.message);
+    if (!isPublished && (
+      Number(variant.stock_quantity || 0) <= 0 ||
+      Number(variant.retail_price || 0) <= 0
+    )) {
+      message('Para publicar esta variação, cadastre estoque e preço de varejo maiores que zero.');
       return;
     }
 
-    setProducts(current => current.map(item =>
-      item.id === product.id
-        ? { ...item, publication_status: nextStatus }
-        : item
-    ));
+    setUpdatingPublicationId(variant.id);
+    const { error } = await supabase
+      .from('product_variants')
+      .update({ publication_status: nextStatus })
+      .eq('id', variant.id);
+    setUpdatingPublicationId(null);
+
+    if (error) {
+      message('Não foi possível alterar a publicação da variação: ' + error.message);
+      return;
+    }
+
+    setVariantsByProduct(current => ({
+      ...current,
+      [variant.product_id]: (current[variant.product_id] || []).map(item =>
+        item.id === variant.id ? { ...item, publication_status: nextStatus } : item
+      )
+    }));
 
     message(nextStatus === 'published'
-      ? 'Produto publicado na loja!'
-      : 'Produto retirado da loja. Ele continua cadastrado no sistema.');
+      ? `Variação de "${productName}" publicada na loja!`
+      : `Variação de "${productName}" retirada da loja. Ela continua cadastrada no sistema.`);
   }
 
   // Vincula uma opção já cadastrada ao produto que está sendo editado.
@@ -1073,7 +1066,6 @@ export default function Products({ notify }) {
                   <th style={{ padding: 10 }}>Produto</th>
                   <th style={{ padding: 10 }}>Categoria</th>
                   <th style={{ padding: 10 }}>Produção</th>
-                  <th style={{ padding: 10 }}>Loja virtual</th>
                   <th style={{ padding: 10 }}>Variações</th>
                   <th style={{ padding: 10 }}>Ações</th>
                 </tr>
@@ -1091,24 +1083,6 @@ export default function Products({ notify }) {
                         {product.production_type === 'proprio' ? 'Própria' : 'Revenda'}
                       </td>
                       <td style={{ padding: 10 }}>
-                        <span style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 5,
-                          padding: '5px 8px',
-                          borderRadius: 20,
-                          fontSize: 11,
-                          fontWeight: 700,
-                          whiteSpace: 'nowrap',
-                          color: product.publication_status === 'published' ? '#86efac' : '#c4b5fd',
-                          background: product.publication_status === 'published'
-                            ? 'rgba(34,197,94,.12)'
-                            : 'rgba(139,92,246,.13)'
-                        }}>
-                          {product.publication_status === 'published' ? 'Publicado' : 'Não publicado'}
-                        </span>
-                      </td>
-                      <td style={{ padding: 10 }}>
                         <button
                           type="button"
                           style={buttonStyle}
@@ -1122,22 +1096,6 @@ export default function Products({ notify }) {
                       </td>
                       <td style={{ padding: 10 }}>
                         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                          <button
-                            type="button"
-                            style={{
-                              ...buttonStyle,
-                              padding: 8,
-                              color: product.publication_status === 'published' ? '#fca5a5' : '#86efac',
-                              borderColor: product.publication_status === 'published'
-                                ? 'rgba(248,113,113,.35)'
-                                : 'rgba(34,197,94,.35)'
-                            }}
-                            title={product.publication_status === 'published' ? 'Retirar da loja' : 'Publicar na loja'}
-                            disabled={updatingPublicationId === product.id}
-                            onClick={() => toggleProductPublication(product)}
-                          >
-                            {product.publication_status === 'published' ? <EyeOff size={15} /> : <Eye size={15} />}
-                          </button>
                           <button
                             type="button"
                             style={{ ...buttonStyle, padding: 8 }}
@@ -1161,7 +1119,7 @@ export default function Products({ notify }) {
 
                     {expandedProductId === product.id && (
                       <tr>
-                        <td colSpan={7} style={{
+                        <td colSpan={6} style={{
                           padding: 14,
                           background: 'rgba(113,56,200,0.08)'
                         }}>
@@ -1197,6 +1155,15 @@ export default function Products({ notify }) {
                                     SKU: {variant.sku || '—'} · Código de barras: {variant.barcode || '—'}
                                   </div>
                                   <div style={{
+                                    display: 'inline-flex', alignItems: 'center', gap: 5,
+                                    marginTop: 9, padding: '5px 8px', borderRadius: 20,
+                                    fontSize: 11, fontWeight: 700,
+                                    color: variant.publication_status === 'published' ? '#86efac' : '#c4b5fd',
+                                    background: variant.publication_status === 'published' ? 'rgba(34,197,94,.12)' : 'rgba(139,92,246,.13)'
+                                  }}>
+                                    {variant.publication_status === 'published' ? 'Publicado na loja' : 'Não publicado'}
+                                  </div>
+                                  <div style={{
                                     display: 'grid',
                                     gridTemplateColumns: '1fr 1fr',
                                     gap: 7,
@@ -1210,7 +1177,21 @@ export default function Products({ notify }) {
                                     <span>Atacado: <b>{Number(variant.wholesale_price || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</b></span>
                                   </div>
 
-                                  <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+                                  <div style={{ display: 'grid', gap: 8, marginTop: 12 }}>
+                                    <button
+                                      type="button"
+                                      style={{
+                                        ...buttonStyle, width: '100%',
+                                        color: variant.publication_status === 'published' ? '#fca5a5' : '#86efac',
+                                        borderColor: variant.publication_status === 'published' ? 'rgba(248,113,113,.35)' : 'rgba(34,197,94,.35)'
+                                      }}
+                                      disabled={updatingPublicationId === variant.id}
+                                      onClick={() => toggleVariantPublication(variant, product.name)}
+                                    >
+                                      {variant.publication_status === 'published' ? <EyeOff size={14} /> : <Eye size={14} />}
+                                      {updatingPublicationId === variant.id ? 'Atualizando...' : variant.publication_status === 'published' ? 'Retirar da loja' : 'Publicar na loja'}
+                                    </button>
+                                    <div style={{ display: 'flex', gap: 8 }}>
                                     <button
                                       type="button"
                                       style={{ ...buttonStyle, flex: 1 }}
@@ -1227,9 +1208,10 @@ export default function Products({ notify }) {
                                     >
                                       <Trash2 size={15} />
                                     </button>
+                                    </div>
                                   </div>
 
-                                  <ProductImages
+                                  <ProductImages/
                                     variant={variant}
                                     productName={product.name}
                                     notify={notify}
@@ -1329,19 +1311,7 @@ export default function Products({ notify }) {
               </div>
             </div>
 
-            <div style={{ marginTop: 15 }}>
-              <label style={labelStyle}>Visibilidade na loja virtual</label>
-              <select
-                style={inputStyle}
-                value={productEditForm.publication_status}
-                onChange={e => setProductEditForm({ ...productEditForm, publication_status: e.target.value })}
-              >
-                <option value="unpublished">Não publicado</option>
-                <option value="published">Publicado</option>
-              </select>
-            </div>
-
-            <div style={{ marginTop: 15 }}>
+<div style={{ marginTop: 15 }}>
               <label style={labelStyle}>Descrição</label>
               <textarea
                 style={{ ...inputStyle, minHeight: 85 }}
@@ -1736,22 +1706,7 @@ export default function Products({ notify }) {
                 </div>
               </div>
 
-              <div style={{ marginTop: 15 }}>
-                <label style={labelStyle}>Visibilidade na loja virtual</label>
-                <select
-                  style={inputStyle}
-                  value={form.publication_status}
-                  onChange={e => setForm({ ...form, publication_status: e.target.value })}
-                >
-                  <option value="unpublished">Não publicado (somente no sistema)</option>
-                  <option value="published">Publicado na loja</option>
-                </select>
-                <p style={{ fontSize: 12, opacity: 0.65, margin: '6px 0 0' }}>
-                  Você também poderá publicar ou retirar o produto diretamente na lista de produtos.
-                </p>
-              </div>
-
-              <div style={{ marginTop: 15 }}>
+<div style={{ marginTop: 15 }}>
                 <label style={labelStyle}>Descrição</label>
                 <textarea
                   style={{ ...inputStyle, minHeight: 75 }}
