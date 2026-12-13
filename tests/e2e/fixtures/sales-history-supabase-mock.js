@@ -52,4 +52,55 @@ class Query {
   }
   then(resolve,reject){return Promise.resolve(this.execute()).then(resolve,reject);}
 }
-export const supabase={from:table=>new Query(table),auth:{getUser:async()=>({data:{user:{id:'test-user'}},error:null})}};
+
+const addActivity = (saleId, action, previousValue, newValue) => {
+  const entry = {
+    id: 'activity-' + (tables.sales_activity_log.length + 1),
+    user_id: 'test-user',
+    sale_id: saleId,
+    action,
+    previous_value: clone(previousValue),
+    new_value: clone(newValue),
+    created_at: new Date().toISOString()
+  };
+  tables.sales_activity_log.unshift(entry);
+};
+const rpc = async (name, args) => {
+  const sale = sales.find(row => row.id === args.p_sale_id);
+  if (!sale) return { data: null, error: new Error('Venda não encontrada.') };
+  if (name === 'cancel_draft_sale_with_activity') {
+    if (sale.status !== 'draft') return { data: null, error: new Error('Rascunho não encontrado ou não pode ser cancelado.') };
+    sale.status = 'cancelled';
+    addActivity(sale.id, 'draft_sale_cancelled', { status: 'draft' }, { status: 'cancelled' });
+    return { data: null, error: null };
+  }
+  if (name === 'update_sale_fulfillment_with_activity') {
+    if (sale.status !== 'completed') return { data: null, error: new Error('Venda não permite alteração do andamento.') };
+    const previous = sale.fulfillment_status || 'pending';
+    sale.fulfillment_status = args.p_next_status;
+    addActivity(sale.id, 'fulfillment_status_changed', { fulfillment_status: previous }, { fulfillment_status: args.p_next_status });
+    return { data: null, error: null };
+  }
+  if (name === 'update_sale_payment_method_with_activity') {
+    const payment = (sale.sale_payments || []).find(row => row.id === args.p_payment_id);
+    if (!payment) return { data: null, error: new Error('Pagamento não encontrado.') };
+    const previous = { payment_method: payment.payment_method, fee_rate: payment.fee_rate || 0, notes: payment.notes || null };
+    Object.assign(payment, {
+      payment_method: args.p_payment_method,
+      payment_channel: args.p_payment_channel,
+      card_brand: args.p_card_brand,
+      fee_rate: args.p_fee_rate,
+      fee_amount: args.p_fee_amount,
+      net_amount: args.p_net_amount,
+      notes: args.p_notes
+    });
+    addActivity(sale.id, 'payment_method_changed', previous, {
+      payment_method: args.p_payment_method,
+      fee_rate: args.p_fee_rate
+    });
+    return { data: null, error: null };
+  }
+  return { data: null, error: new Error('RPC não implementado no mock: ' + name) };
+};
+
+export const supabase={from:table=>new Query(table),rpc,auth:{getUser:async()=>({data:{user:{id:'test-user'}},error:null})}};
