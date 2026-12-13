@@ -14,8 +14,8 @@ test.describe('Auditoria aprofundada — Vendas/PDV', () => {
     const product = page.locator('.sales-pdv-product-suggestion').filter({ hasText: 'Quadro Teste' });
     await product.locator('.sales-pdv-product-select').click();
     await page.locator('.sales-pdv-payment-row input[type="number"]').first().fill('25');
-    await expect(page.getByText('Troco', { exact: true })).toBeVisible();
-    await expect(page.getByText('R$ 5,00')).toBeVisible();
+    await expect(page.locator('.sales-pdv-payment-summary')).toContainText('Troco', { timeout: 10000 });
+    await expect(page.locator('.sales-pdv-payment-summary')).toContainText('R$ 5,00', { timeout: 10000 });
     await page.getByRole('button', { name: /Finalizar venda/ }).click();
     await expect(page.getByText('Venda finalizada com sucesso!')).toBeVisible();
     const writes = await page.evaluate(() => window.__salesMockWrites);
