@@ -17,6 +17,7 @@ import { supabase } from './supabase';
 
 const EMPTY_FORM = {
   name: '',
+  responsible_name: '',
   customer_type: 'individual',
   document: '',
   phone: '',
@@ -130,7 +131,7 @@ export default function Customers({ notify = () => {} }) {
 
     const { data: requestData, error: requestError } = await supabase
       .from('store_registration_requests')
-      .select('id, customer_type, name, document, phone, whatsapp, email, city, state, status, created_at')
+      .select('id, customer_type, name, responsible_name, document, phone, whatsapp, email, postal_code, address, number, complement, neighborhood, city, state, status, created_at')
       .eq('status', 'pending')
       .order('created_at', { ascending: false });
     if (requestError) {
@@ -143,7 +144,7 @@ export default function Customers({ notify = () => {} }) {
     const { data, error } = await supabase
       .from('customers')
       .select(
-        'id, name, customer_type, document, phone, whatsapp, email, postal_code, address, number, complement, neighborhood, city, state, notes, wholesale_status, created_at, updated_at'
+        'id, name, responsible_name, customer_type, document, phone, whatsapp, email, postal_code, address, number, complement, neighborhood, city, state, notes, wholesale_status, created_at, updated_at'
       )
       .order('name', { ascending: true });
 
@@ -254,6 +255,7 @@ export default function Customers({ notify = () => {} }) {
 
     const payload = {
       name,
+      responsible_name: clean(form.responsible_name) || null,
       customer_type: form.customer_type,
       document: clean(form.document) || null,
       phone: clean(form.phone) || null,
@@ -447,8 +449,8 @@ export default function Customers({ notify = () => {} }) {
                     <div className="blc-avatar">{request.customer_type === 'business' ? <Building2 size={21}/> : <UserRound size={21}/>}</div>
                     <div style={{ minWidth: 0 }}>
                       <div className="blc-customer-name">{request.name}</div>
-                      <div className="blc-meta">{request.customer_type === 'business' ? 'Solicitação de lojista' : 'Cadastro de cliente'}{request.email ? ' · ' + request.email : ''}</div>
-                      <div className="blc-meta">{[request.phone || request.whatsapp, request.city, request.state].filter(Boolean).join(' · ')}</div>
+                      <div className="blc-meta">{request.customer_type === 'business' ? 'Solicitação de lojista' : 'Cadastro de cliente'}{request.responsible_name ? ' · Responsável: ' + request.responsible_name : ''}{request.email ? ' · ' + request.email : ''}</div>
+                      <div className="blc-meta">{[request.document, request.whatsapp || request.phone, request.postal_code, request.address, request.number, request.neighborhood, request.city, request.state].filter(Boolean).join(' · ')}</div>
                       <StatusPill status="pending"/>
                     </div>
                   </div>
@@ -542,6 +544,7 @@ export default function Customers({ notify = () => {} }) {
 
                     <div style={{ minWidth: 0 }}>
                       <div className="blc-customer-name">{customer.name}</div>
+                      {isBusiness && customer.responsible_name && <div className="blc-meta">Responsável: {customer.responsible_name}</div>}
                       <div className="blc-meta">
                         {isBusiness ? 'Lojista' : 'Cliente'}
                         {customer.document ? ` · ${customer.document}` : ''}
@@ -641,6 +644,7 @@ export default function Customers({ notify = () => {} }) {
                   'name',
                   { required: true }
                 )}
+                {form.customer_type === 'business' && field('Nome do responsável', 'responsible_name')}
 
                 {field('CPF / CNPJ', 'document')}
                 {field('Telefone', 'phone')}
