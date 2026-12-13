@@ -1,0 +1,1 @@
+grant select, insert, update on public.itp_settings to authenticated;
