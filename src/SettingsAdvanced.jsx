@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import './SettingsAdvanced.css';
 import { supabase, isSupabaseConfigured } from './supabase';
+import SecurityMFA from './SecurityMFA';
 import { Save, RefreshCw, ShieldCheck, History, Calculator, SlidersHorizontal, KeyRound, Mail, LogOut } from 'lucide-react';
 
 const money = value => Number(value || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -137,6 +138,7 @@ export default function SettingsAdvanced({ section }) {
         <div className="settings-form-actions"><button type="submit" disabled={saving}><Save size={17} /> {saving ? 'Salvando...' : 'Salvar preferência'}</button></div>
       </form>}
       {section === 'seguranca' && <div className="settings-security-grid">
+        <SecurityMFA />
         <form className="settings-form" onSubmit={changeEmail}><h3><Mail size={18} /> E-mail de acesso</h3><div className="settings-field"><label htmlFor="settings-current-email">E-mail atual</label><input id="settings-current-email" value={email} readOnly /></div><div className="settings-field"><label htmlFor="settings-new-email">Novo e-mail</label><input id="settings-new-email" type="email" value={newEmail} onChange={e => setNewEmail(e.target.value)} placeholder="novo@email.com" required /></div><button type="submit" disabled={saving}>Solicitar alteração de e-mail</button></form>
         <form className="settings-form" onSubmit={changePassword}><h3><KeyRound size={18} /> Alterar senha</h3><div className="settings-field"><label htmlFor="settings-new-password">Nova senha</label><input id="settings-new-password" type="password" minLength="8" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} required /></div><div className="settings-field"><label htmlFor="settings-confirm-password">Confirmar nova senha</label><input id="settings-confirm-password" type="password" minLength="8" autoComplete="new-password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} required /></div><button type="submit" disabled={saving}>Atualizar senha</button></form>
         <div className="settings-security-action"><div><h3><LogOut size={18} /> Encerrar sessões</h3><p>Encerra a sessão desta conta em todos os dispositivos, inclusive este.</p></div><button type="button" onClick={signOutEverywhere} disabled={saving}>Encerrar todas as sessões</button></div>
