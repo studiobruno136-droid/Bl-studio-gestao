@@ -885,7 +885,7 @@ export default function Consignment({ notify = () => {} }) {
             </form>
 
             <div style={{ ...panelStyle, display: 'grid', gap: 10 }}>
-              <div><h2 style={{ margin: 0, fontSize: 18 }}>Histórico de pagamentos</h2><p style={{ margin: '4px 0 0', color: '#b5a5c8', fontSize: 12 }}>Todos os pagamentos registrados para este lojista.</p></div>
+              <div><h2 style={{ margin: 0, fontSize: 18 }}>Histórico de acertos lançados</h2><p style={{ margin: '4px 0 0', color: '#b5a5c8', fontSize: 12 }}>Valores que compõem a dívida geral deste lojista.</p></div>
               {!partnerCharges.length ? <div style={{ color: '#8f7da4', fontSize: 13, padding: '12px 0' }}>Nenhum acerto lançado.</div> : partnerCharges.map(charge => (
                 <div key={charge.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, borderBottom: '1px solid #352747', paddingBottom: 9 }}>
                   <div><strong style={{ fontSize: 13 }}>{money(charge.amount)}</strong><div style={{ color: '#a996bd', fontSize: 11 }}>{dateLabel(charge.charge_date)} · {charge.source_sale_id ? 'Histórico migrado' : 'Acerto manual'}</div>{charge.notes && <div style={{ color: '#8f7da4', fontSize: 11 }}>{charge.notes}</div>}</div>
