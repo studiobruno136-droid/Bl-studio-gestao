@@ -142,7 +142,7 @@ export default function Consignment({ notify = () => {} }) {
           .eq('customer_type', 'business')
           .order('name', { ascending: true }),
         supabase.from('product_variants')
-          .select('id, sku, barcode, size, finish, style, stock_quantity, wholesale_price, products!inner(id, name, code)')
+          .select('id, sku, barcode, size, finish, style, stock_quantity, wholesale_price, unit_cost, products!inner(id, name, code)')
           .order('sku', { ascending: true }),
         supabase.from('consignment_shipments')
           .select('id, customer_id, shipment_number, status, shipment_date, notes, stock_posted_at, created_at')
@@ -162,7 +162,7 @@ export default function Consignment({ notify = () => {} }) {
       let returnRows = [];
       if (shipmentIds.length) {
         const itemResult = await supabase.from('consignment_items')
-          .select('id, shipment_id, variant_id, quantity_sent, agreed_unit_price, created_at')
+          .select('id, shipment_id, variant_id, quantity_sent, agreed_unit_price, unit_cost_snapshot, created_at')
           .in('shipment_id', shipmentIds);
         if (itemResult.error) throw itemResult.error;
         itemRows = itemResult.data || [];
@@ -250,10 +250,66 @@ export default function Consignment({ notify = () => {} }) {
   const partnerSales = useMemo(() => sales.filter(row => partnerItemIds.has(row.consignment_item_id)), [sales, partnerItemIds]);
   const partnerPayments = useMemo(() => payments.filter(row => row.customer_id === partnerId), [payments, partnerId]);
   const totalSales = partnerSales.reduce((sum, row) => sum + Number(row.quantity_sold || 0) * Number(row.unit_price_snapshot || 0), 0);
-  const partnerCharges = useMemo(() => charges.filter(row => row.customer_id === partnerId), [charges, partnerId]);
-  const totalCharged = partnerCharges.reduce((sum, row) => sum + Number(row.amount || 0), 0);
+  const partnerConsignmentTotals = useMemo(() => {
+    const confirmedShipments = partnerShipments.filter(row => row.stock_posted_at);
+    let sentValue = 0, returnedValue = 0, sentCost = 0, returnedCost = 0;
+    for (const shipment of confirmedShipments) {
+      for (const item of shipment.consignment_items) {
+        const qtySent = Number(item.quantity_sent || 0);
+        const qtyReturned = Number(item.quantity_returned_total || 0);
+        const price = Number(item.agreed_unit_price || 0);
+        const cost = Number(item.unit_cost_snapshot ?? item.variant?.unit_cost ?? 0);
+        sentValue += qtySent * price;
+        returnedValue += qtyReturned * price;
+        sentCost += qtySent * cost;
+        returnedCost += qtyReturned * cost;
+      }
+    }
+    return { sentValue, returnedValue, sentCost, returnedCost, totalCharged: sentValue - returnedValue, costWithPartner: sentCost - returnedCost };
+  }, [partnerShipments]);
+  const totalCharged = partnerConsignmentTotals.totalCharged;
+  const totalCostWithPartner = partnerConsignmentTotals.costWithPartner;
   const totalReceived = partnerPayments.reduce((sum, row) => sum + Number(row.amount || 0), 0);
   const outstanding = totalCharged - totalReceived;
+
+  const monthlyFinancials = useMemo(() => {
+    const months = new Map();
+    const ensure = key => {
+      if (!months.has(key)) months.set(key, { month: key, sentValue: 0, returnedValue: 0, received: 0, sentCost: 0, returnedCost: 0 });
+      return months.get(key);
+    };
+    for (const shipment of partnerShipments.filter(row => row.stock_posted_at)) {
+      const month = String(shipment.shipment_date || '').slice(0, 7);
+      if (!/^\\d{4}-\\d{2}$/.test(month)) continue;
+      const row = ensure(month);
+      for (const item of shipment.consignment_items) {
+        row.sentValue += Number(item.quantity_sent || 0) * Number(item.agreed_unit_price || 0);
+        row.sentCost += Number(item.quantity_sent || 0) * Number(item.unit_cost_snapshot ?? item.variant?.unit_cost ?? 0);
+      }
+    }
+    const itemShipment = new Map(partnerShipments.flatMap(shipment => shipment.consignment_items.map(item => [item.id, shipment])));
+    for (const ret of returns) {
+      const shipment = itemShipment.get(ret.consignment_item_id);
+      if (!shipment?.stock_posted_at) continue;
+      const item = shipment.consignment_items.find(row => row.id === ret.consignment_item_id);
+      const month = String(ret.return_date || '').slice(0, 7);
+      if (!/^\\d{4}-\\d{2}$/.test(month)) continue;
+      const row = ensure(month);
+      row.returnedValue += Number(ret.quantity_returned || 0) * Number(item?.agreed_unit_price || 0);
+      row.returnedCost += Number(ret.quantity_returned || 0) * Number(item?.unit_cost_snapshot ?? item?.variant?.unit_cost ?? 0);
+    }
+    for (const payment of partnerPayments) {
+      const month = String(payment.payment_date || '').slice(0, 7);
+      if (!/^\\d{4}-\\d{2}$/.test(month)) continue;
+      ensure(month).received += Number(payment.amount || 0);
+    }
+    let cumulative = 0;
+    return [...months.values()].sort((a,b) => a.month.localeCompare(b.month)).map(row => {
+      const generated = row.sentValue - row.returnedValue;
+      cumulative += generated - row.received;
+      return { ...row, generated, costNet: row.sentCost - row.returnedCost, monthBalance: generated - row.received, cumulative };
+    }).reverse();
+  }, [partnerShipments, returns, partnerPayments]);
   const totalAtPartner = partnerShipments.reduce((sum, shipment) => {
     if (shipment.status !== 'open' || !shipment.stock_posted_at) return sum;
     return sum + shipment.consignment_items.reduce((itemSum, item) => itemSum + item.quantity_available, 0);
@@ -402,7 +458,8 @@ export default function Consignment({ notify = () => {} }) {
         shipment_id: shipment.id,
         variant_id: row.variant_id,
         quantity_sent: row.quantity,
-        agreed_unit_price: row.agreed_unit_price
+        agreed_unit_price: row.agreed_unit_price,
+        unit_cost_snapshot: Number(row.variant?.unit_cost || 0)
       }));
       const { error: itemError } = await supabase.from('consignment_items').insert(rows);
       if (itemError) throw itemError;
