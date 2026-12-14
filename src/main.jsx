@@ -12,6 +12,7 @@ import {
   Sparkles, Truck, Users, Wallet, X, AlertTriangle, RefreshCw, PackagePlus, ScanBarcode, Tags
 } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from './supabase';
+import MFAChallenge from './MFAChallenge';
 import Products from './Productos';
 import Materials from './Materials';
 import Stock from './Stock';
@@ -39,6 +40,7 @@ function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [toast, setToast] = useState('');
   const [installPrompt, setInstallPrompt] = useState(null);
+  const [mfaGate, setMfaGate] = useState({ checking: true, required: false, factor: null, error: '' });
 
   useEffect(() => {
     if (!supabase) {
@@ -55,6 +57,31 @@ function App() {
 
     return () => listener.subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    if (!session) {
+      setMfaGate({ checking: false, required: false, factor: null, error: '' });
+      return () => { active = false; };
+    }
+    setMfaGate(previous => ({ ...previous, checking: true, error: '' }));
+    (async () => {
+      try {
+        const [{ data: factorsData, error: factorsError }, { data: aalData, error: aalError }] = await Promise.all([
+          supabase.auth.mfa.listFactors(),
+          supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+        ]);
+        if (factorsError) throw factorsError;
+        if (aalError) throw aalError;
+        const verified = (factorsData?.totp || []).filter(factor => factor.status === 'verified');
+        const required = verified.length > 0 && aalData?.currentLevel !== 'aal2';
+        if (active) setMfaGate({ checking: false, required, factor: required ? verified[0] : null, error: '' });
+      } catch (error) {
+        if (active) setMfaGate({ checking: false, required: false, factor: null, error: error.message || 'Não foi possível validar a segurança da sessão.' });
+      }
+    })();
+    return () => { active = false; };
+  }, [session]);
 
   useEffect(() => {
     const handler = (e) => {
@@ -137,6 +164,16 @@ function App() {
         error={authError}
       />
     );
+  }
+
+  if (mfaGate.checking) {
+    return <div className="loading-screen"><div className="brand-mark">B&L</div><p>Verificando a segurança da sua sessão...</p></div>;
+  }
+  if (mfaGate.error) {
+    return <div className="mfa-gate-screen"><div className="mfa-gate-card"><div className="mfa-gate-logo">B&L</div><h1>Não foi possível validar a sessão</h1><p>{mfaGate.error}</p><button type="button" onClick={() => setSession(current => current ? { ...current } : current)}>Tentar novamente</button><button type="button" className="mfa-gate-signout" onClick={signOut}>Sair da conta</button></div></div>;
+  }
+  if (mfaGate.required && mfaGate.factor) {
+    return <MFAChallenge factor={mfaGate.factor} onVerified={() => setMfaGate({ checking: false, required: false, factor: null, error: '' })} onSignOut={signOut} />;
   }
 
   const nav = [
