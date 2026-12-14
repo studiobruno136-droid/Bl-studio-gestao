@@ -75,8 +75,8 @@ test.describe('ITP — operações em ambiente isolado', () => {
     await fieldInput(page, 'Quantidade produzida nesse tempo').fill('0');
     await page.getByRole('button', { name: 'Salvar tempo e margem' }).click();
     await expect(page.evaluate(() => window.__itpWrites)).resolves.toEqual([]);
-    await page.getByLabel('Quantidade produzida nesse tempo').fill('1');
-    await page.getByLabel('Margem desejada sobre o preço de venda (%)').fill('100');
+    await fieldInput(page, 'Quantidade produzida nesse tempo').fill('1');
+    await fieldInput(page, 'Margem desejada sobre o preço de venda (%)').fill('100');
     await page.getByRole('button', { name: 'Salvar tempo e margem' }).click();
     await expect(page.evaluate(() => window.__itpWrites)).resolves.toEqual([]);
   });
