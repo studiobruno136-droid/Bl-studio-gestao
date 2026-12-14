@@ -80,6 +80,8 @@ class Query {
   maybeSingle() { return this.execute(true); }
 }
 
+export const isSupabaseConfigured = true;
+
 export const supabase = {
   from(table) { return new Query(table); },
   auth: {
