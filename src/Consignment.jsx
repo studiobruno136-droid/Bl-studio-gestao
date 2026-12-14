@@ -259,8 +259,7 @@ export default function Consignment({ notify = () => {} }) {
     return sum + shipment.consignment_items.reduce((itemSum, item) => itemSum + item.quantity_available, 0);
   }, 0);
 
-  // Visão geral: somente itens de remessas confirmadas e ainda abertas,
-  // com saldo físico positivo nas lojas parceiras.
+  // Visão geral: itens de remessas confirmadas e abertas que ainda não foram devolvidos (vendas informadas são opcionais).
   const allConsignmentItems = useMemo(() => shipments
     .filter(shipment => shipment.status === 'open' && shipment.stock_posted_at)
     .flatMap(shipment => items
@@ -501,7 +500,7 @@ export default function Consignment({ notify = () => {} }) {
 
       setAdjustments({});
       setMessage(action === 'sold'
-        ? 'Venda informada registrada. O valor foi somado ao saldo financeiro do lojista.'
+        ? 'Venda informada registrada apenas no controle de quantidades. O acerto financeiro é lançado separadamente.'
         : 'Devolução registrada. O estoque disponível foi atualizado automaticamente.');
       await loadData(true);
     } catch (saveError) {
@@ -697,7 +696,7 @@ export default function Consignment({ notify = () => {} }) {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
             <div>
               <h2 style={{ margin: 0, fontSize: 20 }}>Quadros atualmente em consignação</h2>
-              <p style={{ margin: '4px 0 0', color: '#b5a5c8', fontSize: 13 }}>Visão geral de todos os lojistas. Exibe apenas remessas confirmadas e quantidades que ainda estão fisicamente nas lojas.</p>
+              <p style={{ margin: '4px 0 0', color: '#b5a5c8', fontSize: 13 }}>Visão geral de todos os lojistas. Mostra o que foi enviado e ainda não foi devolvido ao estoque.</p>
             </div>
             <div style={{ position: 'relative', minWidth: 220, flex: '0 1 320px' }}>
               <Search size={16} style={{ position: 'absolute', left: 10, top: 12, color: '#8f7da4' }} />
@@ -706,10 +705,10 @@ export default function Consignment({ notify = () => {} }) {
           </div>
 
           <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: 10 }}>
-            {metricCard('Unidades nas lojas', quantity(overviewTotalAtStores), Package, 'Saldo físico ainda em consignação')}
+            {metricCard('Unidades não devolvidas', quantity(overviewTotalAtStores), Package, 'Enviadas menos vendas informadas e devoluções')}
             {metricCard('Modelos / variações', quantity(overviewProductCount), Store, 'Itens diferentes com saldo nas lojas')}
-            {metricCard('Lojas com quadros', quantity(overviewPartnerCount), Store, 'Parceiros com saldo em aberto')}
-            {metricCard('Remessas ativas', quantity(overviewShipmentCount), Truck, 'Remessas com produtos ainda nas lojas')}
+            {metricCard('Lojas com quadros', quantity(overviewPartnerCount), Store, 'Parceiros com unidades não devolvidas')}
+            {metricCard('Remessas ativas', quantity(overviewShipmentCount), Truck, 'Remessas com unidades não devolvidas')}
           </section>
 
           {!filteredOverviewItems.length ? (
@@ -770,7 +769,7 @@ export default function Consignment({ notify = () => {} }) {
               </table>
             </div>
           )}
-          <p style={{ margin: 0, color: '#8f7da4', fontSize: 11 }}>As quantidades são calculadas pelas remessas, vendas e devoluções registradas. Use o botão Reentrada para informar quantas unidades daquele quadro a loja está devolvendo. O estoque é atualizado pelo registro de devolução.</p>
+          <p style={{ margin: 0, color: '#8f7da4', fontSize: 11 }}>As quantidades mostram os envios menos vendas que você eventualmente informar e devoluções. Não precisa registrar vendas para lançar acertos financeiros. Use Reentrada quando receber quadros de volta.</p>
         </section>
       ) : !partners.length ? (
         <div style={panelStyle}><Store size={25} color="#bd94ff" /><h3>Nenhum lojista cadastrado</h3><p style={{ color: '#b5a5c8' }}>Cadastre um cliente do tipo empresarial no módulo Clientes para iniciar uma consignação.</p></div>
@@ -782,7 +781,7 @@ export default function Consignment({ notify = () => {} }) {
             {metricCard(outstanding >= 0 ? 'Saldo pendente' : 'Crédito do lojista', money(Math.abs(outstanding)), CreditCard, 'Acertos lançados menos pagamentos')}
             {metricCard('Total recebido', money(totalReceived), Wallet, 'Pagamentos acumulados do lojista')}
             {metricCard('Total lançado para acerto', money(totalCharged), DollarSign, 'Valores lançados manualmente, sem exigir lista de vendas')}
-            {metricCard('Quadros com a loja', quantity(totalAtPartner), Package, 'Saldo físico das remessas abertas')}
+            {metricCard('Quadros não devolvidos', quantity(totalAtPartner), Package, 'Remessas abertas menos vendas informadas e devoluções')}
           </section>
 
           <section style={{ ...panelStyle, display: 'grid', gap: 13 }}>
@@ -803,7 +802,7 @@ export default function Consignment({ notify = () => {} }) {
                       <button type="button" onClick={() => { setSelectedShipmentId(selected ? '' : shipment.id); setAdjustments({}); setError(''); }}
                         style={{ textAlign: 'left', display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto auto', gap: 12, alignItems: 'center', padding: 13, borderRadius: 12, border: `1px solid ${selected ? '#8958c7' : '#352747'}`, background: selected ? '#2a1d3a' : '#110d19', color: '#f4eaff', cursor: 'pointer' }}>
                         <span style={{ minWidth: 0 }}><strong>Remessa #{shipment.shipment_number}</strong><span style={{ display: 'block', color: '#a996bd', fontSize: 12, marginTop: 3 }}>{dateLabel(shipment.shipment_date)} · {shipment.consignment_items.length} item(ns)</span></span>
-                        <span style={{ textAlign: 'right', fontSize: 12, color: '#cdbbe2' }}>{quantity(remainingQty)} com a loja</span>
+                        <span style={{ textAlign: 'right', fontSize: 12, color: '#cdbbe2' }}>{quantity(remainingQty)} não devolvidos</span>
                         <span style={{ display: 'flex', alignItems: 'center', gap: 7 }}><Status status={shipment.status} /><ChevronDown size={16} style={{ transform: selected ? 'rotate(180deg)' : 'none' }} /></span>
                       </button>
                       {selected && selectedShipment && selectedShipment.id === shipment.id && (
@@ -840,11 +839,11 @@ export default function Consignment({ notify = () => {} }) {
 
               {selectedShipment.status === 'open' && selectedShipment.stock_posted_at && selectedShipment.consignment_items.some(item => item.quantity_available > 0) && (
                 <div style={{ borderTop: '1px solid #352747', paddingTop: 14, display: 'grid', gap: 12 }}>
-                  <div><h3 style={{ margin: 0, fontSize: 16 }}>Registrar movimentação da loja</h3><p style={{ margin: '4px 0 0', color: '#b5a5c8', fontSize: 12 }}>Informe quantidades vendidas ou devolvidas. O banco valida os limites e movimenta o estoque nas devoluções.</p></div>
+                  <div><h3 style={{ margin: 0, fontSize: 16 }}>Controle físico da remessa</h3><p style={{ margin: '4px 0 0', color: '#b5a5c8', fontSize: 12 }}>Não precisa informar vendas. Registre vendas somente se souber; use devoluções para devolver os quadros ao estoque.</p></div>
                   <div style={{ display: 'grid', gap: 9 }}>
                     {selectedShipment.consignment_items.filter(item => item.quantity_available > 0).map(item => (
                       <div key={item.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 110px', gap: 10, alignItems: 'center' }}>
-                        <div style={{ minWidth: 0 }}><strong style={{ fontSize: 13 }}>{item.variant?.products?.name || item.variant?.sku || 'Produto'}</strong><div style={{ color: '#a996bd', fontSize: 11 }}>Disponível: {quantity(item.quantity_available)}</div></div>
+                        <div style={{ minWidth: 0 }}><strong style={{ fontSize: 13 }}>{item.variant?.products?.name || item.variant?.sku || 'Produto'}</strong><div style={{ color: '#a996bd', fontSize: 11 }}>Não devolvido: {quantity(item.quantity_available)}</div></div>
                         <input type="number" min="0" max={item.quantity_available} step="1" value={adjustments[item.id] || ''} onChange={event => setAdjustments(current => ({ ...current, [item.id]: event.target.value }))} placeholder="Qtd." style={baseInput} />
                       </div>
                     ))}
