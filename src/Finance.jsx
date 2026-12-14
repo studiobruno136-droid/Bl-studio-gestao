@@ -282,37 +282,46 @@ const [filter, setFilter] = useState('all');
   const transactions = useMemo(() => {
     const rows = [];
     validSalePayments.forEach(item => rows.push({
-      id: `sale-${item.id}`, date: item.payment_date || item.created_at,
+      id: `sale-${item.id}`, date: item.payment_date || item.created_at, createdAt: item.created_at,
       description: 'Venda concluída no PDV', type: 'income', amount: Number(item.amount || 0),
       method: PAYMENT_LABELS[item.payment_method] || 'Outro', source: 'Venda'
     }));
     validSalePayments.filter(item => Number(item.fee_amount || 0) > 0).forEach(item => rows.push({
-      id: `sale-fee-${item.id}`, date: item.payment_date || item.created_at,
+      id: `sale-fee-${item.id}`, date: item.payment_date || item.created_at, createdAt: item.created_at,
       description: `Taxa InfinitePay${item.card_brand ? ` · ${item.card_brand}` : ''}`,
       type: 'expense', amount: Number(item.fee_amount || 0),
       method: item.payment_channel === 'payment_link' ? 'Link de pagamento' : 'InfiniteTap', source: 'Taxa de cartão'
     }));
     validPurchasePayments.forEach(item => rows.push({
-      id: `purchase-${item.id}`, date: item.payment_date || item.created_at,
+      id: `purchase-${item.id}`, date: item.payment_date || item.created_at, createdAt: item.created_at,
       description: 'Pagamento de compra', type: 'expense', amount: Number(item.amount || 0),
       method: PAYMENT_LABELS[item.payment_method] || 'Outro', source: 'Compra'
     }));
     consignmentPayments.forEach(item => rows.push({
-      id: `consignment-${item.id}`, date: item.payment_date || item.created_at,
+      id: `consignment-${item.id}`, date: item.payment_date || item.created_at, createdAt: item.created_at,
       description: 'Recebimento de consignação', type: 'income', amount: Number(item.amount || 0),
       method: PAYMENT_LABELS[item.payment_method] || 'Outro', source: 'Consignação'
     }));
     entries.filter(item => item.status === 'paid').forEach(item => rows.push({
-      id: `entry-${item.id}`, date: item.payment_date || item.entry_date,
+      id: `entry-${item.id}`, date: item.payment_date || item.entry_date, createdAt: item.created_at,
       description: item.description, type: item.entry_type === 'expense' ? 'expense' : item.entry_type === 'opening_balance' ? 'opening_balance' : 'income',
       amount: Number(item.amount || 0), method: 'Manual', source: item.entry_type === 'opening_balance' ? 'Saldo inicial' : 'Manual'
     }));
     transfers.forEach(item => rows.push({
-      id: `transfer-${item.id}`, date: item.transfer_date,
+      id: `transfer-${item.id}`, date: item.transfer_date, createdAt: item.created_at,
       description: 'Transferência entre contas', type: 'transfer', amount: Number(item.amount || 0),
       method: 'Transferência interna', source: 'Transferência'
     }));
-    return rows.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+
+    // A data do pagamento define o dia; created_at desempata pelo horário real do registro.
+    return rows.sort((a, b) => {
+      const dateDifference = new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime();
+      if (dateDifference !== 0) return dateDifference;
+      const createdDifference = new Date(b.createdAt || b.date || 0).getTime() -
+        new Date(a.createdAt || a.date || 0).getTime();
+      if (createdDifference !== 0) return createdDifference;
+      return String(b.id).localeCompare(String(a.id));
+    });
   }, [validSalePayments, validPurchasePayments, consignmentPayments, entries, transfers]);
 
   const filteredTransactions = useMemo(() => transactions.filter(item =>
