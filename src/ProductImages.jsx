@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from './supabase';
-import { ImagePlus, Trash2, Star, Loader2 } from 'lucide-react';
+import { ImagePlus, Trash2, Star, Loader2, UploadCloud } from 'lucide-react';
 
 const BUCKET = 'product-images';
 const MAX_FILE_SIZE = 50 * 1024 * 1024;
@@ -13,6 +13,7 @@ export default function ProductImages({ variant, productName, notify }) {
   const [deletingId, setDeletingId] = useState(null);
   const [status, setStatus] = useState('');
   const [statusError, setStatusError] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const inputRef = useRef(null);
 
   function message(text, isError = false) {
@@ -49,11 +50,22 @@ export default function ProductImages({ variant, productName, notify }) {
     loadImages();
   }, [variant?.id]);
 
-  async function uploadImages(event) {
+  function uploadImages(event) {
     const input = event.currentTarget;
     const files = Array.from(input.files || []);
     input.value = '';
+    uploadFiles(files);
+  }
 
+  function handleDrop(event) {
+    event.preventDefault();
+    setDragging(false);
+    if (uploading) return;
+    uploadFiles(Array.from(event.dataTransfer?.files || []));
+  }
+
+  async function uploadFiles(selectedFiles) {
+    const files = Array.from(selectedFiles || []);
     if (!files.length) return;
 
     setStatusError(false);
@@ -246,48 +258,98 @@ export default function ProductImages({ variant, productName, notify }) {
             {images.length} foto(s). A primeira é a foto principal desta variação.
           </div>
         </div>
+      </div>
 
+      <div
+        onDragEnter={event => {
+          event.preventDefault();
+          if (!uploading) setDragging(true);
+        }}
+        onDragOver={event => {
+          event.preventDefault();
+          if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+        }}
+        onDragLeave={event => {
+          event.preventDefault();
+          if (!event.currentTarget.contains(event.relatedTarget)) setDragging(false);
+        }}
+        onDrop={handleDrop}
+        onClick={() => !uploading && variant?.id && inputRef.current?.click()}
+        role="button"
+        tabIndex={uploading || !variant?.id ? -1 : 0}
+        onKeyDown={event => {
+          if ((event.key === 'Enter' || event.key === ' ') && !uploading && variant?.id) {
+            event.preventDefault();
+            inputRef.current?.click();
+          }
+        }}
+        aria-label="Adicionar imagens arrastando arquivos ou selecionando no dispositivo"
+        style={{
+          marginTop: 12,
+          padding: '22px 14px',
+          border: `2px dashed ${dragging ? '#bd94ff' : 'var(--border, #49365f)'}`,
+          borderRadius: 10,
+          background: dragging ? 'rgba(189,148,255,0.14)' : 'rgba(113,56,200,0.06)',
+          textAlign: 'center',
+          cursor: uploading ? 'wait' : 'pointer',
+          transition: 'background 0.15s ease, border-color 0.15s ease',
+          opacity: uploading ? 0.7 : 1
+        }}
+      >
+        {uploading ? <Loader2 size={25} style={{ margin: '0 auto 8px' }} /> : <UploadCloud size={27} style={{ margin: '0 auto 8px', color: '#bd94ff' }} />}
+        <strong style={{ display: 'block', fontSize: 14 }}>
+          {uploading ? 'Enviando imagens...' : dragging ? 'Solte as imagens aqui' : 'Arraste e solte suas imagens aqui'}
+        </strong>
+        <div style={{ fontSize: 12, opacity: 0.7, marginTop: 5 }}>
+          ou escolha arquivos salvos no seu dispositivo
+        </div>
         <button
           type="button"
-          onClick={() => inputRef.current?.click()}
+          onClick={event => {
+            event.stopPropagation();
+            inputRef.current?.click();
+          }}
           disabled={uploading || !variant?.id}
           style={{
             display: 'inline-flex',
             alignItems: 'center',
             gap: 7,
-            padding: '9px 12px',
+            marginTop: 12,
+            padding: '9px 13px',
             border: 0,
             borderRadius: 8,
             cursor: uploading ? 'wait' : 'pointer',
             background: '#7138c8',
-            color: '#fff',
-            opacity: uploading ? 0.65 : 1
+            color: '#fff'
           }}
         >
-          {uploading ? <Loader2 size={16} /> : <ImagePlus size={16} />}
-          {uploading ? 'Enviando...' : 'Adicionar fotos'}
+          <ImagePlus size={16} />
+          Selecionar imagens
         </button>
-
-        <input
-          ref={inputRef}
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          multiple
-          disabled={uploading}
-          onChange={uploadImages}
-          style={{
-            position: 'absolute',
-            width: 1,
-            height: 1,
-            padding: 0,
-            margin: -1,
-            overflow: 'hidden',
-            clip: 'rect(0, 0, 0, 0)',
-            whiteSpace: 'nowrap',
-            border: 0
-          }}
-        />
+        <div style={{ fontSize: 11, opacity: 0.55, marginTop: 9 }}>
+          JPG, PNG ou WebP · até 50 MB por imagem · múltiplos arquivos
+        </div>
       </div>
+
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        multiple
+        disabled={uploading}
+        onChange={uploadImages}
+        style={{
+          position: 'absolute',
+          width: 1,
+          height: 1,
+          padding: 0,
+          margin: -1,
+          overflow: 'hidden',
+          clip: 'rect(0, 0, 0, 0)',
+          whiteSpace: 'nowrap',
+          border: 0
+        }}
+      />
 
       {status && (
         <div role="status" style={{
