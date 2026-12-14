@@ -747,9 +747,9 @@ export default function Consignment({ notify = () => {} }) {
       ) : (
         <>
           <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12 }}>
-            {metricCard('Total vendido em consignação', money(totalSales), DollarSign, 'Soma das vendas informadas em todas as remessas')}
-            {metricCard('Total recebido', money(totalReceived), Wallet, 'Pagamentos acumulados do lojista')}
             {metricCard(outstanding >= 0 ? 'Saldo pendente' : 'Crédito do lojista', money(Math.abs(outstanding)), CreditCard, 'Financeiro consolidado por parceiro')}
+            {metricCard('Total recebido', money(totalReceived), Wallet, 'Pagamentos acumulados do lojista')}
+            {metricCard('Total vendido em consignação', money(totalSales), DollarSign, 'Soma das vendas informadas em todas as remessas')}
             {metricCard('Quadros com a loja', quantity(totalAtPartner), Package, 'Saldo físico das remessas abertas')}
           </section>
 
