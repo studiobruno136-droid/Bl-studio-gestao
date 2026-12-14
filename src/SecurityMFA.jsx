@@ -133,7 +133,7 @@ export default function SecurityMFA() {
               {enrollment.secret && <details className="mfa-secret"><summary>Não consegue ler o QR Code?</summary><p>Adicione esta chave manualmente no aplicativo:</p><code>{enrollment.secret}</code></details>}
               <form onSubmit={confirmEnrollment} className="mfa-code-form">
                 <label htmlFor="mfa-enroll-code">Código de seis dígitos</label>
-                <input id="mfa-enroll-code" value={code} onChange={e => setCode(e.target.value.replace(/\\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} placeholder="000000" required />
+                <input id="mfa-enroll-code" value={code} onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} placeholder="000000" required />
                 <div className="mfa-actions">
                   <button type="submit" disabled={busy || code.length !== 6}>{busy ? 'Verificando...' : 'Confirmar e ativar'}</button>
                   <button type="button" className="mfa-secondary" disabled={busy} onClick={cancelEnrollment}>Cancelar</button>
