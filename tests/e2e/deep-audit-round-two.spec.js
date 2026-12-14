@@ -32,7 +32,7 @@ test.describe('Auditoria aprofundada — Vendas/PDV', () => {
     });
   });
 
-  test('não permite finalizar venda com pagamento PIX acima do saldo restante', async ({ page }) => {
+  test('não permite finalizar venda com pagamento PIX acima do total', async ({ page }) => {
     await page.goto('/tests/e2e/fixtures/sales-harness.html');
     await page.getByRole('button', { name: /Venda padrão/ }).click();
     await page.getByLabel('Buscar produto ou ler código de barras').fill('Quadro Teste');
@@ -43,7 +43,7 @@ test.describe('Auditoria aprofundada — Vendas/PDV', () => {
     await payment.locator('select').selectOption('pix');
     await payment.locator('input[type="number"]').fill('25');
     await expect(page.locator('.sales-pdv-alert.error')).toContainText('PIX, cartões e transferências não podem ultrapassar');
-    await expect(page.getByRole('button', { name: /Finalizar venda/ })).toBeDisabled();
+    await expect(page.getByRole('button', { name: /Confirmar venda/ })).toBeDisabled();
     await expect(page.evaluate(() => window.__salesMockWrites)).resolves.toEqual([]);
   });
 });
