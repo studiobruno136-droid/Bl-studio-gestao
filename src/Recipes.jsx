@@ -15,7 +15,6 @@ import {
 } from 'lucide-react';
 
 export default function Recipes({ notify }) {
-  const [products, setProducts] = useState([]);
   const [variants, setVariants] = useState([]);
   const [materials, setMaterials] = useState([]);
   const [recipes, setRecipes] = useState([]);
@@ -27,7 +26,6 @@ export default function Recipes({ notify }) {
   const [hourlyLaborRate, setHourlyLaborRate] = useState(15);
 
   const [selectedProfileId, setSelectedProfileId] = useState('');
-  const [selectedProduct, setSelectedProduct] = useState('');
   const [selectedVariant, setSelectedVariant] = useState('');
   const [selectedMaterial, setSelectedMaterial] = useState('');
   const [quantity, setQuantity] = useState('1');
@@ -66,7 +64,6 @@ export default function Recipes({ notify }) {
       setError('');
 
       const [
-        productsRes,
         variantsRes,
         materialsRes,
         recipesRes,
@@ -77,11 +74,6 @@ export default function Recipes({ notify }) {
         equipmentLinksRes,
         calculationsRes
       ] = await Promise.all([
-        supabase
-          .from('products')
-          .select('id, name, code, production_type')
-          .order('name'),
-
         supabase
           .from('product_variants')
           .select('*'),
@@ -127,7 +119,6 @@ export default function Recipes({ notify }) {
       ]);
 
       const results = [
-        productsRes,
         variantsRes,
         materialsRes,
         recipesRes,
@@ -140,10 +131,9 @@ export default function Recipes({ notify }) {
       ];
 
     const queryNames = [
-  'products',
   'product_variants',
   'raw_materials',
-  'product_bom_items',
+  'itp_material_items',
   'itp_settings',
   'itp_profiles',
   'itp_cost_items',
@@ -167,10 +157,7 @@ if (failed) {
   throw failed.error;
 }
 
-      const productRows = productsRes.data || [];
       const variantRows = variantsRes.data || [];
-
-      setProducts(productRows);
       setVariants(variantRows);
       setMaterials(materialsRes.data || []);
       setRecipes(recipesRes.data || []);
@@ -197,7 +184,6 @@ if (failed) {
         : variantsForProfile[0];
 
       setSelectedVariant(nextVariant?.id || '');
-      setSelectedProduct(nextVariant?.product_id || '');
     } catch (err) {
       console.error('Erro ao carregar ITP:', err);
       setError(
@@ -415,7 +401,6 @@ if (failed) {
     const variantsForProfile = variants.filter(variant => variant.itp_profile_id === profileId);
     const firstVariant = variantsForProfile[0];
     setSelectedVariant(firstVariant?.id || '');
-    setSelectedProduct(firstVariant?.product_id || '');
     setSelectedMaterial('');
     setQuantity('1');
     setEditing({});
@@ -546,7 +531,7 @@ if (failed) {
   const saveProfileSettings = async () => {
     if (!currentProfileId) {
       return message(
-        'Esta variação não possui ficha técnica vinculada.',
+        'Este modelo de produção não possui uma ficha técnica vinculada.',
         'error'
       );
     }
@@ -605,7 +590,7 @@ if (failed) {
   const saveITP = async () => {
     if (!currentProfileId) {
       return message(
-        'Esta variação não possui ficha técnica vinculada.',
+        'Este modelo de produção não possui uma ficha técnica vinculada.',
         'error'
       );
     }
