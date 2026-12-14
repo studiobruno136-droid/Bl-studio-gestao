@@ -715,7 +715,7 @@ export default function Consignment({ notify = () => {} }) {
         <div>
           <div style={{ color: '#bd94ff', fontSize: 11, fontWeight: 800, letterSpacing: '.13em' }}>B&L STUDIO · COMERCIAL</div>
           <h1 style={{ margin: '7px 0 5px', fontSize: 30 }}>Consignação</h1>
-          <p style={{ margin: 0, color: '#b5a5c8' }}>Controle quadros enviados e devolvidos e faça acertos financeiros sem depender das vendas informadas pela loja.</p>
+          <p style={{ margin: 0, color: '#b5a5c8' }}>O valor dos quadros entra na dívida quando a remessa é confirmada. Devoluções reduzem o saldo e pagamentos são abatidos automaticamente.</p>
         </div>
         <button type="button" onClick={() => loadData(true)} disabled={refreshing || loading} style={buttonBase}>
           <RefreshCw size={16} /> {refreshing ? 'Atualizando...' : 'Atualizar'}
@@ -837,7 +837,8 @@ export default function Consignment({ notify = () => {} }) {
           <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12 }}>
             {metricCard(outstanding >= 0 ? 'Saldo pendente' : 'Crédito do lojista', money(Math.abs(outstanding)), CreditCard, 'Acertos lançados menos pagamentos')}
             {metricCard('Total recebido', money(totalReceived), Wallet, 'Pagamentos acumulados do lojista')}
-            {metricCard('Total lançado para acerto', money(totalCharged), DollarSign, 'Valores lançados manualmente, sem exigir lista de vendas')}
+            {metricCard('Valor líquido enviado', money(totalCharged), DollarSign, 'Quadros enviados menos devoluções')}
+            {metricCard('Custo líquido com a loja', money(totalCostWithPartner), Package, 'Custo dos quadros enviados menos os que retornaram')}
             {metricCard('Quadros não devolvidos', quantity(totalAtPartner), Package, 'Remessas abertas menos vendas informadas e devoluções')}
           </section>
 
@@ -921,44 +922,39 @@ export default function Consignment({ notify = () => {} }) {
             )}
           </section>
 
-          <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', gap: 14 }}>
-            <form onSubmit={registerCharge} style={{ ...panelStyle, display: 'grid', gap: 12, alignContent: 'start' }}>
-              <div><h2 style={{ margin: 0, fontSize: 18 }}>Lançar valor para acerto</h2><p style={{ margin: '4px 0 0', color: '#b5a5c8', fontSize: 12 }}>Informe quanto o lojista deve. Não é necessário registrar quais quadros foram vendidos.</p></div>
-              <Field label="Valor a acertar"><input type="number" min="0.01" step="0.01" value={chargeAmount} onChange={event => setChargeAmount(event.target.value)} placeholder="0,00" style={baseInput} required /></Field>
-              <Field label="Data do acerto"><input type="date" value={chargeDate} onChange={event => setChargeDate(event.target.value)} style={baseInput} required /></Field>
-              <Field label="Observação (opcional)"><input value={chargeNotes} onChange={event => setChargeNotes(event.target.value)} placeholder="Ex.: acerto da quinzena" style={baseInput} /></Field>
-              <button type="submit" disabled={saving} style={{ ...buttonBase, background: '#8958c7', borderColor: '#8958c7', color: '#fff' }}>{saving ? 'Salvando...' : 'Lançar acerto'}</button>
-            </form>
-
-            <form onSubmit={registerPayment} style={{ ...panelStyle, display: 'grid', gap: 12, alignContent: 'start' }}>
-              <div><h2 style={{ margin: 0, fontSize: 18 }}>Registrar pagamento</h2><p style={{ margin: '4px 0 0', color: '#b5a5c8', fontSize: 12 }}>O pagamento abate o saldo geral dos acertos, sem vincular a uma remessa ou quadro.</p></div>
-              <Field label="Valor recebido"><input type="number" min="0.01" max={Math.max(0, outstanding)} step="0.01" value={paymentAmount} onChange={event => setPaymentAmount(event.target.value)} placeholder="0,00" style={baseInput} required /></Field>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                <Field label="Forma de pagamento"><select value={paymentMethod} onChange={event => setPaymentMethod(event.target.value)} style={baseInput}>{PAYMENT_METHODS.map(method => <option key={method.value} value={method.value}>{method.label}</option>)}</select></Field>
-                <Field label="Data"><input type="date" value={paymentDate} onChange={event => setPaymentDate(event.target.value)} style={baseInput} required /></Field>
-              </div>
-              <Field label="Observação (opcional)"><input value={paymentNotes} onChange={event => setPaymentNotes(event.target.value)} placeholder="Ex.: acerto semanal" style={baseInput} /></Field>
-              <button type="submit" disabled={saving || outstanding <= 0} style={{ ...buttonBase, background: '#8958c7', borderColor: '#8958c7', color: '#fff', opacity: saving || outstanding <= 0 ? .55 : 1 }}><Wallet size={16} /> {saving ? 'Salvando...' : 'Salvar pagamento'}</button>
-            </form>
-
-            <div style={{ ...panelStyle, display: 'grid', gap: 10 }}>
-              <div><h2 style={{ margin: 0, fontSize: 18 }}>Histórico de acertos lançados</h2><p style={{ margin: '4px 0 0', color: '#b5a5c8', fontSize: 12 }}>Valores que compõem a dívida geral deste lojista.</p></div>
-              {!partnerCharges.length ? <div style={{ color: '#8f7da4', fontSize: 13, padding: '12px 0' }}>Nenhum acerto lançado.</div> : partnerCharges.map(charge => (
-                <div key={charge.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, borderBottom: '1px solid #352747', paddingBottom: 9 }}>
-                  <div><strong style={{ fontSize: 13 }}>{money(charge.amount)}</strong><div style={{ color: '#a996bd', fontSize: 11 }}>{dateLabel(charge.charge_date)} · {charge.source_sale_id ? 'Histórico migrado' : 'Acerto manual'}</div>{charge.notes && <div style={{ color: '#8f7da4', fontSize: 11 }}>{charge.notes}</div>}</div>
-                  <DollarSign size={17} color="#bd94ff" />
-                </div>
-              ))}
+          <section style={{ ...panelStyle, display: 'grid', gap: 12 }}>
+            <div>
+              <h2 style={{ margin: 0, fontSize: 19 }}>Resumo financeiro por mês</h2>
+              <p style={{ margin: '4px 0 0', color: '#b5a5c8', fontSize: 12 }}>O valor enviado gera dívida na confirmação da remessa. Devoluções descontam o valor combinado e pagamentos são abatidos no mês em que foram recebidos.</p>
             </div>
-
-            <div style={{ ...panelStyle, display: 'grid', gap: 10 }}>
-              <div><h2 style={{ margin: 0, fontSize: 18 }}>Histórico de pagamentos</h2><p style={{ margin: '4px 0 0', color: '#b5a5c8', fontSize: 12 }}>Pagamentos que abatem o saldo geral do lojista.</p></div>
-              {!partnerPayments.length ? <div style={{ color: '#8f7da4', fontSize: 13, padding: '12px 0' }}>Nenhum pagamento registrado.</div> : partnerPayments.map(payment => (
-                <div key={payment.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, borderBottom: '1px solid #352747', paddingBottom: 9 }}>
-                  <div><strong style={{ fontSize: 13 }}>{money(payment.amount)}</strong><div style={{ color: '#a996bd', fontSize: 11 }}>{dateLabel(payment.payment_date)} · {PAYMENT_METHODS.find(method => method.value === payment.payment_method)?.label || payment.payment_method}</div>{payment.notes && <div style={{ color: '#8f7da4', fontSize: 11 }}>{payment.notes}</div>}</div>
-                  <CheckCircle2 size={17} color="#8ed6ad" />
-                </div>
-              ))}
+            {!monthlyFinancials.length ? (
+              <div style={{ color: '#8f7da4', padding: 12 }}>Ainda não há movimentações financeiras para este lojista.</div>
+            ) : (
+              <div style={{ overflowX: 'auto', border: '1px solid #352747', borderRadius: 12 }}>
+                <table style={{ width: '100%', minWidth: 720, borderCollapse: 'collapse', fontSize: 12 }}>
+                  <thead><tr style={{ background: '#110d19', color: '#cdbbe2', textAlign: 'left' }}>
+                    {['Mês', 'Quadros enviados', 'Devoluções', 'Recebido', 'Custo líquido', 'Saldo acumulado'].map(label => <th key={label} style={{ padding: '11px 10px', borderBottom: '1px solid #352747', whiteSpace: 'nowrap' }}>{label}</th>)}
+                  </tr></thead>
+                  <tbody>
+                    {monthlyFinancials.map(row => (
+                      <tr key={row.month} style={{ borderBottom: '1px solid #352747' }}>
+                        <td style={{ padding: '11px 10px', textTransform: 'capitalize', whiteSpace: 'nowrap' }}>{new Date(row.month + '-01T12:00:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</td>
+                        <td style={{ padding: '11px 10px' }}>{money(row.sentValue)}</td>
+                        <td style={{ padding: '11px 10px' }}>{money(row.returnedValue)}</td>
+                        <td style={{ padding: '11px 10px', color: '#8ed6ad' }}>{money(row.received)}</td>
+                        <td style={{ padding: '11px 10px' }}>{money(row.costNet)}</td>
+                        <td style={{ padding: '11px 10px', color: row.cumulative > 0 ? '#ffc6ce' : '#8ed6ad', fontWeight: 800 }}>{money(row.cumulative)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 9 }}>
+              <div style={{ background: '#110d19', borderRadius: 10, padding: 12 }}><div style={{ color: '#a996bd', fontSize: 11 }}>Total enviado</div><strong>{money(partnerConsignmentTotals.sentValue)}</strong></div>
+              <div style={{ background: '#110d19', borderRadius: 10, padding: 12 }}><div style={{ color: '#a996bd', fontSize: 11 }}>Total devolvido</div><strong>{money(partnerConsignmentTotals.returnedValue)}</strong></div>
+              <div style={{ background: '#110d19', borderRadius: 10, padding: 12 }}><div style={{ color: '#a996bd', fontSize: 11 }}>Total recebido</div><strong style={{ color: '#8ed6ad' }}>{money(totalReceived)}</strong></div>
+              <div style={{ background: '#110d19', borderRadius: 10, padding: 12 }}><div style={{ color: '#a996bd', fontSize: 11 }}>Saldo pendente atual</div><strong style={{ color: outstanding > 0 ? '#ffc6ce' : '#8ed6ad' }}>{money(outstanding)}</strong></div>
             </div>
           </section>
         </>
