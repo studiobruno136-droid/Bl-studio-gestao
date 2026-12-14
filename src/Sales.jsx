@@ -2761,6 +2761,7 @@ export default function Sales() {
                       <input
                         ref={barcodeRef}
                         id="productSearch"
+                        aria-label="Buscar produto ou ler código de barras"
                         value={productSearch}
                         onChange={e => {
                           setProductSearch(e.target.value);
