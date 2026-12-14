@@ -100,6 +100,7 @@ export default function Consignment({ notify = () => {} }) {
   const [sales, setSales] = useState([]);
   const [returns, setReturns] = useState([]);
   const [payments, setPayments] = useState([]);
+  const [charges, setCharges] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
@@ -125,6 +126,9 @@ export default function Consignment({ notify = () => {} }) {
   const [paymentMethod, setPaymentMethod] = useState('pix');
   const [paymentDate, setPaymentDate] = useState(localDate());
   const [paymentNotes, setPaymentNotes] = useState('');
+  const [chargeAmount, setChargeAmount] = useState('');
+  const [chargeDate, setChargeDate] = useState(localDate());
+  const [chargeNotes, setChargeNotes] = useState('');
 
   const loadData = useCallback(async (quiet = false) => {
     if (quiet) setRefreshing(true);
@@ -180,10 +184,12 @@ export default function Consignment({ notify = () => {} }) {
         }
       }
 
-      const paymentResult = await supabase.from('consignment_payments')
-        .select('id, customer_id, amount, payment_method, payment_date, notes, created_at')
-        .order('payment_date', { ascending: false });
+      const [paymentResult, chargeResult] = await Promise.all([
+        supabase.from('consignment_payments').select('id, customer_id, amount, payment_method, payment_date, notes, created_at').order('payment_date', { ascending: false }),
+        supabase.from('consignment_charges').select('id, customer_id, amount, charge_date, notes, source_sale_id, created_at').order('charge_date', { ascending: false })
+      ]);
       if (paymentResult.error) throw paymentResult.error;
+      if (chargeResult.error) throw chargeResult.error;
 
       setPartners(partnerRows);
       setVariants(variantResult.data || []);
@@ -192,6 +198,7 @@ export default function Consignment({ notify = () => {} }) {
       setSales(saleRows);
       setReturns(returnRows);
       setPayments(paymentResult.data || []);
+      setCharges(chargeResult.data || []);
 
       setPartnerId(current => current && partnerRows.some(row => row.id === current)
         ? current : (partnerRows[0]?.id || ''));
@@ -243,8 +250,10 @@ export default function Consignment({ notify = () => {} }) {
   const partnerSales = useMemo(() => sales.filter(row => partnerItemIds.has(row.consignment_item_id)), [sales, partnerItemIds]);
   const partnerPayments = useMemo(() => payments.filter(row => row.customer_id === partnerId), [payments, partnerId]);
   const totalSales = partnerSales.reduce((sum, row) => sum + Number(row.quantity_sold || 0) * Number(row.unit_price_snapshot || 0), 0);
+  const partnerCharges = useMemo(() => charges.filter(row => row.customer_id === partnerId), [charges, partnerId]);
+  const totalCharged = partnerCharges.reduce((sum, row) => sum + Number(row.amount || 0), 0);
   const totalReceived = partnerPayments.reduce((sum, row) => sum + Number(row.amount || 0), 0);
-  const outstanding = totalSales - totalReceived;
+  const outstanding = totalCharged - totalReceived;
   const totalAtPartner = partnerShipments.reduce((sum, shipment) => {
     if (shipment.status !== 'open' || !shipment.stock_posted_at) return sum;
     return sum + shipment.consignment_items.reduce((itemSum, item) => itemSum + item.quantity_available, 0);
@@ -543,6 +552,28 @@ export default function Consignment({ notify = () => {} }) {
     }
   }
 
+  async function registerCharge(event) {
+    event.preventDefault();
+    const amount = parseAmount(chargeAmount);
+    if (!partnerId) return setError('Selecione um lojista.');
+    if (!Number.isFinite(amount) || amount <= 0) return setError('Informe um valor de acerto maior que zero.');
+    if (!chargeDate) return setError('Informe a data do acerto.');
+    setSaving(true); setError(''); setMessage('');
+    try {
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!authData?.user?.id) throw new Error('Sua sessão expirou. Entre novamente no sistema.');
+      const { error: insertError } = await supabase.from('consignment_charges').insert({ user_id: authData.user.id, customer_id: partnerId, amount, charge_date: chargeDate, notes: chargeNotes.trim() || null });
+      if (insertError) throw insertError;
+      setChargeAmount(''); setChargeDate(localDate()); setChargeNotes('');
+      setMessage(`Acerto de ${money(amount)} lançado para ${selectedPartner?.name || 'o lojista'}.`);
+      await loadData(true);
+    } catch (saveError) {
+      console.error('Erro ao lançar acerto de consignação:', saveError);
+      setError(saveError.message || 'Não foi possível lançar o acerto.');
+    } finally { setSaving(false); }
+  }
+
   async function registerPayment(event) {
     event.preventDefault();
     const amount = parseAmount(paymentAmount);
@@ -596,7 +627,8 @@ export default function Consignment({ notify = () => {} }) {
         `• ${item.variant?.products?.name || 'Produto'} — ${variantLabel(item.variant)} | Enviados: ${quantity(item.quantity_sent)} | Vendidos: ${quantity(item.quantity_sold_total)} | Devolvidos: ${quantity(item.quantity_returned_total)} | Com a loja: ${quantity(item.quantity_available)} | Unitário: ${money(item.agreed_unit_price)}`
       ),
       `Valor enviado na remessa: ${money((selectedShipment.consignment_items || []).reduce((sum, item) => sum + Number(item.quantity_sent || 0) * Number(item.agreed_unit_price || 0), 0))}`,
-      `Total vendido em consignação: ${money(totalSales)}`,
+      `Total lançado para acerto: ${money(totalCharged)}`,
+      `Vendas informadas (opcional): ${money(totalSales)}`, 
       `Total recebido: ${money(totalReceived)}`,
       `Saldo pendente: ${money(outstanding)}`,
       '',
@@ -627,7 +659,7 @@ export default function Consignment({ notify = () => {} }) {
         <div>
           <div style={{ color: '#bd94ff', fontSize: 11, fontWeight: 800, letterSpacing: '.13em' }}>B&L STUDIO · COMERCIAL</div>
           <h1 style={{ margin: '7px 0 5px', fontSize: 30 }}>Consignação</h1>
-          <p style={{ margin: 0, color: '#b5a5c8' }}>Controle remessas, vendas informadas, devoluções e pagamentos dos lojistas.</p>
+          <p style={{ margin: 0, color: '#b5a5c8' }}>Controle quadros enviados e devolvidos e faça acertos financeiros sem depender das vendas informadas pela loja.</p>
         </div>
         <button type="button" onClick={() => loadData(true)} disabled={refreshing || loading} style={buttonBase}>
           <RefreshCw size={16} /> {refreshing ? 'Atualizando...' : 'Atualizar'}
@@ -690,7 +722,7 @@ export default function Consignment({ notify = () => {} }) {
               <table style={{ width: '100%', minWidth: 850, borderCollapse: 'collapse', fontSize: 12 }}>
                 <thead>
                   <tr style={{ background: '#110d19', color: '#cdbbe2', textAlign: 'left' }}>
-                    {['Quadro / variação', 'Loja parceira', 'Remessa', 'Enviado', 'Vendido', 'Devolvido', 'Ainda na loja', 'Reentrada no estoque'].map(label => (
+                    {['Quadro / variação', 'Loja parceira', 'Remessa', 'Enviado', 'Venda informada', 'Devolvido', 'Enviado não devolvido', 'Reentrada no estoque'].map(label => (
                       <th key={label} style={{ padding: '12px 10px', borderBottom: '1px solid #352747', whiteSpace: 'nowrap' }}>{label}</th>
                     ))}
                   </tr>
@@ -747,9 +779,9 @@ export default function Consignment({ notify = () => {} }) {
       ) : (
         <>
           <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12 }}>
-            {metricCard(outstanding >= 0 ? 'Saldo pendente' : 'Crédito do lojista', money(Math.abs(outstanding)), CreditCard, 'Financeiro consolidado por parceiro')}
+            {metricCard(outstanding >= 0 ? 'Saldo pendente' : 'Crédito do lojista', money(Math.abs(outstanding)), CreditCard, 'Acertos lançados menos pagamentos')}
             {metricCard('Total recebido', money(totalReceived), Wallet, 'Pagamentos acumulados do lojista')}
-            {metricCard('Total vendido em consignação', money(totalSales), DollarSign, 'Soma das vendas informadas em todas as remessas')}
+            {metricCard('Total lançado para acerto', money(totalCharged), DollarSign, 'Valores lançados manualmente, sem exigir lista de vendas')}
             {metricCard('Quadros com a loja', quantity(totalAtPartner), Package, 'Saldo físico das remessas abertas')}
           </section>
 
@@ -834,8 +866,16 @@ export default function Consignment({ notify = () => {} }) {
           </section>
 
           <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', gap: 14 }}>
+            <form onSubmit={registerCharge} style={{ ...panelStyle, display: 'grid', gap: 12, alignContent: 'start' }}>
+              <div><h2 style={{ margin: 0, fontSize: 18 }}>Lançar valor para acerto</h2><p style={{ margin: '4px 0 0', color: '#b5a5c8', fontSize: 12 }}>Informe quanto o lojista deve. Não é necessário registrar quais quadros foram vendidos.</p></div>
+              <Field label="Valor a acertar"><input type="number" min="0.01" step="0.01" value={chargeAmount} onChange={event => setChargeAmount(event.target.value)} placeholder="0,00" style={baseInput} required /></Field>
+              <Field label="Data do acerto"><input type="date" value={chargeDate} onChange={event => setChargeDate(event.target.value)} style={baseInput} required /></Field>
+              <Field label="Observação (opcional)"><input value={chargeNotes} onChange={event => setChargeNotes(event.target.value)} placeholder="Ex.: acerto da quinzena" style={baseInput} /></Field>
+              <button type="submit" disabled={saving} style={{ ...buttonBase, background: '#8958c7', borderColor: '#8958c7', color: '#fff' }}>{saving ? 'Salvando...' : 'Lançar acerto'}</button>
+            </form>
+
             <form onSubmit={registerPayment} style={{ ...panelStyle, display: 'grid', gap: 12, alignContent: 'start' }}>
-              <div><h2 style={{ margin: 0, fontSize: 18 }}>Registrar pagamento</h2><p style={{ margin: '4px 0 0', color: '#b5a5c8', fontSize: 12 }}>O pagamento abate o saldo geral do lojista, não uma remessa específica.</p></div>
+              <div><h2 style={{ margin: 0, fontSize: 18 }}>Registrar pagamento</h2><p style={{ margin: '4px 0 0', color: '#b5a5c8', fontSize: 12 }}>O pagamento abate o saldo geral dos acertos, sem vincular a uma remessa ou quadro.</p></div>
               <Field label="Valor recebido"><input type="number" min="0.01" max={Math.max(0, outstanding)} step="0.01" value={paymentAmount} onChange={event => setPaymentAmount(event.target.value)} placeholder="0,00" style={baseInput} required /></Field>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                 <Field label="Forma de pagamento"><select value={paymentMethod} onChange={event => setPaymentMethod(event.target.value)} style={baseInput}>{PAYMENT_METHODS.map(method => <option key={method.value} value={method.value}>{method.label}</option>)}</select></Field>
@@ -844,6 +884,16 @@ export default function Consignment({ notify = () => {} }) {
               <Field label="Observação (opcional)"><input value={paymentNotes} onChange={event => setPaymentNotes(event.target.value)} placeholder="Ex.: acerto semanal" style={baseInput} /></Field>
               <button type="submit" disabled={saving || outstanding <= 0} style={{ ...buttonBase, background: '#8958c7', borderColor: '#8958c7', color: '#fff', opacity: saving || outstanding <= 0 ? .55 : 1 }}><Wallet size={16} /> {saving ? 'Salvando...' : 'Salvar pagamento'}</button>
             </form>
+
+            <div style={{ ...panelStyle, display: 'grid', gap: 10 }}>
+              <div><h2 style={{ margin: 0, fontSize: 18 }}>Histórico de pagamentos</h2><p style={{ margin: '4px 0 0', color: '#b5a5c8', fontSize: 12 }}>Todos os pagamentos registrados para este lojista.</p></div>
+              {!partnerCharges.length ? <div style={{ color: '#8f7da4', fontSize: 13, padding: '12px 0' }}>Nenhum acerto lançado.</div> : partnerCharges.map(charge => (
+                <div key={charge.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, borderBottom: '1px solid #352747', paddingBottom: 9 }}>
+                  <div><strong style={{ fontSize: 13 }}>{money(charge.amount)}</strong><div style={{ color: '#a996bd', fontSize: 11 }}>{dateLabel(charge.charge_date)} · {charge.source_sale_id ? 'Histórico migrado' : 'Acerto manual'}</div>{charge.notes && <div style={{ color: '#8f7da4', fontSize: 11 }}>{charge.notes}</div>}</div>
+                  <DollarSign size={17} color="#bd94ff" />
+                </div>
+              ))}
+            </div>
 
             <div style={{ ...panelStyle, display: 'grid', gap: 10 }}>
               <div><h2 style={{ margin: 0, fontSize: 18 }}>Histórico de pagamentos</h2><p style={{ margin: '4px 0 0', color: '#b5a5c8', fontSize: 12 }}>Todos os pagamentos registrados para este lojista.</p></div>
