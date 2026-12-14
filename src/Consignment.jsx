@@ -263,7 +263,9 @@ export default function Consignment({ notify = () => {} }) {
   const totalCharged = partnerConsignmentTotals.totalCharged;
   const totalCostWithPartner = partnerConsignmentTotals.costWithPartner;
   const totalReceived = partnerPayments.reduce((sum, row) => sum + Number(row.amount || 0), 0);
-  const outstanding = totalCharged - totalReceived;
+  // Pagamentos acima do devido permanecem como crédito do lojista e são consumidos por cobranças futuras.
+  const outstanding = Math.max(0, totalCharged - totalReceived);
+  const balanceOnAccount = Math.max(0, totalReceived - totalCharged);
 
   const monthlyFinancials = useMemo(() => {
     const months = new Map();
@@ -606,7 +608,7 @@ export default function Consignment({ notify = () => {} }) {
     const amount = parseAmount(paymentAmount);
     if (!partnerId) return setError('Selecione um lojista.');
     if (!Number.isFinite(amount) || amount <= 0) return setError('Informe um valor de pagamento maior que zero.');
-    if (amount > outstanding + 0.009) return setError('O pagamento não pode superar o saldo pendente do lojista.');
+    // Permite pagamento maior que a dívida: o excedente fica registrado como saldo em haver.
     if (!paymentDate) return setError('Informe a data do pagamento.');
 
     setSaving(true);
@@ -959,7 +961,7 @@ export default function Consignment({ notify = () => {} }) {
           <section style={{ ...panelStyle, display: 'grid', gap: 12 }}>
             <div>
               <h2 style={{ margin: 0, fontSize: 19 }}>Resumo financeiro por mês</h2>
-              <p style={{ margin: '4px 0 0', color: '#b5a5c8', fontSize: 12 }}>O valor enviado gera dívida na confirmação da remessa. Devoluções descontam o preço combinado e pagamentos são abatidos no mês em que foram recebidos. O custo usa o valor ITP cadastrado (ou custo unitário, se não houver ITP).</p>
+              <p style={{ margin: '4px 0 0', color: '#b5a5c8', fontSize: 12 }}>O valor enviado gera dívida na confirmação da remessa. Devoluções descontam o preço combinado e pagamentos são abatidos no mês em que foram recebidos. Se o pagamento superar o devido, a diferença fica como saldo em haver e será descontada de cobranças futuras. O custo usa o valor ITP cadastrado (ou custo unitário, se não houver ITP).</p>
             </div>
             {!monthlyFinancials.length ? (
               <div style={{ color: '#8f7da4', padding: 12 }}>Ainda não há movimentações financeiras para este lojista.</div>
@@ -989,6 +991,7 @@ export default function Consignment({ notify = () => {} }) {
               <div style={{ background: '#110d19', borderRadius: 10, padding: 12 }}><div style={{ color: '#a996bd', fontSize: 11 }}>Total devolvido</div><strong>{money(partnerConsignmentTotals.returnedValue)}</strong></div>
               <div style={{ background: '#110d19', borderRadius: 10, padding: 12 }}><div style={{ color: '#a996bd', fontSize: 11 }}>Total recebido</div><strong style={{ color: '#8ed6ad' }}>{money(totalReceived)}</strong></div>
               <div style={{ background: '#110d19', borderRadius: 10, padding: 12 }}><div style={{ color: '#a996bd', fontSize: 11 }}>Saldo pendente atual</div><strong style={{ color: outstanding > 0 ? '#ffc6ce' : '#8ed6ad' }}>{money(outstanding)}</strong></div>
+              <div style={{ background: '#110d19', borderRadius: 10, padding: 12 }}><div style={{ color: '#a996bd', fontSize: 11 }}>Saldo em haver</div><strong style={{ color: balanceOnAccount > 0 ? '#8ed6ad' : '#cdbbe2' }}>{money(balanceOnAccount)}</strong><div style={{ color: '#8f7da4', fontSize: 10, marginTop: 4 }}>Crédito disponível para próximos acertos</div></div>
             </div>
           </section>
         </>
