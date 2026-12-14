@@ -13,7 +13,7 @@ test.describe('ITP — operações em ambiente isolado', () => {
 
   test('carrega ficha compartilhada, materiais, equipamentos e cálculo de custos', async ({ page }) => {
     await expect(page.locator('select').first()).toHaveValue('profile-1');
-    await expect(page.getByText('Ficha A4 Normal', { exact: true })).toBeVisible();
+    await expect(page.locator('div').filter({ hasText: /^Ficha A4 Normal$/ }).last()).toBeVisible();
     await expect(page.getByText('Papel fotográfico Ultra', { exact: true })).toBeVisible();
     await expect(page.getByText('Epson L3250', { exact: true })).toBeVisible();
     await expect(page.getByText('Custo técnico congelado')).toBeVisible();
@@ -72,7 +72,7 @@ test.describe('ITP — operações em ambiente isolado', () => {
   });
 
   test('rejeita lote zero e margem de 100% sem gravar alterações', async ({ page }) => {
-    await page.getByLabel('Quantidade produzida nesse tempo').fill('0');
+    await fieldInput(page, 'Quantidade produzida nesse tempo').fill('0');
     await page.getByRole('button', { name: 'Salvar tempo e margem' }).click();
     await expect(page.evaluate(() => window.__itpWrites)).resolves.toEqual([]);
     await page.getByLabel('Quantidade produzida nesse tempo').fill('1');
