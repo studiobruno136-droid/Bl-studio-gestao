@@ -1137,6 +1137,7 @@ export default function Sales() {
     });
 
     setProductSearch('');
+    setBarcodeInput('');
 
     if (options.preserveBarcode) {
       setBarcodeInput(options.barcode || product.barcode || '');
@@ -1152,7 +1153,7 @@ export default function Sales() {
   function handleBarcodeSubmit(event) {
     event.preventDefault();
 
-    const code = barcodeInput.trim();
+    const code = productSearch.trim() || barcodeInput.trim();
     if (!code) return;
 
     const found = findProductByBarcode(code);
@@ -1160,6 +1161,7 @@ export default function Sales() {
     if (!found) {
       setSaleError(`Código de barras "${code}" não encontrado.`);
       setBarcodeInput('');
+      setProductSearch('');
       barcodeRef.current?.focus();
       return;
     }
@@ -1245,6 +1247,7 @@ export default function Sales() {
               );
             } else {
               setBarcodeInput(code);
+              setProductSearch(code);
               setSaleError(
                 `O código "${code}" foi lido, mas não foi encontrado no cadastro dos produtos.`
               );
@@ -2565,25 +2568,6 @@ export default function Sales() {
                 )}
 
                 <div className="sales-pdv-scanner">
-                  <form onSubmit={handleBarcodeSubmit}>
-                    <label htmlFor="barcodeInput">
-                      <Barcode size={19} /> Leitura com leitor USB
-                    </label>
-                    <div className="sales-pdv-search-row">
-                      <input
-                        ref={barcodeRef}
-                        id="barcodeInput"
-                        value={barcodeInput}
-                        onChange={e => setBarcodeInput(e.target.value)}
-                        placeholder="Passe o leitor ou digite o código..."
-                        autoComplete="off"
-                      />
-                      <button type="submit" className="sales-primary-button">
-                        Adicionar
-                      </button>
-                    </div>
-                  </form>
-
                   <div className="sales-camera-actions">
                     {!cameraOpen ? (
                       <button
@@ -2737,15 +2721,22 @@ export default function Sales() {
 )}
 
                   <div className="sales-pdv-products">
-                    <label htmlFor="productSearch">
-                      <Search size={18} /> Buscar produto manualmente
-                    </label>
-                    <input
-                      id="productSearch"
-                      value={productSearch}
-                      onChange={e => setProductSearch(e.target.value)}
-                      placeholder="Nome, código, SKU ou acabamento..."
-                    />
+                    <form onSubmit={handleBarcodeSubmit}>
+                      <label htmlFor="productSearch">
+                        <Search size={18} /> Buscar produto ou ler código de barras
+                      </label>
+                      <input
+                        ref={barcodeRef}
+                        id="productSearch"
+                        value={productSearch}
+                        onChange={e => {
+                          setProductSearch(e.target.value);
+                          setBarcodeInput(e.target.value);
+                        }}
+                        placeholder="Nome, código, SKU ou passe o leitor..."
+                        autoComplete="off"
+                      />
+                    </form>
 
                     {productError && <p className="sales-error">{productError}</p>}
 
