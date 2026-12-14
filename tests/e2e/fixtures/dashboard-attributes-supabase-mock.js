@@ -66,7 +66,17 @@ export const supabase = {
   auth: {
     getSession: async () => ({ data: { session: { user: { email: 'teste@blstudio.local' } } } }),
     onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
-    signOut: async () => ({ error: null })
+    signOut: async () => ({ error: null }),
+    mfa: {
+      listFactors: async () => ({
+        data: { all: [], totp: [], phone: [] },
+        error: null
+      }),
+      getAuthenticatorAssuranceLevel: async () => ({
+        data: { currentLevel: 'aal1', nextLevel: 'aal1' },
+        error: null
+      })
+    }
   },
   from: makeQuery
 };
