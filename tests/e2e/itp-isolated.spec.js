@@ -1,5 +1,9 @@
 import { test, expect } from '@playwright/test';
 
+function fieldInput(page, label) {
+  return page.locator('label').filter({ hasText: label }).locator('..').locator('input');
+}
+
 test.describe('ITP — operações em ambiente isolado', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/tests/e2e/fixtures/itp-harness.html');
@@ -56,9 +60,9 @@ test.describe('ITP — operações em ambiente isolado', () => {
   });
 
   test('salva tempo de produção, lote e margem no perfil compartilhado', async ({ page }) => {
-    await page.getByLabel('Tempo total de produção (minutos)').fill('12');
-    await page.getByLabel('Quantidade produzida nesse tempo').fill('2');
-    await page.getByLabel('Margem desejada sobre o preço de venda (%)').fill('40');
+    await fieldInput(page, 'Tempo total de produção (minutos)').fill('12');
+    await fieldInput(page, 'Quantidade produzida nesse tempo').fill('2');
+    await fieldInput(page, 'Margem desejada sobre o preço de venda (%)').fill('40');
     await page.getByRole('button', { name: 'Salvar tempo e margem' }).click();
     await expect(page.evaluate(() => window.__itpWrites[0])).resolves.toMatchObject({
       table: 'itp_profiles',
