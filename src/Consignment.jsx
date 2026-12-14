@@ -813,6 +813,69 @@ export default function Consignment({ notify = () => {} }) {
             {metricCard('Quadros não devolvidos', quantity(totalAtPartner), Package, 'Remessas abertas menos vendas informadas e devoluções')}
           </section>
 
+          <section style={{ ...panelStyle, display: 'grid', gap: 14 }}>
+            <div>
+              <h2 style={{ margin: 0, fontSize: 19 }}>Acerto e registro de pagamentos</h2>
+              <p style={{ margin: '4px 0 0', color: '#b5a5c8', fontSize: 13 }}>
+                Registre valores recebidos de {selectedPartner?.name || 'este lojista'}. O pagamento será abatido do saldo geral, independentemente da remessa.
+              </p>
+            </div>
+            <form onSubmit={registerPayment} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))', gap: 11, alignItems: 'end' }}>
+              <Field label="Valor recebido (R$)">
+                <input
+                  type="number"
+                  min="0.01"
+                  max={Math.max(0, outstanding)}
+                  step="0.01"
+                  value={paymentAmount}
+                  onChange={event => setPaymentAmount(event.target.value)}
+                  placeholder="Ex.: 50,00"
+                  style={baseInput}
+                  required
+                />
+              </Field>
+              <Field label="Data do pagamento">
+                <input type="date" value={paymentDate} onChange={event => setPaymentDate(event.target.value)} style={baseInput} required />
+              </Field>
+              <Field label="Forma de pagamento">
+                <select value={paymentMethod} onChange={event => setPaymentMethod(event.target.value)} style={baseInput}>
+                  {PAYMENT_METHODS.map(method => <option key={method.value} value={method.value}>{method.label}</option>)}
+                </select>
+              </Field>
+              <Field label="Observação (opcional)">
+                <input value={paymentNotes} onChange={event => setPaymentNotes(event.target.value)} placeholder="Ex.: acerto parcial" style={baseInput} />
+              </Field>
+              <button
+                type="submit"
+                disabled={saving || outstanding <= 0 || !Number.isFinite(parseAmount(paymentAmount)) || parseAmount(paymentAmount) <= 0 || parseAmount(paymentAmount) > outstanding + 0.009}
+                style={{ ...buttonBase, minHeight: 42, background: '#245b43', borderColor: '#357b5c', color: '#fff' }}
+              >
+                <Wallet size={16} /> {saving ? 'Registrando...' : 'Registrar pagamento'}
+              </button>
+            </form>
+            {outstanding <= 0 && <div style={{ color: '#8ed6ad', fontSize: 12 }}>Não há saldo pendente para este lojista no momento.</div>}
+            <div style={{ borderTop: '1px solid #352747', paddingTop: 12, display: 'grid', gap: 9 }}>
+              <h3 style={{ margin: 0, fontSize: 15 }}>Histórico de pagamentos</h3>
+              {!partnerPayments.length ? (
+                <div style={{ color: '#8f7da4', fontSize: 13 }}>Nenhum pagamento registrado para este lojista.</div>
+              ) : (
+                <div style={{ display: 'grid', gap: 7 }}>
+                  {partnerPayments.map(payment => (
+                    <div key={payment.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: 11, borderRadius: 10, background: '#110d19', border: '1px solid #352747' }}>
+                      <div style={{ minWidth: 0 }}>
+                        <strong style={{ color: '#8ed6ad' }}>{money(payment.amount)}</strong>
+                        <div style={{ color: '#b5a5c8', fontSize: 12, marginTop: 3 }}>
+                          {dateLabel(payment.payment_date)} · {PAYMENT_METHODS.find(method => method.value === payment.payment_method)?.label || 'Outro'}
+                        </div>
+                        {payment.notes && <div style={{ color: '#8f7da4', fontSize: 12, marginTop: 3 }}>{payment.notes}</div>}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+
           <section style={{ ...panelStyle, display: 'grid', gap: 13 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
               <div><h2 style={{ margin: 0, fontSize: 19 }}>Remessas de {selectedPartner?.name}</h2><p style={{ margin: '4px 0 0', color: '#b5a5c8', fontSize: 13 }}>Acompanhe cada envio e o saldo dos produtos.</p></div>
