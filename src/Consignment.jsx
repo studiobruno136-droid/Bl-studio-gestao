@@ -623,7 +623,7 @@ export default function Consignment({ notify = () => {} }) {
       `Data: ${dateLabel(selectedShipment.shipment_date)}`,
       'Resumo dos produtos:',
       ...(selectedShipment.consignment_items || []).map(item =>
-        `• ${item.variant?.products?.name || 'Produto'} — ${variantLabel(item.variant)} | Enviados: ${quantity(item.quantity_sent)} | Vendidos: ${quantity(item.quantity_sold_total)} | Devolvidos: ${quantity(item.quantity_returned_total)} | Com a loja: ${quantity(item.quantity_available)} | Unitário: ${money(item.agreed_unit_price)}`
+        `• ${item.variant?.products?.name || 'Produto'} — ${variantLabel(item.variant)} | Enviados: ${quantity(item.quantity_sent)} | Vendas informadas: ${quantity(item.quantity_sold_total)} | Devolvidos: ${quantity(item.quantity_returned_total)} | Não devolvidos: ${quantity(item.quantity_available)} | Unitário: ${money(item.agreed_unit_price)}`
       ),
       `Valor enviado na remessa: ${money((selectedShipment.consignment_items || []).reduce((sum, item) => sum + Number(item.quantity_sent || 0) * Number(item.agreed_unit_price || 0), 0))}`,
       `Total lançado para acerto: ${money(totalCharged)}`,
@@ -829,9 +829,9 @@ export default function Consignment({ notify = () => {} }) {
                     <div key={item.id} style={{ border: '1px solid #352747', borderRadius: 12, padding: 13, display: 'grid', gridTemplateColumns: 'minmax(0,1fr) repeat(4,minmax(65px,auto))', gap: 10, alignItems: 'center' }}>
                       <div style={{ minWidth: 0 }}><strong>{item.variant ? item.variant.products?.name : 'Produto'}</strong><div style={{ color: '#a996bd', fontSize: 12 }}>{item.variant ? [item.variant.sku, item.variant.finish, item.variant.size, item.variant.style].filter(Boolean).join(' · ') : 'Variação não localizada'}</div><div style={{ color: '#b5a5c8', fontSize: 12, marginTop: 3 }}>{money(item.agreed_unit_price)} / unidade</div></div>
                       <div><div style={{ color: '#8f7da4', fontSize: 10 }}>Enviado</div><strong>{quantity(item.quantity_sent)}</strong></div>
-                      <div><div style={{ color: '#8f7da4', fontSize: 10 }}>Vendido</div><strong>{quantity(item.quantity_sold_total)}</strong></div>
+                      <div><div style={{ color: '#8f7da4', fontSize: 10 }}>Venda informada</div><strong>{quantity(item.quantity_sold_total)}</strong></div>
                       <div><div style={{ color: '#8f7da4', fontSize: 10 }}>Devolvido</div><strong>{quantity(item.quantity_returned_total)}</strong></div>
-                      <div><div style={{ color: '#8f7da4', fontSize: 10 }}>Com a loja</div><strong style={{ color: '#bd94ff' }}>{quantity(item.quantity_available)}</strong></div>
+                      <div><div style={{ color: '#8f7da4', fontSize: 10 }}>Não devolvido</div><strong style={{ color: '#bd94ff' }}>{quantity(item.quantity_available)}</strong></div>
                     </div>
                   ))}
                 </div>
@@ -895,7 +895,7 @@ export default function Consignment({ notify = () => {} }) {
             </div>
 
             <div style={{ ...panelStyle, display: 'grid', gap: 10 }}>
-              <div><h2 style={{ margin: 0, fontSize: 18 }}>Histórico de pagamentos</h2><p style={{ margin: '4px 0 0', color: '#b5a5c8', fontSize: 12 }}>Todos os pagamentos registrados para este lojista.</p></div>
+              <div><h2 style={{ margin: 0, fontSize: 18 }}>Histórico de pagamentos</h2><p style={{ margin: '4px 0 0', color: '#b5a5c8', fontSize: 12 }}>Pagamentos que abatem o saldo geral do lojista.</p></div>
               {!partnerPayments.length ? <div style={{ color: '#8f7da4', fontSize: 13, padding: '12px 0' }}>Nenhum pagamento registrado.</div> : partnerPayments.map(payment => (
                 <div key={payment.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, borderBottom: '1px solid #352747', paddingBottom: 9 }}>
                   <div><strong style={{ fontSize: 13 }}>{money(payment.amount)}</strong><div style={{ color: '#a996bd', fontSize: 11 }}>{dateLabel(payment.payment_date)} · {PAYMENT_METHODS.find(method => method.value === payment.payment_method)?.label || payment.payment_method}</div>{payment.notes && <div style={{ color: '#8f7da4', fontSize: 11 }}>{payment.notes}</div>}</div>
