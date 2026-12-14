@@ -912,6 +912,11 @@
   font-size: 12px;
 }
 
+.sales-pdv-product-suggestion > .sales-pdv-product-select .sales-pdv-product-variation {
+  color: var(--sales-accent, #bd94ff);
+  font-weight: 700;
+}
+
 .sales-pdv-product-suggestion > .sales-pdv-product-select:disabled {
   opacity: .55;
   cursor: not-allowed;
