@@ -2890,8 +2890,6 @@ export default function Sales() {
                       <strong>{formatCurrency(total)}</strong>
                     </div>
                   </div>
-                </div>
-
                   {!checkoutOpen && (mode !== 'wholesale' || wholesaleOperation === 'sale') && (
                     <button type="button" className="sales-pdv-finish" onClick={() => { setCheckoutOpen(true); setSaleError(''); }} disabled={cart.length === 0 || (mode === 'wholesale' && wholesaleCartQuantity < 15) || (mode === 'wholesale' && !selectedWholesalePartner)}>
                       <Wallet size={19} /> Cobrar · {formatCurrency(total)}
