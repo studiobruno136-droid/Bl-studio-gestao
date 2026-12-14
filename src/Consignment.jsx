@@ -806,10 +806,10 @@ export default function Consignment({ notify = () => {} }) {
       ) : (
         <>
           <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12 }}>
-            {metricCard(outstanding >= 0 ? 'Saldo pendente' : 'Crédito do lojista', money(Math.abs(outstanding)), CreditCard, 'Acertos lançados menos pagamentos')}
+            {metricCard(outstanding >= 0 ? 'Saldo pendente' : 'Crédito do lojista', money(Math.abs(outstanding)), CreditCard, 'Envios confirmados menos devoluções e pagamentos')}
             {metricCard('Total recebido', money(totalReceived), Wallet, 'Pagamentos acumulados do lojista')}
-            {metricCard('Valor líquido enviado', money(totalCharged), DollarSign, 'Quadros enviados menos devoluções')}
-            {metricCard('Custo líquido com a loja', money(totalCostWithPartner), Package, 'Custo dos quadros enviados menos os que retornaram')}
+            {metricCard('Valor devido pelos quadros', money(totalCharged), DollarSign, 'Preço combinado dos envios menos devoluções')}
+            {metricCard('Custo líquido com a loja', money(totalCostWithPartner), Package, 'Custo ITP cadastrado dos envios menos devoluções; custos não cadastrados contam como zero')}
             {metricCard('Quadros não devolvidos', quantity(totalAtPartner), Package, 'Remessas abertas menos vendas informadas e devoluções')}
           </section>
 
@@ -896,7 +896,7 @@ export default function Consignment({ notify = () => {} }) {
           <section style={{ ...panelStyle, display: 'grid', gap: 12 }}>
             <div>
               <h2 style={{ margin: 0, fontSize: 19 }}>Resumo financeiro por mês</h2>
-              <p style={{ margin: '4px 0 0', color: '#b5a5c8', fontSize: 12 }}>O valor enviado gera dívida na confirmação da remessa. Devoluções descontam o valor combinado e pagamentos são abatidos no mês em que foram recebidos.</p>
+              <p style={{ margin: '4px 0 0', color: '#b5a5c8', fontSize: 12 }}>O valor enviado gera dívida na confirmação da remessa. Devoluções descontam o preço combinado e pagamentos são abatidos no mês em que foram recebidos. O custo usa o valor ITP cadastrado (ou custo unitário, se não houver ITP).</p>
             </div>
             {!monthlyFinancials.length ? (
               <div style={{ color: '#8f7da4', padding: 12 }}>Ainda não há movimentações financeiras para este lojista.</div>
@@ -904,7 +904,7 @@ export default function Consignment({ notify = () => {} }) {
               <div style={{ overflowX: 'auto', border: '1px solid #352747', borderRadius: 12 }}>
                 <table style={{ width: '100%', minWidth: 720, borderCollapse: 'collapse', fontSize: 12 }}>
                   <thead><tr style={{ background: '#110d19', color: '#cdbbe2', textAlign: 'left' }}>
-                    {['Mês', 'Quadros enviados', 'Devoluções', 'Recebido', 'Custo líquido', 'Saldo acumulado'].map(label => <th key={label} style={{ padding: '11px 10px', borderBottom: '1px solid #352747', whiteSpace: 'nowrap' }}>{label}</th>)}
+                    {['Mês', 'Valor enviado', 'Devoluções', 'Recebido', 'Custo líquido', 'Saldo acumulado'].map(label => <th key={label} style={{ padding: '11px 10px', borderBottom: '1px solid #352747', whiteSpace: 'nowrap' }}>{label}</th>)}
                   </tr></thead>
                   <tbody>
                     {monthlyFinancials.map(row => (
