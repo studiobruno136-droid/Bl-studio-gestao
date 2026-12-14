@@ -12,7 +12,7 @@ test.describe('Consignação — operações em ambiente isolado', () => {
     await expect(page.locator('select').first()).toHaveValue('partner-1');
     await expect(page.getByText('Remessa #101')).toBeVisible();
     await expect(page.getByText('Saldo pendente', { exact: true })).toBeVisible();
-    await expect(page.getByText('Total recebido', { exact: true })).toBeVisible();
+    await expect(page.getByText('Total recebido', { exact: true }).first()).toBeVisible();
     await expect(page.getByText('Valor devido pelos quadros', { exact: true })).toBeVisible();
     await expect(page.getByText('Quadros não devolvidos', { exact: true })).toBeVisible();
   });
