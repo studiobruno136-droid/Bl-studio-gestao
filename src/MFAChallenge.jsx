@@ -1,0 +1,10 @@
+import React,{useEffect,useState} from 'react';
+import {supabase} from './supabase';
+import {ShieldCheck,LockKeyhole} from 'lucide-react';
+import './MFA.css';
+export default function MFAChallenge({factor,onVerified,onSignOut}){
+ const [challengeId,setChallengeId]=useState(''),[code,setCode]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[starting,setStarting]=useState(true);
+ useEffect(()=>{let active=true;(async()=>{try{const {data,error}=await supabase.auth.mfa.challenge({factorId:factor.id});if(error)throw error;if(active)setChallengeId(data.id);}catch(e){if(active)setError(e.message||'Não foi possível iniciar a verificação.');}finally{if(active)setStarting(false);}})();return()=>{active=false;};},[factor.id]);
+ const verify=async(e)=>{e.preventDefault();setBusy(true);setError('');try{const {error}=await supabase.auth.mfa.verify({factorId:factor.id,challengeId,code:code.trim()});if(error)throw error;onVerified();}catch(e){setError(e.message||'Código incorreto ou expirado. Tente novamente.');setCode('');}finally{setBusy(false);}};
+ return <div className="mfa-gate-screen"><form className="mfa-gate-card" onSubmit={verify}><div className="mfa-gate-logo">B&L</div><div className="mfa-gate-icon"><ShieldCheck size={26}/></div><h1>Confirme sua identidade</h1><p>Digite o código de seis dígitos do Google Authenticator para acessar o B&L Studio.</p><label htmlFor="mfa-login-code">Código de autenticação</label><div className="mfa-gate-input-wrap"><LockKeyhole size={18}/><input id="mfa-login-code" value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,'').slice(0,6))} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} placeholder="000000" required disabled={starting||!challengeId}/></div>{error&&<div className="mfa-gate-error">{error}</div>}<button type="submit" disabled={starting||busy||!challengeId||code.length!==6}>{starting?'Preparando verificação...':busy?'Verificando...':'Confirmar e entrar'}</button><button type="button" className="mfa-gate-signout" onClick={onSignOut} disabled={busy}>Sair da conta</button></form></div>;
+}
