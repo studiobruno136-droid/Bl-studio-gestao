@@ -137,6 +137,8 @@ export default function Sales() {
   // Ao entrar no módulo, abre sempre no PDV padrão.
   // O modo escolhido continua sendo salvo durante a sessão, mas não altera a tela inicial.
   const [mode, setMode] = useState('standard');
+  const [modeChosen, setModeChosen] = useState(false);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
 
   const [events, setEvents] = useState([]);
   const [loadingEvents, setLoadingEvents] = useState(false);
@@ -170,6 +172,10 @@ export default function Sales() {
   // Clientes opcionais vinculados às vendas padrão para emissão de comprovantes.
   const [saleCustomers, setSaleCustomers] = useState([]);
   const [selectedSaleCustomer, setSelectedSaleCustomer] = useState(null);
+  const [saleCustomerFormOpen, setSaleCustomerFormOpen] = useState(false);
+  const [savingSaleCustomer, setSavingSaleCustomer] = useState(false);
+  const [saleCustomerFormError, setSaleCustomerFormError] = useState('');
+  const [saleCustomerForm, setSaleCustomerForm] = useState({ name: '', contact: '', document: '', email: '', address: '' });
 
   // Parceiros/lojistas do atacado.
   const [wholesalePartners, setWholesalePartners] = useState([]);
@@ -853,6 +859,8 @@ export default function Sales() {
     }
 
     setCart([]);
+    setCheckoutOpen(false);
+    setSaleCustomerFormOpen(false);
     setProductSearch('');
     setBarcodeInput('');
     setDiscount('0');
@@ -1541,9 +1549,41 @@ export default function Sales() {
     });
   }
 
+  async function handleCreateSaleCustomer(event) {
+    event.preventDefault();
+    const name = saleCustomerForm.name.trim();
+    const contact = saleCustomerForm.contact.trim();
+    const document = saleCustomerForm.document.trim();
+    if (!name || !contact || !document) {
+      setSaleCustomerFormError('Preencha nome, contato e CPF para cadastrar o cliente.');
+      return;
+    }
+    setSavingSaleCustomer(true);
+    setSaleCustomerFormError('');
+    try {
+      const { data, error } = await supabase.from('customers').insert({
+        name, customer_type: 'individual', document, phone: contact, whatsapp: contact,
+        email: saleCustomerForm.email.trim() || null,
+        address: saleCustomerForm.address.trim() || null
+      }).select('id, name, customer_type, whatsapp, phone, document, email, address').single();
+      if (error) throw error;
+      setSaleCustomers(current => [...current, data].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')));
+      setSelectedSaleCustomer(data);
+      setSaleCustomerForm({ name: '', contact: '', document: '', email: '', address: '' });
+      setSaleCustomerFormOpen(false);
+    } catch (error) {
+      console.error('Erro ao cadastrar cliente durante a cobrança:', error);
+      setSaleCustomerFormError(error.message || 'Não foi possível cadastrar o cliente.');
+    } finally { setSavingSaleCustomer(false); }
+  }
+
   // Finaliza a venda.
   async function handleCompleteSale() {
     if (savingSale) return;
+    if (saleCustomerFormOpen) {
+      setSaleError('Salve ou cancele o cadastro rápido do cliente antes de finalizar a venda.');
+      return;
+    }
 
     if (mode === 'event' && (!selectedEvent || !openSession)) {
       setSaleError('É necessário ter um evento selecionado e um caixa aberto.');
@@ -1735,6 +1775,8 @@ export default function Sales() {
       );
 
       setCart([]);
+      setCheckoutOpen(false);
+      setSaleCustomerFormOpen(false);
       setDiscount('0');
       setDiscountReason('');
       setPayments([{ id: Date.now(), method: 'cash', amount: '' }]);
@@ -1848,6 +1890,7 @@ export default function Sales() {
           <span>Modo atual: {MODES[mode].label}</span>
         </div>
 
+        {!modeChosen ? (
         <div className="sales-mode-grid">
           {Object.entries(MODES).map(([id, item]) => {
             const Icon = item.icon;
@@ -1861,6 +1904,9 @@ export default function Sales() {
                 onClick={() => {
                   stopCamera();
                   setMode(id);
+                  setModeChosen(true);
+                  setCheckoutOpen(false);
+                  setSaleCustomerFormOpen(false);
                   setWholesaleOperation('sale');
                   setConsignmentOrders([]);
                   setConsignmentSummary({ totalSales: 0, totalReceived: 0, outstanding: 0, totalAtPartner: 0, totalSold: 0 });
@@ -1892,9 +1938,15 @@ export default function Sales() {
             );
           })}
         </div>
+        ) : (
+          <div className="sales-selected-mode">
+            <div><strong>{MODES[mode].label}</strong><span>{MODES[mode].description}</span></div>
+            <button type="button" className="sales-back-button" onClick={() => { stopCamera(); setModeChosen(false); setCheckoutOpen(false); setSaleCustomerFormOpen(false); setSaleError(''); }}><ArrowLeft size={17} /> Trocar modo</button>
+          </div>
+        )}
       </section>
 
-      <section className="sales-workspace">
+      {modeChosen && <section className="sales-workspace">
         <div className="sales-workspace-icon">
           {isEvent ? <Ticket size={30} /> : <ShoppingCart size={30} />}
         </div>
@@ -2295,25 +2347,6 @@ export default function Sales() {
                   </div>
                   {isEvent && <span className="sales-status-pill open">CAIXA ABERTO</span>}
                 </div>
-
-                {mode === 'standard' && (
-                  <div className="sales-pdv-products" style={{ marginBottom: 18 }}>
-                    <label htmlFor="saleCustomer">Cliente (opcional)</label>
-                    <select
-                      id="saleCustomer"
-                      value={selectedSaleCustomer?.id || ''}
-                      onChange={event => setSelectedSaleCustomer(saleCustomers.find(customer => customer.id === event.target.value) || null)}
-                    >
-                      <option value="">Venda sem cliente vinculado</option>
-                      {saleCustomers.map(customer => (
-                        <option key={customer.id} value={customer.id}>
-                          {customer.name}{customer.customer_type === 'business' ? ' · Lojista' : ''}
-                        </option>
-                      ))}
-                    </select>
-                    <small>Ao selecionar um cadastro com WhatsApp, será possível preparar o comprovante após a venda.</small>
-                  </div>
-                )}
 
                 {mode === 'wholesale' && (
                   <div className="sales-pdv-products" style={{ marginBottom: 18 }}>
@@ -2859,6 +2892,13 @@ export default function Sales() {
                   </div>
                 </div>
 
+                  {!checkoutOpen && (mode !== 'wholesale' || wholesaleOperation === 'sale') && (
+                    <button type="button" className="sales-pdv-finish" onClick={() => { setCheckoutOpen(true); setSaleError(''); }} disabled={cart.length === 0 || (mode === 'wholesale' && wholesaleCartQuantity < 15) || (mode === 'wholesale' && !selectedWholesalePartner)}>
+                      <Wallet size={19} /> Cobrar · {formatCurrency(total)}
+                    </button>
+                  )}
+                </div>
+
                 {mode === 'wholesale' && wholesaleOperation === 'consignment' && (
                   <div className="sales-pdv-payments">
                     <p className="sales-payment-help">Confira os produtos e as quantidades selecionadas. Ao registrar a entrega, o estoque disponível será reduzido e os itens ficarão congelados no saldo consignado da loja.</p>
@@ -2868,10 +2908,43 @@ export default function Sales() {
                   </div>
                 )}
 
-                {(mode !== 'wholesale' || wholesaleOperation === 'sale') && (
+                {checkoutOpen && (mode !== 'wholesale' || wholesaleOperation === 'sale') && (
                 <div className="sales-pdv-payments">
+                  <button type="button" className="sales-back-button" onClick={() => { setCheckoutOpen(false); setSaleError(''); }}><ArrowLeft size={17} /> Voltar aos produtos</button>
+                  <div className="sales-checkout-summary">
+                    <div><span>Subtotal</span><strong>{formatCurrency(subtotal)}</strong></div>
+                    <div><span>Desconto</span><strong>{formatCurrency(discountValue)}</strong></div>
+                    <div className="sales-checkout-total"><span>Total a cobrar</span><strong>{formatCurrency(total)}</strong></div>
+                  </div>
+                  {mode === 'standard' && (
+                    <div className="sales-checkout-customer">
+                      <div className="sales-pdv-section-heading"><h3><Store size={20} /> Cliente</h3></div>
+                      <label htmlFor="saleCustomer">Cliente cadastrado (opcional)</label>
+                      <select id="saleCustomer" value={selectedSaleCustomer?.id || ''} onChange={event => setSelectedSaleCustomer(saleCustomers.find(customer => customer.id === event.target.value) || null)}>
+                        <option value="">Venda sem cliente vinculado</option>
+                        {saleCustomers.map(customer => <option key={customer.id} value={customer.id}>{customer.name}{customer.document ? ` · ${customer.document}` : ''}</option>)}
+                      </select>
+                      {!saleCustomerFormOpen ? (
+                        <button type="button" className="sales-checkout-new-customer" onClick={() => { setSaleCustomerFormOpen(true); setSaleCustomerFormError(''); }}><Plus size={17} /> Cadastrar novo cliente</button>
+                      ) : (
+                        <form className="sales-checkout-customer-form" onSubmit={handleCreateSaleCustomer}>
+                          <h4>Novo cliente</h4>
+                          <label>Nome *</label><input value={saleCustomerForm.name} onChange={e => setSaleCustomerForm(current => ({ ...current, name: e.target.value }))} placeholder="Nome completo" required />
+                          <label>Contato / telefone / WhatsApp *</label><input value={saleCustomerForm.contact} onChange={e => setSaleCustomerForm(current => ({ ...current, contact: e.target.value }))} placeholder="(00) 00000-0000" required />
+                          <label>CPF *</label><input value={saleCustomerForm.document} onChange={e => setSaleCustomerForm(current => ({ ...current, document: e.target.value }))} placeholder="000.000.000-00" required />
+                          <label>E-mail (opcional)</label><input type="email" value={saleCustomerForm.email} onChange={e => setSaleCustomerForm(current => ({ ...current, email: e.target.value }))} placeholder="cliente@email.com" />
+                          <label>Endereço (opcional)</label><input value={saleCustomerForm.address} onChange={e => setSaleCustomerForm(current => ({ ...current, address: e.target.value }))} placeholder="Rua, número, bairro e cidade" />
+                          {saleCustomerFormError && <p className="sales-error">{saleCustomerFormError}</p>}
+                          <div className="sales-checkout-customer-actions">
+                            <button type="button" onClick={() => { setSaleCustomerFormOpen(false); setSaleCustomerFormError(''); }}>Cancelar</button>
+                            <button type="submit" disabled={savingSaleCustomer}>{savingSaleCustomer ? 'Salvando...' : 'Salvar e vincular cliente'}</button>
+                          </div>
+                        </form>
+                      )}
+                    </div>
+                  )}
                   <div className="sales-pdv-section-heading">
-                    <h3><Wallet size={20} /> Pagamento</h3>
+                    <h3><Wallet size={20} /> Formas de pagamento</h3>
                     <button
                       type="button"
                       onClick={addPayment}
@@ -2976,7 +3049,7 @@ export default function Sales() {
                     {savingSale ? (
                       <><RefreshCw size={19} /> Finalizando venda...</>
                     ) : (
-                      <><Check size={19} /> Finalizar venda · {formatCurrency(total)}</>
+                      <><Check size={19} /> Confirmar venda · {formatCurrency(total)}</>
                     )}
                   </button>
                 </div>
@@ -2986,7 +3059,7 @@ export default function Sales() {
           </div>
         )}
 
-      </section>
+      </section>}
     </div>
   );
 }
