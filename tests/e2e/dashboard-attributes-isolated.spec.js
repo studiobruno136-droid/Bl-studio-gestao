@@ -25,7 +25,10 @@ test.describe('Dashboard e Atributos — ambiente isolado', () => {
     await expect(page.getByRole('heading', { name: 'Matérias-primas' })).toBeVisible();
     await page.getByRole('button', { name: 'Dashboard' }).click();
     await page.getByRole('button', { name: /Registrar venda/ }).click();
-    await expect(page.getByRole('heading', { name: 'Venda padrão' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Venda', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: /Venda padrão/ }).click();
+    await expect(page.locator('.sales-workspace')).toBeVisible();
+    await expect(page.locator('.sales-workspace').getByRole('heading', { name: 'Venda padrão' })).toBeVisible();
   });
 
   test('Atributos carrega biblioteca, opções e indicadores', async ({ page }) => {
