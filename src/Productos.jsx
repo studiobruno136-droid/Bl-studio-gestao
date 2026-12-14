@@ -43,6 +43,7 @@ export default function Products({ notify }) {
 
   const [productEditForm, setProductEditForm] = useState({
     name: '',
+    collection_name: '',
     category_id: '',
     description: '',
     product_type: '',
@@ -65,6 +66,7 @@ export default function Products({ notify }) {
 
   const [form, setForm] = useState({
     name: '',
+    collection_name: '',
     category_id: '',
     description: '',
     product_type: '',
@@ -198,6 +200,7 @@ export default function Products({ notify }) {
   function resetForm() {
     setForm({
       name: '',
+      collection_name: '',
       category_id: '',
       description: '',
       product_type: '',
@@ -382,11 +385,16 @@ export default function Products({ notify }) {
       };
     });
 
+    const finalProductName = [
+      form.name.trim(),
+      form.collection_name.trim()
+    ].filter(Boolean).join(' — ');
+
     const { data: productId, error } = await supabase.rpc(
       'create_product_with_variants',
       {
         p_product: {
-          name: form.name.trim(),
+          name: finalProductName,
           category_id: form.category_id,
           description: form.description.trim(),
           product_type: form.product_type,
@@ -422,8 +430,10 @@ export default function Products({ notify }) {
   }
 
   function openProductEditor(product) {
+    const [characterName, ...collectionParts] = (product.name || '').split(' — ');
     setProductEditForm({
-      name: product.name || '',
+      name: characterName || '',
+      collection_name: collectionParts.join(' — '),
       category_id: product.category_id || '',
       description: product.description || '',
       product_type: product.product_type || '',
@@ -463,7 +473,10 @@ export default function Products({ notify }) {
     const { error } = await supabase
       .from('products')
       .update({
-        name: productEditForm.name.trim(),
+        name: [
+          productEditForm.name.trim(),
+          productEditForm.collection_name.trim()
+        ].filter(Boolean).join(' — '),
         category_id: productEditForm.category_id,
         description: productEditForm.description.trim(),
         product_type: productEditForm.product_type,
@@ -1263,12 +1276,23 @@ export default function Products({ notify }) {
             </div>
 
             <div style={{ marginBottom: 15 }}>
-              <label style={labelStyle}>Nome do produto *</label>
+              <label style={labelStyle}>Nome do personagem/produto *</label>
               <input
                 style={inputStyle}
                 value={productEditForm.name}
                 onChange={e => setProductEditForm({ ...productEditForm, name: e.target.value })}
+                placeholder="Ex.: Seiya"
                 required
+              />
+            </div>
+
+            <div style={{ marginBottom: 15 }}>
+              <label style={labelStyle}>Nome do conjunto/coleção (opcional)</label>
+              <input
+                style={inputStyle}
+                value={productEditForm.collection_name}
+                onChange={e => setProductEditForm({ ...productEditForm, collection_name: e.target.value })}
+                placeholder="Ex.: Fragmentos do Cosmo"
               />
             </div>
 
@@ -1634,14 +1658,27 @@ export default function Products({ notify }) {
               <h3>1. Dados do produto</h3>
 
               <div style={{ marginBottom: 15 }}>
-                <label style={labelStyle}>Nome do produto *</label>
+                <label style={labelStyle}>Nome do personagem/produto *</label>
                 <input
                   style={inputStyle}
                   value={form.name}
                   onChange={e => setForm({ ...form, name: e.target.value })}
-                  placeholder="Ex.: Quadro decorativo"
+                  placeholder="Ex.: Seiya"
                   required
                 />
+              </div>
+
+              <div style={{ marginBottom: 15 }}>
+                <label style={labelStyle}>Nome do conjunto/coleção (opcional)</label>
+                <input
+                  style={inputStyle}
+                  value={form.collection_name}
+                  onChange={e => setForm({ ...form, collection_name: e.target.value })}
+                  placeholder="Ex.: Fragmentos do Cosmo"
+                />
+                <small style={{ display: 'block', marginTop: 6, opacity: 0.65 }}>
+                  O nome será exibido como: personagem — conjunto.
+                </small>
               </div>
 
               <div style={{ marginBottom: 15 }}>
