@@ -100,7 +100,6 @@ export default function Consignment({ notify = () => {} }) {
   const [sales, setSales] = useState([]);
   const [returns, setReturns] = useState([]);
   const [payments, setPayments] = useState([]);
-  const [charges, setCharges] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
@@ -126,9 +125,6 @@ export default function Consignment({ notify = () => {} }) {
   const [paymentMethod, setPaymentMethod] = useState('pix');
   const [paymentDate, setPaymentDate] = useState(localDate());
   const [paymentNotes, setPaymentNotes] = useState('');
-  const [chargeAmount, setChargeAmount] = useState('');
-  const [chargeDate, setChargeDate] = useState(localDate());
-  const [chargeNotes, setChargeNotes] = useState('');
 
   const loadData = useCallback(async (quiet = false) => {
     if (quiet) setRefreshing(true);
@@ -184,12 +180,10 @@ export default function Consignment({ notify = () => {} }) {
         }
       }
 
-      const [paymentResult, chargeResult] = await Promise.all([
-        supabase.from('consignment_payments').select('id, customer_id, amount, payment_method, payment_date, notes, created_at').order('payment_date', { ascending: false }),
-        supabase.from('consignment_charges').select('id, customer_id, amount, charge_date, notes, source_sale_id, created_at').order('charge_date', { ascending: false })
-      ]);
+      const paymentResult = await supabase.from('consignment_payments')
+        .select('id, customer_id, amount, payment_method, payment_date, notes, created_at')
+        .order('payment_date', { ascending: false });
       if (paymentResult.error) throw paymentResult.error;
-      if (chargeResult.error) throw chargeResult.error;
 
       setPartners(partnerRows);
       setVariants(variantResult.data || []);
@@ -198,7 +192,6 @@ export default function Consignment({ notify = () => {} }) {
       setSales(saleRows);
       setReturns(returnRows);
       setPayments(paymentResult.data || []);
-      setCharges(chargeResult.data || []);
 
       setPartnerId(current => current && partnerRows.some(row => row.id === current)
         ? current : (partnerRows[0]?.id || ''));
@@ -280,7 +273,7 @@ export default function Consignment({ notify = () => {} }) {
     };
     for (const shipment of partnerShipments.filter(row => row.stock_posted_at)) {
       const month = String(shipment.shipment_date || '').slice(0, 7);
-      if (!/^\\d{4}-\\d{2}$/.test(month)) continue;
+      if (!/^\d{4}-\d{2}$/.test(month)) continue;
       const row = ensure(month);
       for (const item of shipment.consignment_items) {
         row.sentValue += Number(item.quantity_sent || 0) * Number(item.agreed_unit_price || 0);
@@ -293,14 +286,14 @@ export default function Consignment({ notify = () => {} }) {
       if (!shipment?.stock_posted_at) continue;
       const item = shipment.consignment_items.find(row => row.id === ret.consignment_item_id);
       const month = String(ret.return_date || '').slice(0, 7);
-      if (!/^\\d{4}-\\d{2}$/.test(month)) continue;
+      if (!/^\d{4}-\d{2}$/.test(month)) continue;
       const row = ensure(month);
       row.returnedValue += Number(ret.quantity_returned || 0) * Number(item?.agreed_unit_price || 0);
       row.returnedCost += Number(ret.quantity_returned || 0) * Number(item?.unit_cost_snapshot ?? item?.variant?.unit_cost ?? 0);
     }
     for (const payment of partnerPayments) {
       const month = String(payment.payment_date || '').slice(0, 7);
-      if (!/^\\d{4}-\\d{2}$/.test(month)) continue;
+      if (!/^\d{4}-\d{2}$/.test(month)) continue;
       ensure(month).received += Number(payment.amount || 0);
     }
     let cumulative = 0;
@@ -608,28 +601,6 @@ export default function Consignment({ notify = () => {} }) {
     }
   }
 
-  async function registerCharge(event) {
-    event.preventDefault();
-    const amount = parseAmount(chargeAmount);
-    if (!partnerId) return setError('Selecione um lojista.');
-    if (!Number.isFinite(amount) || amount <= 0) return setError('Informe um valor de acerto maior que zero.');
-    if (!chargeDate) return setError('Informe a data do acerto.');
-    setSaving(true); setError(''); setMessage('');
-    try {
-      const { data: authData, error: authError } = await supabase.auth.getUser();
-      if (authError) throw authError;
-      if (!authData?.user?.id) throw new Error('Sua sessão expirou. Entre novamente no sistema.');
-      const { error: insertError } = await supabase.from('consignment_charges').insert({ user_id: authData.user.id, customer_id: partnerId, amount, charge_date: chargeDate, notes: chargeNotes.trim() || null });
-      if (insertError) throw insertError;
-      setChargeAmount(''); setChargeDate(localDate()); setChargeNotes('');
-      setMessage(`Acerto de ${money(amount)} lançado para ${selectedPartner?.name || 'o lojista'}.`);
-      await loadData(true);
-    } catch (saveError) {
-      console.error('Erro ao lançar acerto de consignação:', saveError);
-      setError(saveError.message || 'Não foi possível lançar o acerto.');
-    } finally { setSaving(false); }
-  }
-
   async function registerPayment(event) {
     event.preventDefault();
     const amount = parseAmount(paymentAmount);
@@ -683,7 +654,7 @@ export default function Consignment({ notify = () => {} }) {
         `• ${item.variant?.products?.name || 'Produto'} — ${variantLabel(item.variant)} | Enviados: ${quantity(item.quantity_sent)} | Vendas informadas: ${quantity(item.quantity_sold_total)} | Devolvidos: ${quantity(item.quantity_returned_total)} | Não devolvidos: ${quantity(item.quantity_available)} | Unitário: ${money(item.agreed_unit_price)}`
       ),
       `Valor enviado na remessa: ${money((selectedShipment.consignment_items || []).reduce((sum, item) => sum + Number(item.quantity_sent || 0) * Number(item.agreed_unit_price || 0), 0))}`,
-      `Total lançado para acerto: ${money(totalCharged)}`,
+      `Valor devido pelos quadros enviados (menos devoluções): ${money(totalCharged)}`,
       `Vendas informadas (opcional): ${money(totalSales)}`, 
       `Total recebido: ${money(totalReceived)}`,
       `Saldo pendente: ${money(outstanding)}`,
