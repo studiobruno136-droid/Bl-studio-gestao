@@ -2793,6 +2793,7 @@ export default function Sales() {
                               title={Number(product[currentPriceField] || 0) <= 0 ? `Cadastre um preço de ${currentPriceLabel.toLowerCase()} para vender` : 'Selecionar produto'}
                             >
                               <strong>{product.products?.name || 'Produto'}</strong>
+                              <span className="sales-pdv-product-variation">Acabamento: {product.finish || 'Não informado'}{product.size ? ` · ${product.size}` : ''}{product.style ? ` · ${product.style}` : ''}</span>
                               <span>Código: {product.sku || 'Não informado'}</span>
                               <small>Estoque: {Number(product.stock_quantity || 0)}</small>
                             </button>
