@@ -827,7 +827,6 @@ export default function Consignment({ notify = () => {} }) {
                 <input
                   type="number"
                   min="0.01"
-                  max={Math.max(0, outstanding)}
                   step="0.01"
                   value={paymentAmount}
                   onChange={event => setPaymentAmount(event.target.value)}
@@ -849,13 +848,13 @@ export default function Consignment({ notify = () => {} }) {
               </Field>
               <button
                 type="submit"
-                disabled={saving || outstanding <= 0 || !Number.isFinite(parseAmount(paymentAmount)) || parseAmount(paymentAmount) <= 0 || parseAmount(paymentAmount) > outstanding + 0.009}
+                disabled={saving || !Number.isFinite(parseAmount(paymentAmount)) || parseAmount(paymentAmount) <= 0}
                 style={{ ...buttonBase, minHeight: 42, background: '#245b43', borderColor: '#357b5c', color: '#fff' }}
               >
                 <Wallet size={16} /> {saving ? 'Registrando...' : 'Registrar pagamento'}
               </button>
             </form>
-            {outstanding <= 0 && <div style={{ color: '#8ed6ad', fontSize: 12 }}>Não há saldo pendente para este lojista no momento.</div>}
+            {outstanding <= 0 && <div style={{ color: '#8ed6ad', fontSize: 12 }}>Não há saldo pendente. Se registrar um pagamento, o valor ficará como saldo em haver para os próximos acertos.</div>}
             <div style={{ borderTop: '1px solid #352747', paddingTop: 12, display: 'grid', gap: 9 }}>
               <h3 style={{ margin: 0, fontSize: 15 }}>Histórico de pagamentos</h3>
               {!partnerPayments.length ? (
