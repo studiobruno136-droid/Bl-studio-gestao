@@ -10,13 +10,15 @@ test.describe('Auditoria aprofundada — Vendas/PDV', () => {
   test('finaliza venda com dinheiro acima do total e registra somente o valor aplicado + troco', async ({ page }) => {
     await page.goto('/tests/e2e/fixtures/sales-harness.html');
     await expect(page.getByRole('heading', { name: 'Venda', exact: true })).toBeVisible();
-    await page.getByLabel('Buscar produto manualmente').fill('Quadro Teste');
+    await page.getByRole('button', { name: /Venda padrão/ }).click();
+    await page.getByLabel('Buscar produto ou ler código de barras').fill('Quadro Teste');
     const product = page.locator('.sales-pdv-product-suggestion').filter({ hasText: 'Quadro Teste' });
     await product.locator('.sales-pdv-product-select').click();
+    await page.getByRole('button', { name: /Cobrar/ }).click();
     await page.locator('.sales-pdv-payment-row input[type="number"]').first().fill('25');
     await expect(page.locator('.sales-pdv-payment-summary')).toContainText('Troco', { timeout: 10000 });
     await expect(page.locator('.sales-pdv-payment-summary')).toContainText('R$ 5,00', { timeout: 10000 });
-    await page.getByRole('button', { name: /Finalizar venda/ }).click();
+    await page.getByRole('button', { name: /Confirmar venda/ }).click();
     await expect(page.getByText('Venda finalizada com sucesso!')).toBeVisible();
     const writes = await page.evaluate(() => window.__salesMockWrites);
     expect(writes.map(row => [row.table, row.operation])).toEqual([
@@ -32,9 +34,11 @@ test.describe('Auditoria aprofundada — Vendas/PDV', () => {
 
   test('não permite finalizar venda com pagamento PIX acima do saldo restante', async ({ page }) => {
     await page.goto('/tests/e2e/fixtures/sales-harness.html');
-    await page.getByLabel('Buscar produto manualmente').fill('Quadro Teste');
+    await page.getByRole('button', { name: /Venda padrão/ }).click();
+    await page.getByLabel('Buscar produto ou ler código de barras').fill('Quadro Teste');
     const product = page.locator('.sales-pdv-product-suggestion').filter({ hasText: 'Quadro Teste' });
     await product.locator('.sales-pdv-product-select').click();
+    await page.getByRole('button', { name: /Cobrar/ }).click();
     const payment = page.locator('.sales-pdv-payment-row').first();
     await payment.locator('select').selectOption('pix');
     await payment.locator('input[type="number"]').fill('25');
@@ -54,7 +58,7 @@ test.describe('Auditoria aprofundada — Consignação', () => {
 
   test('registra devolução e associa quantidade ao item correto', async ({ page }) => {
     await page.getByRole('button', { name: /Remessa #101/ }).click();
-    await page.locator('input[type="number"]').first().fill('3');
+    await page.locator('input[type="number"]').last().fill('3');
     await page.getByRole('button', { name: 'Registrar devolvidos' }).click();
     await expect(page.getByRole('status')).toContainText('Devolução registrada');
     const write = await page.evaluate(() => window.__consignmentWrites.find(row => row.table === 'consignment_returns'));
@@ -62,9 +66,9 @@ test.describe('Auditoria aprofundada — Consignação', () => {
     expect(write.payload[0]).toMatchObject({ user_id: 'test-user', consignment_item_id: 'item-1', quantity_returned: 3 });
   });
 
-  test('bloqueia devolução acima do saldo disponível sem gravar', async ({ page }) => {
+  test('rejeita devolução acima do saldo disponível sem gravar', async ({ page }) => {
     await page.getByRole('button', { name: /Remessa #101/ }).click();
-    await page.locator('input[type="number"]').first().fill('99');
+    await page.locator('input[type="number"]').last().fill('99');
     await page.getByRole('button', { name: 'Registrar devolvidos' }).click();
     await expect(page.getByRole('alert')).toContainText('Quantidade inválida');
     await expect(page.evaluate(() => window.__consignmentWrites)).resolves.toEqual([]);
