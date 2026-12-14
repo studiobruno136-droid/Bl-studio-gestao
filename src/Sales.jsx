@@ -2908,7 +2908,7 @@ export default function Sales() {
                 )}
 
                 {checkoutOpen && (mode !== 'wholesale' || wholesaleOperation === 'sale') && (
-                <div className="sales-pdv-payments">
+                <div className="sales-pdv-payments sales-checkout-screen">
                   <button type="button" className="sales-back-button" onClick={() => { setCheckoutOpen(false); setSaleError(''); }}><ArrowLeft size={17} /> Voltar aos produtos</button>
                   <div className="sales-checkout-summary">
                     <div><span>Subtotal</span><strong>{formatCurrency(subtotal)}</strong></div>
