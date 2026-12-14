@@ -313,13 +313,14 @@ const [filter, setFilter] = useState('all');
       method: 'Transferência interna', source: 'Transferência'
     }));
 
-    // A data do pagamento define o dia; created_at desempata pelo horário real do registro.
+    // A linha do tempo segue o instante real em que cada movimentação foi registrada.
+    // A data informada pelo usuário fica apenas como fallback para registros antigos sem created_at.
     return rows.sort((a, b) => {
-      const dateDifference = new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime();
-      if (dateDifference !== 0) return dateDifference;
       const createdDifference = new Date(b.createdAt || b.date || 0).getTime() -
         new Date(a.createdAt || a.date || 0).getTime();
       if (createdDifference !== 0) return createdDifference;
+      const dateDifference = new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime();
+      if (dateDifference !== 0) return dateDifference;
       return String(b.id).localeCompare(String(a.id));
     });
   }, [validSalePayments, validPurchasePayments, consignmentPayments, entries, transfers]);
