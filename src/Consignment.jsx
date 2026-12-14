@@ -138,7 +138,7 @@ export default function Consignment({ notify = () => {} }) {
           .eq('customer_type', 'business')
           .order('name', { ascending: true }),
         supabase.from('product_variants')
-          .select('id, sku, barcode, size, finish, style, stock_quantity, wholesale_price, unit_cost, products!inner(id, name, code)')
+          .select('id, sku, barcode, size, finish, style, stock_quantity, wholesale_price, unit_cost, itp_unit_cost, products!inner(id, name, code)')
           .order('sku', { ascending: true }),
         supabase.from('consignment_shipments')
           .select('id, customer_id, shipment_number, status, shipment_date, notes, stock_posted_at, created_at')
@@ -452,7 +452,7 @@ export default function Consignment({ notify = () => {} }) {
         variant_id: row.variant_id,
         quantity_sent: row.quantity,
         agreed_unit_price: row.agreed_unit_price,
-        unit_cost_snapshot: Number(row.variant?.unit_cost || 0)
+        unit_cost_snapshot: Number(row.variant?.itp_unit_cost || row.variant?.unit_cost || 0)
       }));
       const { error: itemError } = await supabase.from('consignment_items').insert(rows);
       if (itemError) throw itemError;
