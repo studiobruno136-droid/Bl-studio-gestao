@@ -48,7 +48,7 @@ test.describe('Vendas/PDV — operações isoladas', () => {
     const search = page.getByLabel('Buscar produto ou ler código de barras');
     await search.fill('CODIGO-INEXISTENTE');
     await search.press('Enter');
-    await expect(page.locator('.sales-pdv-alert.error')).toContainText('não foi encontrado');
+    await expect(page.locator('.sales-pdv-alert.error')).toContainText('não encontrado');
   });
 
   test('alterna para atacado e apresenta a seleção de lojista', async ({ page }) => {
