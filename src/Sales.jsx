@@ -438,7 +438,7 @@ export default function Sales() {
     async function loadSaleCustomers() {
       const { data, error } = await supabase
         .from('customers')
-        .select('id, name, customer_type, whatsapp, phone')
+        .select('id, name, customer_type, whatsapp, phone, document, email, address')
         .order('name', { ascending: true });
       if (!active) return;
       if (error) {
