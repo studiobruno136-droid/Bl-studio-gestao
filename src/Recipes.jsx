@@ -26,6 +26,7 @@ export default function Recipes({ notify }) {
   const [calculations, setCalculations] = useState([]);
   const [hourlyLaborRate, setHourlyLaborRate] = useState(15);
 
+  const [selectedProfileId, setSelectedProfileId] = useState('');
   const [selectedProduct, setSelectedProduct] = useState('');
   const [selectedVariant, setSelectedVariant] = useState('');
   const [selectedMaterial, setSelectedMaterial] = useState('');
@@ -91,7 +92,7 @@ export default function Recipes({ notify }) {
           .eq('is_active', true),
 
         supabase
-          .from('product_bom_items')
+          .from('itp_material_items')
           .select('*'),
 
         supabase
@@ -101,7 +102,9 @@ export default function Recipes({ notify }) {
 
         supabase
           .from('itp_profiles')
-          .select('*'),
+          .select('*')
+          .eq('is_active', true)
+          .order('name'),
 
         supabase
           .from('itp_cost_items')
@@ -181,39 +184,20 @@ if (failed) {
         numberValue(settingsRes.data?.hourly_labor_rate ?? 15)
       );
 
-      // Mantém a seleção atual quando ela ainda existe.
-      const productStillExists = productRows.some(
-        product => product.id === selectedProduct
-      );
+      // A seleção principal é o perfil compartilhado, nunca um produto individual.
+      const profileRows = profilesRes.data || [];
+      const profileStillExists = profileRows.some(profile => profile.id === selectedProfileId);
+      const nextProfileId = profileStillExists ? selectedProfileId : (profileRows[0]?.id || '');
+      setSelectedProfileId(nextProfileId);
 
-      if (productStillExists) {
-        const variantStillExists = variantRows.some(
-          variant =>
-            variant.id === selectedVariant &&
-            variant.product_id === selectedProduct
-        );
+      const variantsForProfile = variantRows.filter(variant => variant.itp_profile_id === nextProfileId);
+      const selectedVariantStillExists = variantsForProfile.some(variant => variant.id === selectedVariant);
+      const nextVariant = selectedVariantStillExists
+        ? variantsForProfile.find(variant => variant.id === selectedVariant)
+        : variantsForProfile[0];
 
-        if (!variantStillExists) {
-          const firstVariant = variantRows.find(
-            variant => variant.product_id === selectedProduct
-          );
-
-          setSelectedVariant(firstVariant?.id || '');
-        }
-      } else if (productRows.length > 0) {
-        const firstProduct = productRows[0];
-
-        setSelectedProduct(firstProduct.id);
-
-        const firstVariant = variantRows.find(
-          variant => variant.product_id === firstProduct.id
-        );
-
-        setSelectedVariant(firstVariant?.id || '');
-      } else {
-        setSelectedProduct('');
-        setSelectedVariant('');
-      }
+      setSelectedVariant(nextVariant?.id || '');
+      setSelectedProduct(nextVariant?.product_id || '');
     } catch (err) {
       console.error('Erro ao carregar ITP:', err);
       setError(
@@ -231,22 +215,22 @@ if (failed) {
   }, []);
 
   const productVariants = useMemo(
-    () => variants.filter(v => v.product_id === selectedProduct),
-    [variants, selectedProduct]
+    () => variants.filter(v => v.itp_profile_id === selectedProfileId),
+    [variants, selectedProfileId]
   );
 
-  const currentVariant = variants.find(
+  const currentVariant = productVariants.find(
     variant => variant.id === selectedVariant
-  );
+  ) || productVariants[0];
 
   const currentProfile = profiles.find(
-    profile => profile.id === currentVariant?.itp_profile_id
+    profile => profile.id === selectedProfileId
   );
 
   const currentProfileId = currentProfile?.id || '';
 
   const currentRecipe = recipes.filter(
-    recipe => recipe.variant_id === selectedVariant
+    recipe => recipe.itp_profile_id === currentProfileId
   );
 
   const currentCalculation = calculations.find(
@@ -426,22 +410,21 @@ if (failed) {
     currentProfile?.production_batch_quantity
   ]);
 
-  const handleProductChange = productId => {
-    setSelectedProduct(productId);
-
-    const firstVariant = variants.find(
-      variant => variant.product_id === productId
-    );
-
+  const handleProfileChange = profileId => {
+    setSelectedProfileId(profileId);
+    const variantsForProfile = variants.filter(variant => variant.itp_profile_id === profileId);
+    const firstVariant = variantsForProfile[0];
     setSelectedVariant(firstVariant?.id || '');
+    setSelectedProduct(firstVariant?.product_id || '');
     setSelectedMaterial('');
+    setQuantity('1');
     setEditing({});
   };
 
   const saveRecipeItem = async () => {
-    if (!selectedVariant) {
+    if (!currentProfileId) {
       return message(
-        'Selecione uma variação do produto.',
+        'Selecione um modelo de produção.',
         'error'
       );
     }
@@ -475,10 +458,10 @@ if (failed) {
       }
 
       const { error: saveError } = await supabase
-        .from('product_bom_items')
+        .from('itp_material_items')
         .insert({
           user_id: authData.user.id,
-          variant_id: selectedVariant,
+          itp_profile_id: currentProfileId,
           raw_material_id: selectedMaterial,
           quantity_required: amount
         });
@@ -511,7 +494,7 @@ if (failed) {
 
     try {
       const { error: updateError } = await supabase
-        .from('product_bom_items')
+        .from('itp_material_items')
         .update({ quantity_required: amount })
         .eq('id', recipeId);
 
@@ -545,7 +528,7 @@ if (failed) {
 
     try {
       const { error: deleteError } = await supabase
-        .from('product_bom_items')
+        .from('itp_material_items')
         .delete()
         .eq('id', recipeId);
 
@@ -620,10 +603,6 @@ if (failed) {
   };
 
   const saveITP = async () => {
-    if (!currentVariant) {
-      return message('Selecione uma variação.', 'error');
-    }
-
     if (!currentProfileId) {
       return message(
         'Esta variação não possui ficha técnica vinculada.',
@@ -796,7 +775,7 @@ const styles = {
           </h1>
 
           <div style={styles.muted}>
-            Custos, composição técnica e margem de cada produto.
+            Uma ficha por tamanho e acabamento. Configure uma vez e reutilize em todos os quadros.
           </div>
         </div>
 
@@ -825,103 +804,55 @@ const styles = {
 
       <section style={styles.panel}>
         <div style={{ ...styles.grid, marginBottom: 16 }}>
-          <div style={styles.field}>
-            <label style={styles.label}>Produto</label>
-
-           <select
-  style={{
-    ...styles.input,
-    color: '#bd94ff',
-  }}
-              value={selectedProduct}
-              onChange={e => handleProductChange(e.target.value)}
+          <div style={{ ...styles.field, gridColumn: '1 / -1' }}>
+            <label style={styles.label}>Modelo de produção</label>
+            <select
+              style={{ ...styles.input, color: '#bd94ff' }}
+              value={selectedProfileId}
+              onChange={e => handleProfileChange(e.target.value)}
               disabled={loading}
             >
-              <option value="">Selecione um produto</option>
-
-              {products.map(product => (
-                <option key={product.id} value={product.id}>
-                  {product.code ? `${product.code} - ` : ''}
-                  {product.name}
-                </option>
+              <option value="">Selecione um modelo</option>
+              {profiles.map(profile => (
+                <option key={profile.id} value={profile.id}>{profile.name}</option>
               ))}
             </select>
-          </div>
-
-          <div style={styles.field}>
-            <label style={styles.label}>
-              Variação / acabamento
-            </label>
-
-            <select
-              style={styles.input}
-              value={selectedVariant}
-              onChange={e => {
-                setSelectedVariant(e.target.value);
-                setEditing({});
-              }}
-              disabled={!productVariants.length}
-            >
-              <option value="">Selecione uma variação</option>
-
-              {productVariants.map(variant => (
-                <option key={variant.id} value={variant.id}>
-                  {variantLabel(variant)}
-                </option>
-              ))}
-            </select>
+            <span style={styles.muted}>
+              Cadastre os materiais uma única vez neste modelo. Todos os quadros com o mesmo tamanho e acabamento utilizam esta ficha.
+            </span>
           </div>
         </div>
 
-        {!loading && selectedProduct && !productVariants.length && (
-          <div style={styles.alert}>
-            <AlertCircle size={18} />
-            Este produto ainda não possui variações cadastradas.
+        {currentProfile && (
+          <div style={{
+            ...styles.row,
+            padding: '12px 14px',
+            background: '#241a32',
+            border: '1px solid #49365f',
+            borderRadius: 9
+          }}>
+            <div>
+              <div style={{ fontWeight: 700, color: '#f4eaff' }}>{currentProfile.name}</div>
+              <div style={styles.muted}>
+                Compartilhado automaticamente por {productVariants.length} variação(ões) cadastrada(s).
+              </div>
+            </div>
+            <span style={{
+              fontSize: 12,
+              color: '#8ed6ad',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 5,
+              fontWeight: 600
+            }}>
+              <CheckCircle2 size={15} />
+              Ficha compartilhada
+            </span>
           </div>
         )}
-
-     
-{currentVariant && (
-  <div
-    style={{
-      ...styles.row,
-      padding: '12px 14px',
-      background: '#241a32',
-      border: '1px solid #49365f',
-      borderRadius: 9
-    }}
-  >
-    <div>
-      <div style={{ fontWeight: 700, color: '#f4eaff' }}>
-        {products.find(
-          product => product.id === selectedProduct
-        )?.name}
-      </div>
-
-      <div style={styles.muted}>
-        {variantLabel(currentVariant)}
-      </div>
-    </div>
-
-    <span
-      style={{
-        fontSize: 12,
-        color: '#176b43',
-        display: 'flex',
-        alignItems: 'center',
-        gap: 5,
-        fontWeight: 600
-      }}
-    >
-      <CheckCircle2 size={15} />
-      Ficha técnica selecionada
-    </span>
-  </div>
-)}
-
       </section>
 
-      {selectedVariant && (
+      {currentProfileId && (
         <>
           <section style={styles.panel}>
             <h2 style={{ margin: '0 0 14px', fontSize: 17 }}>
