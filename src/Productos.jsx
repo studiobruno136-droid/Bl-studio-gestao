@@ -366,7 +366,11 @@ export default function Products({ notify }) {
             value.attribute_name.toLowerCase().includes(name)
           )
         );
-        return found?.option_name || null;
+        if (!found?.option_name) return null;
+        const isSizeAttribute = names.some(name => name === 'tamanho' || name === 'size');
+        return isSizeAttribute
+          ? found.option_name.replace(/^tamanho\\s*/i, '').trim().toUpperCase()
+          : found.option_name;
       };
 
       return {
@@ -666,7 +670,11 @@ export default function Products({ notify }) {
         )
       );
 
-      return found?.option_name || null;
+      if (!found?.option_name) return null;
+        const isSizeAttribute = names.some(name => name === 'tamanho' || name === 'size');
+        return isSizeAttribute
+          ? found.option_name.replace(/^tamanho\\s*/i, '').trim().toUpperCase()
+          : found.option_name;
     };
 
     setAddingVariant(true);
