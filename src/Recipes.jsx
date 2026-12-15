@@ -59,6 +59,13 @@ export default function Recipes({ notify }) {
       currency: 'BRL'
     });
 
+  const preciseUnitMoney = value => {
+    const amount = Number(value || 0);
+    return amount !== 0 && Math.abs(amount) < 0.01
+      ? amount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 6, maximumFractionDigits: 6 })
+      : money(amount);
+  };
+
   const loadData = async () => {
     try {
       setLoading(true);
@@ -884,7 +891,7 @@ const styles = {
 
                 <div style={styles.field}>
                   <label style={styles.label}>
-                    Quantidade por unidade
+                    Quantidade por unidade{selectedMaterial && materialById[selectedMaterial]?.unit ? ` (${materialById[selectedMaterial].unit})` : ''}
                   </label>
 
                   <input
@@ -1021,13 +1028,13 @@ const styles = {
                           <td style={styles.td}>
                             {unitCost === null
                               ? 'Não cadastrado'
-                              : money(unitCost)}
+                              : preciseUnitMoney(unitCost)}
                           </td>
 
                           <td style={styles.td}>
                             {usedCost === null
                               ? '—'
-                              : money(usedCost)}
+                              : preciseUnitMoney(usedCost)}
                           </td>
 
                           <td
