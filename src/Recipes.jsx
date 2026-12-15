@@ -321,7 +321,7 @@ if (failed) {
     ? (profileTime / profileBatch / 60) * hourlyLaborRate
     : 0;
 
-  const currentCost = currentCalculation
+  const currentCost = currentCalculation && currentRecipe.length > 0
     ? numberValue(currentCalculation.total_unit_cost)
     : null;
 
@@ -367,10 +367,11 @@ if (failed) {
       : 0;
 
   const isCostComplete =
-    currentCalculation?.is_cost_complete === true;
+    currentCalculation?.is_cost_complete === true && currentRecipe.length > 0;
 
-  const missingMaterials = numberValue(
-    currentCalculation?.missing_material_count
+  const missingMaterials = Math.max(
+    numberValue(currentCalculation?.missing_material_count),
+    currentRecipe.length === 0 ? 1 : 0
   );
 
   const missingEquipment = numberValue(
@@ -1314,9 +1315,9 @@ const styles = {
                 </div>
 
                 <div style={styles.metricValue}>
-                  {money(
-                    currentCalculation?.material_cost ?? materialCost
-                  )}
+                  {currentRecipe.length === 0
+                    ? 'Não cadastrado'
+                    : money(currentCalculation?.material_cost ?? materialCost)}
                 </div>
               </div>
 
