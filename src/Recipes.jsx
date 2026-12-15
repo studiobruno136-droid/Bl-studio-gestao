@@ -1,6 +1,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { supabase } from './supabase';
+import ITPUsagePanel from './ITPUsagePanel';
 import './Recipes.css';
 import {
   Plus,
@@ -1543,6 +1544,7 @@ const styles = {
               </button>
             </div>
           </section>
+          <ITPUsagePanel />
         </>
       )}
     </div>
