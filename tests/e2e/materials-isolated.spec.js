@@ -109,4 +109,44 @@ test.describe('Matérias-primas — operações em ambiente isolado', () => {
     await page.getByRole('button', { name: 'Registrar movimentação' }).click();
     await expect(page.locator('tbody tr').filter({ hasText: 'MDF A4 3mm' })).toContainText('-5');
   });
+
+  test('edita os dados cadastrais sem alterar o saldo do material', async ({ page }) => {
+    const row = page.locator('tbody tr').filter({ hasText: 'MDF A4 3mm' });
+    await row.getByRole('button', { name: 'Editar' }).click();
+    await expect(page.getByRole('heading', { name: 'Editar matéria-prima' })).toBeVisible();
+    await page.getByLabel('Nome do material').fill('MDF A4 3mm revisado');
+    await page.getByLabel('Preço do pacote (R$)').fill('60');
+    await page.getByRole('button', { name: 'Salvar alterações' }).click();
+    const updatedRow = page.locator('tbody tr').filter({ hasText: 'MDF A4 3mm revisado' });
+    await expect(updatedRow).toBeVisible();
+    await expect(updatedRow).toContainText('50');
+    await expect(page.evaluate(() => window.__materialsMockWrites[0])).resolves.toMatchObject({
+      table: 'raw_materials', operation: 'update',
+      payload: { name: 'MDF A4 3mm revisado', package_price: 60 }
+    });
+  });
+
+  test('exclui material sem saldo e sem vínculos', async ({ page }) => {
+    page.on('dialog', dialog => dialog.accept());
+    const row = page.locator('tbody tr').filter({ hasText: 'Vinil holográfico' });
+    await row.getByRole('button', { name: 'Excluir' }).click();
+    await expect(page.locator('tbody tr').filter({ hasText: 'Vinil holográfico' })).toHaveCount(0);
+    await expect(page.evaluate(() => window.__materialsMockWrites.at(-1))).resolves.toMatchObject({
+      table: 'raw_materials', operation: 'delete', filters: [['id', 'material-3']]
+    });
+  });
+
+  test('bloqueia exclusão quando há vínculo em compras', async ({ page }) => {
+    await page.evaluate(() => {
+      window.__materialsMockMaterials.find(item => item.id === 'material-3').stock_quantity = 0;
+      window.__materialsMockLinks.purchase_items = [{ id: 'purchase-item-1', raw_material_id: 'material-3' }];
+    });
+    page.on('dialog', dialog => dialog.accept());
+    const row = page.locator('tbody tr').filter({ hasText: 'Vinil holográfico' });
+    await row.getByRole('button', { name: 'Excluir' }).click();
+    await expect(page.evaluate(() => window.__materialsLastNotice)).resolves.toContain('compras');
+    await expect(page.locator('tbody tr').filter({ hasText: 'Vinil holográfico' })).toBeVisible();
+    await expect(page.evaluate(() => window.__materialsMockWrites)).resolves.toEqual([]);
+  });
+
 });
