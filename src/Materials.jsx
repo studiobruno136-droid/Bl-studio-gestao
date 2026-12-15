@@ -3,6 +3,9 @@ import { supabase } from './supabase';
 import { ArrowLeftRight, Boxes, Pencil, Plus, RefreshCw, Search, Trash2, X } from 'lucide-react';
 
 const money = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const unitMoney = (v) => Math.abs(Number(v || 0)) > 0 && Math.abs(Number(v || 0)) < 0.01
+  ? Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 6, maximumFractionDigits: 6 })
+  : money(v);
 const num = (v) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
 
 function Materials({ notify }) {
@@ -306,7 +309,7 @@ function Materials({ notify }) {
                       <td>{m.category}</td>
                       <td className="numeric">{num(m.stock_quantity)} {m.unit}</td>
                       <td className="numeric">{num(m.minimum_stock)} {m.unit}</td>
-                      <td className="numeric">{cost === null ? '—' : money(cost)}</td>
+                      <td className="numeric">{cost === null ? '—' : unitMoney(cost)}</td>
                       <td>
                         <span className={`status-pill ${low ? 'low' : 'ok'}`}>
                           {low ? 'Estoque baixo' : 'Disponível'}
@@ -367,6 +370,7 @@ function Materials({ notify }) {
                   <option value="sheet">Folha</option>
                   <option value="piece">Peça</option>
                   <option value="meter">Metro</option>
+                  <option value="cm">Centímetro</option>
                   <option value="gram">Grama</option>
                   <option value="ml">Mililitro</option>
                 </select>
