@@ -461,7 +461,6 @@ export default function Stock({ notify = () => {} }) {
               onChange={event => setMovement(old => ({...old, movement_type:event.target.value}))}
             >
               <option value="entry">Entrada</option>
-              <option value="production">Entrada de produção</option>
               <option value="sale">Venda</option>
               <option value="return">Devolução</option>
               <option value="consignment_out">Envio para consignação</option>
