@@ -6,27 +6,45 @@ const materials = [
 
 globalThis.__materialsMockWrites = [];
 globalThis.__materialsMockAuthCalls = 0;
+globalThis.__materialsMockMaterials = materials;
+globalThis.__materialsMockLinks = {};
 globalThis.__materialsLastNotice = '';
 
 class MockQuery {
-  constructor(table) { this.table = table; this.operation = 'select'; this.payload = null; this.sort = null; }
-  select() { return this; }
+  constructor(table) { this.table = table; this.operation = 'select'; this.payload = null; this.sort = null; this.filters = []; this.selectOptions = {}; }
+  select(_columns, options = {}) { this.selectOptions = options; return this; }
   order(column, options = {}) { this.sort = { column, ascending: options.ascending !== false }; return this; }
+  eq(column, value) { this.filters.push([column, value]); return this; }
   insert(payload) { this.operation = 'insert'; this.payload = payload; return this; }
+  update(payload) { this.operation = 'update'; this.payload = payload; return this; }
+  delete() { this.operation = 'delete'; return this; }
   async execute() {
     if (this.operation === 'select') {
-      let data = this.table === 'raw_materials' ? materials : [];
-      data = [...data];
+      let data = this.table === 'raw_materials' ? materials : (globalThis.__materialsMockLinks[this.table] || []);
+      data = [...data].filter(row => this.filters.every(([column, value]) => row[column] === value));
+      if (this.selectOptions.head) return { data: null, count: data.length, error: null };
       if (this.sort) {
         const { column, ascending } = this.sort;
         data.sort((a, b) => String(a[column] ?? '').localeCompare(String(b[column] ?? '')) * (ascending ? 1 : -1));
       }
       return { data, error: null };
     }
-    if (this.table === 'raw_materials') {
+    if (this.table === 'raw_materials' && this.operation === 'insert') {
       const item = { id: `material-${materials.length + 1}`, stock_quantity: 0, ...this.payload };
       materials.push(item);
       globalThis.__materialsMockWrites.push({ table: this.table, operation: this.operation, payload: this.payload });
+      return { data: null, error: null };
+    }
+    if (this.table === 'raw_materials' && this.operation === 'update') {
+      const item = materials.find(row => this.filters.every(([column, value]) => row[column] === value));
+      if (item) Object.assign(item, this.payload);
+      globalThis.__materialsMockWrites.push({ table: this.table, operation: this.operation, payload: this.payload, filters: this.filters });
+      return { data: null, error: null };
+    }
+    if (this.table === 'raw_materials' && this.operation === 'delete') {
+      const index = materials.findIndex(row => this.filters.every(([column, value]) => row[column] === value));
+      if (index >= 0) materials.splice(index, 1);
+      globalThis.__materialsMockWrites.push({ table: this.table, operation: this.operation, filters: this.filters });
       return { data: null, error: null };
     }
     if (this.table === 'raw_material_movements') {
