@@ -667,6 +667,114 @@ export default function Consignment({ notify = () => {} }) {
     window.open(`https://wa.me/${phone}?text=${encodeURIComponent(lines.join('\n'))}`, '_blank', 'noopener,noreferrer');
   }
 
+
+  function buildPartnerReport() {
+    if (!selectedPartner) return null;
+    const activeItems = partnerShipments
+      .filter(shipment => shipment.status === 'open' && shipment.stock_posted_at)
+      .flatMap(shipment => shipment.consignment_items)
+      .filter(item => item.quantity_available > 0);
+    const finishLabel = value => {
+      const normalized = String(value || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+      if (normalized.includes('dour')) return 'Dourado';
+      if (normalized.includes('holog')) return 'Holográfico';
+      if (normalized.includes('normal') || !normalized) return 'Normal';
+      return value;
+    };
+    const grouped = new Map();
+    for (const item of activeItems) {
+      const finish = finishLabel(item.variant?.finish || item.variant?.style) || 'Não especificado';
+      grouped.set(finish, (grouped.get(finish) || 0) + Number(item.quantity_available || 0));
+    }
+    return {
+      partner: selectedPartner,
+      generatedAt: new Date().toLocaleString('pt-BR'),
+      inventoryRows: [...grouped.entries()].sort((a,b) => a[0].localeCompare(b[0], 'pt-BR')),
+      details: activeItems.map(item => ({
+        name: item.variant?.products?.name || 'Produto sem nome',
+        sku: item.variant?.sku || '',
+        finish: finishLabel(item.variant?.finish || item.variant?.style),
+        size: item.variant?.size || '',
+        quantity: Number(item.quantity_available || 0)
+      })).sort((a,b) => String(a.finish).localeCompare(String(b.finish), 'pt-BR') || a.name.localeCompare(b.name, 'pt-BR')),
+      totalAtPartner, totalSales, totalCharged, totalReceived, outstanding, balanceOnAccount,
+      totalReturned: partnerConsignmentTotals.returnedValue
+    };
+  }
+
+  function sharePartnerReportWhatsApp() {
+    const report = buildPartnerReport();
+    if (!report) return;
+    const rawPhone = String(report.partner.whatsapp || report.partner.phone || '').replace(/\\D/g, '');
+    const phone = rawPhone ? (rawPhone.startsWith('55') ? rawPhone : `55${rawPhone}`) : '';
+    if (!phone) {
+      setError('Este lojista não possui WhatsApp ou telefone cadastrado. Atualize o cadastro do cliente.');
+      return;
+    }
+    const lines = [
+      `Olá, ${report.partner.name}! 💜 Segue seu demonstrativo atualizado de consignação da B&L Studio.`,
+      `Atualizado em: ${report.generatedAt}`, '',
+      'QUADROS ATUALMENTE NA LOJA',
+      ...(report.inventoryRows.length ? report.inventoryRows.map(([finish, qty]) => `• ${finish}: ${quantity(qty)} unidade(s)`) : ['• Nenhum quadro pendente de retorno.']),
+      `TOTAL NA LOJA: ${quantity(report.totalAtPartner)} unidade(s)`, '',
+      'RESUMO FINANCEIRO',
+      `Valor dos envios menos devoluções: ${money(report.totalCharged)}`,
+      `Vendas informadas (controle operacional): ${money(report.totalSales)}`,
+      `Total recebido: ${money(report.totalReceived)}`,
+      `VALOR EM ABERTO: ${money(report.outstanding)}`,
+      report.balanceOnAccount > 0 ? `Saldo em haver: ${money(report.balanceOnAccount)}` : '',
+      '', 'O valor em aberto considera envios confirmados, devoluções e pagamentos registrados.',
+      'B&L Studio — De fã para fãs. 💜'
+    ].filter(Boolean);
+    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(lines.join('\\n'))}`, '_blank', 'noopener,noreferrer');
+  }
+
+  function printPartnerReport() {
+    const report = buildPartnerReport();
+    if (!report) return;
+    const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+    const inventory = report.inventoryRows.length
+      ? report.inventoryRows.map(([finish, qty]) => `<tr><td>${esc(finish)}</td><td>${esc(quantity(qty))}</td></tr>`).join('')
+      : '<tr><td colspan="2">Nenhum quadro pendente de retorno.</td></tr>';
+    const details = report.details.length
+      ? report.details.map(item => `<tr><td>${esc(item.name)}</td><td>${esc([item.sku,item.finish,item.size].filter(Boolean).join(' · '))}</td><td>${esc(quantity(item.quantity))}</td></tr>`).join('')
+      : '<tr><td colspan="3">Nenhum quadro atualmente na loja.</td></tr>';
+    const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Consignação - ${esc(report.partner.name)}</title><style>
+      *{box-sizing:border-box}body{font:14px Arial,sans-serif;color:#241a32;margin:0;padding:30px;background:#fff}.sheet{max-width:850px;margin:auto}
+      header{background:#171020;color:#fff;padding:22px 26px;border-radius:12px}h1{margin:0;color:#d5b8ff}header p{margin:6px 0 0}
+      h2{font-size:16px;margin:25px 0 10px;color:#56358a;border-bottom:1px solid #ddd;padding-bottom:8px}
+      .meta{margin:18px 0;line-height:1.8}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
+      .metric{border:1px solid #ddd;border-radius:9px;padding:13px}.metric small{display:block;color:#666;margin-bottom:6px}.metric strong{font-size:18px}
+      .due{background:#f4edff;border-color:#b995e9}.due strong{color:#6337a0}
+      table{width:100%;border-collapse:collapse;margin:10px 0 20px}th,td{text-align:left;padding:10px;border-bottom:1px solid #e5e0eb}th{background:#f4f0f8}
+      footer{margin-top:28px;padding-top:14px;border-top:1px solid #ddd;color:#666;font-size:12px}
+      @media print{body{padding:0}header,.due{-webkit-print-color-adjust:exact;print-color-adjust:exact}}@media(max-width:600px){body{padding:14px}.grid{grid-template-columns:1fr}}
+    </style></head><body><main class="sheet">
+      <header><h1>B&L STUDIO</h1><p>De fã para fãs · Demonstrativo de consignação</p></header>
+      <div class="meta"><strong>Lojista:</strong> ${esc(report.partner.name)}<br><strong>Atualizado em:</strong> ${esc(report.generatedAt)}</div>
+      <h2>Quadros atualmente na loja</h2><table><thead><tr><th>Acabamento</th><th>Quantidade</th></tr></thead><tbody>${inventory}</tbody></table>
+      <p><strong>Total de quadros na loja: ${esc(quantity(report.totalAtPartner))}</strong></p>
+      <h2>Detalhamento</h2><table><thead><tr><th>Produto</th><th>Variação</th><th>Na loja</th></tr></thead><tbody>${details}</tbody></table>
+      <h2>Resumo financeiro</h2><div class="grid">
+        <div class="metric"><small>Envios menos devoluções</small><strong>${esc(money(report.totalCharged))}</strong></div>
+        <div class="metric"><small>Vendas informadas (opcional)</small><strong>${esc(money(report.totalSales))}</strong></div>
+        <div class="metric"><small>Total recebido</small><strong>${esc(money(report.totalReceived))}</strong></div>
+        <div class="metric due"><small>Valor em aberto</small><strong>${esc(money(report.outstanding))}</strong></div>
+        <div class="metric"><small>Saldo em haver</small><strong>${esc(money(report.balanceOnAccount))}</strong></div>
+        <div class="metric"><small>Devoluções abatidas</small><strong>${esc(money(report.totalReturned))}</strong></div>
+      </div>
+      <footer>Este demonstrativo reflete os lançamentos registrados no B&L Studio até a data e hora indicadas. Vendas informadas são um controle operacional opcional; o valor em aberto considera envios confirmados, devoluções e pagamentos registrados.<br><br>B&L Studio — De fã para fãs. 💜</footer>
+    </main><script>window.onload=()=>window.print();</script></body></html>`;
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      setError('O navegador bloqueou a janela do relatório. Permita pop-ups para este site e tente novamente.');
+      return;
+    }
+    printWindow.document.open();
+    printWindow.document.write(html);
+    printWindow.document.close();
+  }
+
   const metricCard = (label, value, icon, detail) => {
     const Icon = icon;
     return (
@@ -807,6 +915,14 @@ export default function Consignment({ notify = () => {} }) {
         <div style={panelStyle}>Selecione um lojista para consultar as remessas e o financeiro.</div>
       ) : (
         <>
+          <section style={{ ...panelStyle, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+            <div><strong style={{ display: 'block' }}>Demonstrativo do lojista</strong><span style={{ color: '#b5a5c8', fontSize: 12 }}>Gere um PDF para imprimir ou compartilhe o resumo atualizado pelo WhatsApp.</span></div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button type="button" disabled={!partnerId || loading} onClick={printPartnerReport} style={buttonBase}><Package size={16} /> Gerar relatório PDF</button>
+              <button type="button" disabled={!partnerId || loading} onClick={sharePartnerReportWhatsApp} style={{ ...buttonBase, background: '#245b43', borderColor: '#357b5c', color: '#fff' }}><MessageCircle size={16} /> Enviar pelo WhatsApp</button>
+            </div>
+          </section>
+
           <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12 }}>
             {metricCard(outstanding >= 0 ? 'Saldo pendente' : 'Crédito do lojista', money(Math.abs(outstanding)), CreditCard, 'Envios confirmados menos devoluções e pagamentos')}
             {metricCard('Total recebido', money(totalReceived), Wallet, 'Pagamentos acumulados do lojista')}
