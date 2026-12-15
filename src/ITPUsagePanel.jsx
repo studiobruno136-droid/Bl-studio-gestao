@@ -25,6 +25,7 @@ export default function ITPUsagePanel() {
   const [error, setError] = useState('');
   const [variants, setVariants] = useState([]);
   const [products, setProducts] = useState([]);
+  const [variantsWithBom, setVariantsWithBom] = useState([]);
   const [selectedVariant, setSelectedVariant] = useState('');
   const [productionQuantity, setProductionQuantity] = useState('1');
   const [productionNotes, setProductionNotes] = useState('');
@@ -34,20 +35,36 @@ export default function ITPUsagePanel() {
     setLoading(true);
     setError('');
     try {
-      const [equipmentResult, logsResult, variantsResult, productsResult] = await Promise.all([
+      const fetchAllLogs = async () => {
+        const all = [];
+        for (let from = 0; ; from += 1000) {
+          const { data, error } = await supabase
+            .from('itp_equipment_usage_logs')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .range(from, from + 999);
+          if (error) throw error;
+          all.push(...(data || []));
+          if (!data || data.length < 1000) break;
+        }
+        return all;
+      };
+      const [equipmentResult, allLogs, variantsResult, productsResult, bomResult] = await Promise.all([
         supabase.from('itp_equipment').select('id,name,model,purchase_date,acquisition_cost,useful_life_years,useful_life_hours,power_watts').eq('include_in_itp', true),
-        supabase.from('itp_equipment_usage_logs').select('*').order('created_at', { ascending: false }).limit(1000),
+        fetchAllLogs(),
         supabase.from('product_variants').select('id,product_id,sku,size,finish,style,unit_cost,itp_profile_id').order('created_at', { ascending: false }),
         supabase.from('products').select('id,name,production_type').order('name'),
+        supabase.from('product_bom_items').select('variant_id'),
       ]);
       if (equipmentResult.error) throw equipmentResult.error;
-      if (logsResult.error) throw logsResult.error;
       if (variantsResult.error) throw variantsResult.error;
       if (productsResult.error) throw productsResult.error;
+      if (bomResult.error) throw bomResult.error;
       setEquipment(equipmentResult.data || []);
-      setLogs(logsResult.data || []);
+      setLogs(allLogs);
       setVariants(variantsResult.data || []);
       setProducts(productsResult.data || []);
+      setVariantsWithBom([...new Set((bomResult.data || []).map(row => row.variant_id))]);
     } catch (err) {
       console.error('Erro ao carregar histórico de equipamentos do ITP:', err);
       setError(err.message || 'Não foi possível carregar o histórico de uso.');
@@ -75,61 +92,30 @@ export default function ITPUsagePanel() {
   const productMap = Object.fromEntries(products.map(product => [product.id, product]));
   const ownProductionVariants = variants.filter(variant => {
     const product = productMap[variant.product_id];
-    return product && product.production_type !== 'revenda' && variant.itp_profile_id;
+    return product?.production_type === 'proprio'
+      && variant.itp_profile_id
+      && variantsWithBom.includes(variant.id);
   });
 
   const registerProduction = async (event) => {
     event.preventDefault();
     const variant = variants.find(item => item.id === selectedVariant);
     const amount = Number(productionQuantity);
-    if (!variant) return setError('Selecione o quadro que foi fabricado.');
+    if (!variant || !ownProductionVariants.some(item => item.id === variant.id)) {
+      return setError('Selecione um quadro de fabricação própria com ficha de materiais cadastrada.');
+    }
     if (!Number.isInteger(amount) || amount <= 0) return setError('Informe uma quantidade inteira maior que zero.');
     setSavingProduction(true);
     setError('');
     try {
-      const { data: auth, error: authError } = await supabase.auth.getUser();
-      if (authError) throw authError;
-      if (!auth?.user) throw new Error('Sua sessão expirou. Entre novamente.');
-      const localDate = new Date();
-      const confirmationDate = [
-        localDate.getFullYear(),
-        String(localDate.getMonth() + 1).padStart(2, '0'),
-        String(localDate.getDate()).padStart(2, '0')
-      ].join('-');
-
-      const { data: order, error: orderError } = await supabase
-        .from('production_orders')
-        .insert({
-          user_id: auth.user.id,
-          status: 'in_production',
-          confirmation_date: confirmationDate,
-          destination: 'Estoque próprio',
-          notes: 'Registro rápido de produção real pelo acompanhamento ITP.'
-        })
-        .select('id,order_number')
-        .single();
-      if (orderError) throw orderError;
-
-      const { data: item, error: itemError } = await supabase
-        .from('production_items')
-        .insert({
-          user_id: auth.user.id,
-          production_order_id: order.id,
-          variant_id: variant.id,
-          quantity_requested: amount,
-          quantity_produced: 0,
-          unit_cost_snapshot: Number(variant.unit_cost || 0),
-          notes: productionNotes.trim() || 'Produção real registrada pelo ITP.'
-        })
-        .select('id')
-        .single();
-      if (itemError) throw itemError;
-
-      const { error: producedError } = await supabase
-        .from('production_items')
-        .update({ quantity_produced: amount })
-        .eq('id', item.id);
-      if (producedError) throw producedError;
+      // A função SQL executa ordem, item, consumo, estoque e histórico ITP
+      // em uma única transação. Se qualquer etapa falhar, tudo é revertido.
+      const { error: registerError } = await supabase.rpc('register_itp_production', {
+        p_variant_id: variant.id,
+        p_quantity: amount,
+        p_notes: productionNotes.trim() || null
+      });
+      if (registerError) throw registerError;
 
       setSelectedVariant('');
       setProductionQuantity('1');
@@ -137,7 +123,7 @@ export default function ITPUsagePanel() {
       await load();
     } catch (err) {
       console.error('Erro ao registrar produção real:', err);
-      setError('Não foi possível concluir o registro de produção: ' + (err.message || 'erro desconhecido') + '. Confira a tela Produção antes de tentar novamente para evitar duplicidade.');
+      setError('Não foi possível concluir o registro. Nenhuma etapa deve ser considerada concluída; confira o estoque e tente novamente após corrigir: ' + (err.message || 'erro desconhecido'));
     } finally {
       setSavingProduction(false);
     }
@@ -155,7 +141,7 @@ export default function ITPUsagePanel() {
 
       <form onSubmit={registerProduction} style={{ marginTop: 16, padding: 14, borderRadius: 11, background: '#110d19', border: '1px solid #49365f' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, marginBottom: 6 }}><Factory size={17} /> Registrar produção real</div>
-        <div style={styles.muted}>Use somente quando os quadros acabarem de ser fabricados. O registro atualiza o ITP, consome os materiais da ficha e acrescenta a quantidade ao estoque automaticamente. Não use para cadastrar quadros que já estavam prontos.</div>
+        <div style={styles.muted}>Use somente quando os quadros acabarem de ser fabricados. O registro é feito em uma única transação: cria a ordem e o item, consome os materiais da ficha, acrescenta ao estoque e grava o uso dos equipamentos. Se alguma etapa falhar, a operação inteira é cancelada. Não use para cadastrar quadros que já estavam prontos.</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,2fr) minmax(90px,1fr)', gap: 10, marginTop: 12 }}>
           <label style={{ fontSize: 12, color: '#c7b5da', fontWeight: 700 }}>Quadro / acabamento
             <select required value={selectedVariant} onChange={e => setSelectedVariant(e.target.value)} style={{ display: 'block', width: '100%', boxSizing: 'border-box', marginTop: 6, border: '1px solid #49365f', borderRadius: 8, padding: 10, background: '#1a1424', color: '#f4eaff' }}>
@@ -173,7 +159,7 @@ export default function ITPUsagePanel() {
         <button type="submit" disabled={savingProduction || ownProductionVariants.length === 0} style={{ ...styles.button, marginTop: 12, opacity: savingProduction || ownProductionVariants.length === 0 ? .6 : 1 }}>
           <PlusCircle size={15} /> {savingProduction ? 'Registrando produção...' : 'Registrar quadros fabricados'}
         </button>
-        {ownProductionVariants.length === 0 && <div style={{ ...styles.muted, marginTop: 8 }}>Não há variações de fabricação própria com ficha ITP vinculada disponíveis para registro.</div>}
+        {ownProductionVariants.length === 0 && <div style={{ ...styles.muted, marginTop: 8 }}>Não há variações de fabricação própria com ficha de materiais vinculada disponíveis para registro.</div>}
       </form>
       {error && <div style={{ marginTop: 12, color: '#ffb4bd', fontSize: 13 }}>{error}</div>}
       {loading ? <div style={{ ...styles.muted, padding: 18 }}>Carregando histórico...</div> : summaries.length === 0 ? (
