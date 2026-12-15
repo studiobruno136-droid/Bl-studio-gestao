@@ -711,21 +711,44 @@ export default function Consignment({ notify = () => {} }) {
       setError('Este lojista não possui WhatsApp ou telefone cadastrado. Atualize o cadastro do cliente.');
       return;
     }
+
     const lines = [
-      `Olá, ${report.partner.name}! 💜 Segue seu demonstrativo atualizado de consignação da B&L Studio.`,
-      `Atualizado em: ${report.generatedAt}`, '',
-      'QUADROS ATUALMENTE NA LOJA',
-      ...(report.inventoryRows.length ? report.inventoryRows.map(([finish, qty]) => `• ${finish}: ${quantity(qty)} unidade(s)`) : ['• Nenhum quadro pendente de retorno.']),
-      `TOTAL NA LOJA: ${quantity(report.totalAtPartner)} unidade(s)`, '',
-      'RESUMO FINANCEIRO',
-      `Valor dos envios menos devoluções: ${money(report.totalCharged)}`,
-      `Vendas informadas (controle operacional): ${money(report.totalSales)}`,
-      `Total recebido: ${money(report.totalReceived)}`,
-      `VALOR EM ABERTO: ${money(report.outstanding)}`,
-      report.balanceOnAccount > 0 ? `Saldo em haver: ${money(report.balanceOnAccount)}` : '',
-      '', 'O valor em aberto considera envios confirmados, devoluções e pagamentos registrados.',
-      'B&L Studio — De fã para fãs. 💜'
-    ].filter(Boolean);
+      `💜 *B&L STUDIO — DEMONSTRATIVO DE CONSIGNAÇÃO*`,
+      '',
+      `Olá, ${report.partner.name}! Tudo bem?`,
+      'Segue o resumo atualizado da sua consignação.',
+      '',
+      `📅 *Data da atualização:* ${report.generatedAt}`,
+      '',
+      '━━━━━━━━━━━━━━━━━━',
+      '📦 *QUADROS ATUALMENTE NA LOJA*',
+      '━━━━━━━━━━━━━━━━━━',
+      ...(report.inventoryRows.length
+        ? report.inventoryRows.map(([finish, qty]) => `• ${finish}: *${quantity(qty)}* unidade(s)`)
+        : ['• Nenhum quadro pendente de retorno.']),
+      '',
+      `📌 *TOTAL NA LOJA: ${quantity(report.totalAtPartner)} unidade(s)*`,
+      '',
+      '━━━━━━━━━━━━━━━━━━',
+      '💰 *RESUMO FINANCEIRO*',
+      '━━━━━━━━━━━━━━━━━━',
+      `• Valor dos envios, descontadas as devoluções: ${money(report.totalCharged)}`,
+      `• Vendas informadas: ${money(report.totalSales)}`,
+      `• Total recebido: ${money(report.totalReceived)}`,
+      '',
+      `🔴 *VALOR EM ABERTO: ${money(report.outstanding)}*`,
+      ...(report.balanceOnAccount > 0 ? [`🟢 Saldo em haver: ${money(report.balanceOnAccount)}`] : []),
+      '',
+      '━━━━━━━━━━━━━━━━━━',
+      'ℹ️ *INFORMAÇÕES IMPORTANTES*',
+      'O valor em aberto considera os envios confirmados, as devoluções e os pagamentos registrados no sistema.',
+      'As vendas informadas aparecem separadamente como controle operacional.',
+      '',
+      'Se tiver alguma dúvida sobre os valores ou quantidades, é só falar com a gente!',
+      '',
+      '*B&L Studio*',
+      'De fã para fãs. 💜'
+    ];
     window.open(`https://wa.me/${phone}?text=${encodeURIComponent(lines.join('\\n'))}`, '_blank', 'noopener,noreferrer');
   }
 
