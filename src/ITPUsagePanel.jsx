@@ -87,6 +87,8 @@ export default function ITPUsagePanel() {
               <div style={styles.metric}><div style={styles.muted}>Quadros registrados (líquido)</div><div style={styles.value}>{number(item.quantity)}</div></div>
               <div style={styles.metric}><div style={styles.muted}>Tempo acumulado</div><div style={styles.value}>{number(item.runtimeMinutes / 60)} h</div></div>
               <div style={styles.metric}><div style={styles.muted}>Média diária desde o 1º registro</div><div style={styles.value}>{number(item.dailyAverage)} quadros</div></div>
+              <div style={styles.metric}><div style={styles.muted}>Média semanal projetada</div><div style={styles.value}>{number(item.dailyAverage * 7)} quadros</div></div>
+              <div style={styles.metric}><div style={styles.muted}>Média mensal projetada (30 dias)</div><div style={styles.value}>{number(item.dailyAverage * 30)} quadros</div></div>
               <div style={styles.metric}><div style={styles.muted}>Energia acumulada</div><div style={styles.value}>{money(item.energy)}</div></div>
               <div style={styles.metric}><div style={styles.muted}>Depreciação registrada</div><div style={styles.value}>{money(item.depreciation)}</div></div>
               <div style={styles.metric}><div style={styles.muted}>Manutenção registrada</div><div style={styles.value}>{money(item.maintenance)}</div></div>
