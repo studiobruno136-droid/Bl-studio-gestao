@@ -776,7 +776,7 @@ export default function Products({ notify }) {
       setNewVariantAttributes({});
       setNewVariantForm({
         stock_quantity: '0',
-        minimum_stock: '0',
+        minimum_stock: categories.find(category => category.id === editingProduct.category_id)?.main_category === 'Animes' ? '2' : '1',
         unit_cost: '0',
         retail_price: '0',
         wholesale_price: '0'
@@ -1319,7 +1319,7 @@ export default function Products({ notify }) {
                 <option value="">Selecione uma categoria</option>
                 {categories.map(category => (
                   <option key={category.id} value={category.id}>
-                    {category.main_category || 'Outros'} · {category.name} ({category.prefix})
+                    {category.main_category || 'Outros'} · {category.main_category || 'Outros'} · {category.name} ({category.prefix})
                   </option>
                 ))}
               </select>
