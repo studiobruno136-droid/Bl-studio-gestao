@@ -42,6 +42,7 @@ export default function ITPUsagePanel() {
             .from('itp_equipment_usage_logs')
             .select('*')
             .order('created_at', { ascending: false })
+            .order('id', { ascending: true })
             .range(from, from + 999);
           if (error) throw error;
           all.push(...(data || []));
@@ -123,7 +124,7 @@ export default function ITPUsagePanel() {
       await load();
     } catch (err) {
       console.error('Erro ao registrar produção real:', err);
-      setError('Não foi possível concluir o registro. Nenhuma etapa deve ser considerada concluída; confira o estoque e tente novamente após corrigir: ' + (err.message || 'erro desconhecido'));
+      setError('Não foi possível confirmar o registro. Confira a tela Produção antes de repetir, para evitar duplicidade. Se o erro indicar estoque insuficiente, faça a entrada da matéria-prima e tente novamente: ' + (err.message || 'erro desconhecido'));
     } finally {
       setSavingProduction(false);
     }
