@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { supabase } from './supabase';
-import { ArrowLeftRight, Boxes, Plus, RefreshCw, Search, X } from 'lucide-react';
+import { ArrowLeftRight, Boxes, Pencil, Plus, RefreshCw, Search, Trash2, X } from 'lucide-react';
 
 const money = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const num = (v) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
@@ -10,6 +10,7 @@ function Materials({ notify }) {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [showForm, setShowForm] = useState(false);
+  const [editingMaterial, setEditingMaterial] = useState(null);
   const [showMovement, setShowMovement] = useState(null);
   const [busy, setBusy] = useState(false);
 
@@ -57,6 +58,26 @@ function Materials({ notify }) {
 
   const setF = (k, v) => setForm(old => ({ ...old, [k]: v }));
 
+  const openNewForm = () => {
+    setEditingMaterial(null);
+    setForm({ name: '', category: 'general', unit: 'unit', minimum_stock: '0', package_quantity: '', package_price: '', notes: '' });
+    setShowForm(true);
+  };
+
+  const openEditForm = (material) => {
+    setEditingMaterial(material);
+    setForm({
+      name: material.name || '',
+      category: material.category || 'general',
+      unit: material.unit || 'unit',
+      minimum_stock: String(material.minimum_stock ?? 0),
+      package_quantity: material.package_quantity == null ? '' : String(material.package_quantity),
+      package_price: material.package_price == null ? '' : String(material.package_price),
+      notes: material.notes || ''
+    });
+    setShowForm(true);
+  };
+
   const saveMaterial = async (e) => {
     e.preventDefault();
     setBusy(true);
@@ -74,7 +95,9 @@ function Materials({ notify }) {
       notes: form.notes || null
     };
 
-    const { error } = await supabase.from('raw_materials').insert(payload);
+    const { error } = editingMaterial
+      ? await supabase.from('raw_materials').update(payload).eq('id', editingMaterial.id)
+      : await supabase.from('raw_materials').insert(payload);
 
     setBusy(false);
 
@@ -95,7 +118,48 @@ function Materials({ notify }) {
       notes: ''
     });
 
-    notify('Matéria-prima cadastrada! O estoque inicial começa em zero.');
+    notify(editingMaterial ? 'Matéria-prima atualizada com sucesso.' : 'Matéria-prima cadastrada! O estoque inicial começa em zero.');
+    setEditingMaterial(null);
+    load();
+  };
+
+  const deleteMaterial = async (material) => {
+    if (!window.confirm(`Excluir a matéria-prima "${material.name}"? Esta ação não poderá ser desfeita.`)) return;
+    if (Number(material.stock_quantity) !== 0) {
+      notify('Não é possível excluir: o saldo precisa estar zerado. Registre um ajuste de estoque antes.');
+      return;
+    }
+
+    setBusy(true);
+    const linkedTables = [
+      ['purchase_items', 'compras'],
+      ['itp_material_items', 'fichas de ITP / receitas'],
+      ['raw_material_movements', 'histórico de movimentações']
+    ];
+
+    for (const [table, label] of linkedTables) {
+      const { count, error } = await supabase.from(table)
+        .select('id', { count: 'exact', head: true })
+        .eq('raw_material_id', material.id);
+      if (error) {
+        setBusy(false);
+        notify('Não foi possível verificar os vínculos em ' + label + '. Nenhum dado foi excluído.');
+        return;
+      }
+      if (Number(count || 0) > 0) {
+        setBusy(false);
+        notify(`Não é possível excluir: este material possui vínculos em ${label}. Edite o cadastro para corrigir as informações sem perder o histórico.`);
+        return;
+      }
+    }
+
+    const { error } = await supabase.from('raw_materials').delete().eq('id', material.id);
+    setBusy(false);
+    if (error) {
+      notify('Erro ao excluir matéria-prima: ' + error.message);
+      return;
+    }
+    notify('Matéria-prima excluída.');
     load();
   };
 
@@ -157,7 +221,7 @@ function Materials({ notify }) {
           <p>Gerencie materiais, custos de embalagem e movimentações.</p>
         </div>
 
-        <button className="primary-button" onClick={() => setShowForm(true)}>
+        <button className="primary-button" onClick={openNewForm}>
           <Plus size={17} /> Nova matéria-prima
         </button>
       </div>
@@ -249,9 +313,17 @@ function Materials({ notify }) {
                         </span>
                       </td>
                       <td>
-                        <button className="small-action" onClick={() => setShowMovement(m)}>
-                          <ArrowLeftRight size={15} /> Movimentar
-                        </button>
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                          <button className="small-action" onClick={() => openEditForm(m)} disabled={busy} title="Editar matéria-prima">
+                            <Pencil size={14} /> Editar
+                          </button>
+                          <button className="small-action" onClick={() => deleteMaterial(m)} disabled={busy} title="Excluir matéria-prima">
+                            <Trash2 size={14} /> Excluir
+                          </button>
+                          <button className="small-action" onClick={() => setShowMovement(m)} disabled={busy}>
+                            <ArrowLeftRight size={14} /> Movimentar
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -263,7 +335,7 @@ function Materials({ notify }) {
       </div>
 
       {showForm && (
-        <Modal title="Cadastrar matéria-prima" close={() => setShowForm(false)}>
+        <Modal title={editingMaterial ? "Editar matéria-prima" : "Cadastrar matéria-prima"} close={() => { setShowForm(false); setEditingMaterial(null); }}>
           <form onSubmit={saveMaterial} className="modal-form">
             <div className="field-grid">
               <label className="span-2">
@@ -351,11 +423,11 @@ function Materials({ notify }) {
             </div>
 
             <div className="modal-actions">
-              <button type="button" className="secondary-button" onClick={() => setShowForm(false)}>
+              <button type="button" className="secondary-button" onClick={() => { setShowForm(false); setEditingMaterial(null); }}>
                 Cancelar
               </button>
               <button className="primary-button" disabled={busy}>
-                {busy ? 'Salvando...' : 'Salvar material'}
+                {busy ? 'Salvando...' : editingMaterial ? 'Salvar alterações' : 'Salvar material'}
               </button>
             </div>
           </form>
