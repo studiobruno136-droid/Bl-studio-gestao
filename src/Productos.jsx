@@ -76,7 +76,8 @@ export default function Products({ notify }) {
 
   const [categoryForm, setCategoryForm] = useState({
     name: '',
-    prefix: ''
+    prefix: '',
+    main_category: 'Outros'
   });
 
   const [selectedAttributes, setSelectedAttributes] = useState({});
@@ -217,14 +218,14 @@ export default function Products({ notify }) {
     const name = categoryForm.name.trim();
     const prefix = categoryForm.prefix.trim().toUpperCase();
 
-    if (!name || !prefix) {
-      message('Preencha o nome e a sigla da categoria.');
+    if (!name || !prefix || !categoryForm.main_category) {
+      message('Preencha o nome, a sigla e a categoria principal do tema.');
       return;
     }
 
     const { data, error } = await supabase
       .from('categories')
-      .insert([{ name, prefix }])
+      .insert([{ name, prefix, main_category: categoryForm.main_category }])
       .select()
       .single();
 
@@ -238,7 +239,7 @@ export default function Products({ notify }) {
     );
 
     setForm(current => ({ ...current, category_id: data.id }));
-    setCategoryForm({ name: '', prefix: '' });
+    setCategoryForm({ name: '', prefix: '', main_category: 'Outros' });
     setShowCategory(false);
     message('Categoria criada!');
   }
@@ -311,11 +312,14 @@ export default function Products({ notify }) {
       );
     }
 
+    const selectedTheme = categories.find(category => category.id === form.category_id);
+    const defaultMinimumStock = selectedTheme?.main_category === 'Animes' ? '2' : '1';
+
     setVariants(combinations.map((combination, index) => ({
       id: `${Date.now()}-${index}`,
       combination,
       stock_quantity: '0',
-      minimum_stock: '0',
+      minimum_stock: defaultMinimumStock,
       unit_cost: '0',
       retail_price: '0',
       wholesale_price: '0'
@@ -450,7 +454,7 @@ export default function Products({ notify }) {
     setOptionLinkOptionId('');
     setNewVariantForm({
       stock_quantity: '0',
-      minimum_stock: '0',
+      minimum_stock: categories.find(category => category.id === product.category_id)?.main_category === 'Animes' ? '2' : '1',
       unit_cost: '0',
       retail_price: '0',
       wholesale_price: '0'
@@ -1315,7 +1319,7 @@ export default function Products({ notify }) {
                 <option value="">Selecione uma categoria</option>
                 {categories.map(category => (
                   <option key={category.id} value={category.id}>
-                    {category.name} ({category.prefix})
+                    {category.main_category || 'Outros'} · {category.name} ({category.prefix})
                   </option>
                 ))}
               </select>
@@ -1974,7 +1978,7 @@ export default function Products({ notify }) {
               padding: 22
             }}
           >
-            <h3 style={{ marginTop: 0 }}>Nova categoria</h3>
+            <h3 style={{ marginTop: 0 }}>Novo tema / franquia</h3>
 
             <div style={{ marginBottom: 15 }}>
               <label style={labelStyle}>Nome *</label>
@@ -1988,6 +1992,23 @@ export default function Products({ notify }) {
                 placeholder="Ex.: Camisetas"
                 required
               />
+            </div>
+
+            <div style={{ marginBottom: 15 }}>
+              <label style={labelStyle}>Categoria principal *</label>
+              <select
+                style={inputStyle}
+                value={categoryForm.main_category}
+                onChange={e => setCategoryForm({ ...categoryForm, main_category: e.target.value })}
+                required
+              >
+                {['Animes','Games','Bandas','HQs','Filmes','Séries','Desenhos','Esportes','Coleções','Outros'].map(item => (
+                  <option key={item} value={item}>{item}</option>
+                ))}
+              </select>
+              <small style={{ display: 'block', marginTop: 6, opacity: 0.65 }}>
+                A categoria principal organiza a loja e define o estoque mínimo padrão.
+              </small>
             </div>
 
             <div style={{ marginBottom: 20 }}>
