@@ -1338,7 +1338,7 @@ const styles = {
                 </div>
 
                 <div style={styles.metricValue}>
-                  {money(
+                  {preciseUnitMoney(
                     currentCalculation?.equipment_cost ?? 0
                   )}
                 </div>
