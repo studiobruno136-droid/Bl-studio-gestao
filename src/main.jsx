@@ -447,37 +447,102 @@ function Dashboard({ setPage }) {
     production: '—',
     sales: '—'
   });
-
+  const [investment, setInvestment] = useState({
+    products: 0,
+    materials: 0,
+    total: 0,
+    materialsWithoutCost: 0
+  });
   const [loading, setLoading] = useState(true);
+  const [investmentError, setInvestmentError] = useState('');
 
-  useEffect(() => {
-    let live = true;
+  const loadStats = async () => {
+    setLoading(true);
+    setInvestmentError('');
 
-    (async () => {
-      const tables = ['products', 'raw_materials', 'production_orders', 'sales'];
+    const [productCount, materialCount, productionCount, salesCount, variantsResult, materialsResult] = await Promise.all([
+      supabase.from('products').select('*', { count: 'exact', head: true }),
+      supabase.from('raw_materials').select('*', { count: 'exact', head: true }),
+      supabase.from('production_orders').select('*', { count: 'exact', head: true }),
+      supabase.from('sales').select('*', { count: 'exact', head: true }),
+      supabase.from('product_variants').select('stock_quantity, unit_cost'),
+      supabase.from('raw_materials').select('stock_quantity, package_quantity, package_price')
+    ]);
 
-      const results = await Promise.all(
-        tables.map(t => supabase.from(t).select('*', { count: 'exact', head: true }))
+    const countResults = [productCount, materialCount, productionCount, salesCount];
+    setStats({
+      products: productCount.error ? '—' : String(productCount.count ?? 0),
+      materials: materialCount.error ? '—' : String(materialCount.count ?? 0),
+      production: productionCount.error ? '—' : String(productionCount.count ?? 0),
+      sales: salesCount.error ? '—' : String(salesCount.count ?? 0)
+    });
+
+    if (variantsResult.error || materialsResult.error) {
+      setInvestmentError(
+        variantsResult.error?.message || materialsResult.error?.message ||
+        'Não foi possível calcular o investimento em estoque.'
       );
+      setInvestment({ products: 0, materials: 0, total: 0, materialsWithoutCost: 0 });
+    } else {
+      const productValue = (variantsResult.data || []).reduce((sum, variant) => {
+        const stock = Math.max(0, Number(variant.stock_quantity || 0));
+        const unitCost = Math.max(0, Number(variant.unit_cost || 0));
+        return sum + stock * unitCost;
+      }, 0);
 
-      if (!live) return;
-
-      const values = results.map(r => r.error ? '—' : String(r.count ?? 0));
-
-      setStats({
-        products: values[0],
-        materials: values[1],
-        production: values[2],
-        sales: values[3]
+      let materialsValue = 0;
+      let materialsWithoutCost = 0;
+      (materialsResult.data || []).forEach(material => {
+        const stock = Math.max(0, Number(material.stock_quantity || 0));
+        if (stock <= 0) return;
+        const packageQuantity = Number(material.package_quantity || 0);
+        const packagePrice = Number(material.package_price || 0);
+        if (packageQuantity > 0 && packagePrice > 0) {
+          materialsValue += stock * (packagePrice / packageQuantity);
+        } else {
+          materialsWithoutCost += 1;
+        }
       });
 
-      setLoading(false);
-    })();
+      setInvestment({
+        products: productValue,
+        materials: materialsValue,
+        total: productValue + materialsValue,
+        materialsWithoutCost
+      });
+    }
+
+    if (countResults.some(result => result.error)) {
+      console.warn('Algumas contagens do Dashboard não puderam ser carregadas.', countResults);
+    }
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    loadStats();
+
+    const channel = supabase
+      .channel('dashboard-stock-investment')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'product_variants' }, loadStats)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'raw_materials' }, loadStats)
+      .subscribe();
+
+    const refreshOnFocus = () => {
+      if (document.visibilityState === 'visible') loadStats();
+    };
+    window.addEventListener('focus', refreshOnFocus);
+    document.addEventListener('visibilitychange', refreshOnFocus);
 
     return () => {
-      live = false;
+      supabase.removeChannel(channel);
+      window.removeEventListener('focus', refreshOnFocus);
+      document.removeEventListener('visibilitychange', refreshOnFocus);
     };
   }, []);
+
+  const money = value => Number(value || 0).toLocaleString('pt-BR', {
+    style: 'currency', currency: 'BRL'
+  });
 
   const cards = [
     { label: 'Produtos cadastrados', value: stats.products, icon: Package, tint: 'purple', action: 'products' },
@@ -494,9 +559,67 @@ function Dashboard({ setPage }) {
           <h1>Visão geral</h1>
           <p>Acompanhe a operação da B&L Studio.</p>
         </div>
-        <div className="date-chip">
-          <Activity size={16} /> Dados do seu banco
+        <button className="date-chip dashboard-refresh" onClick={loadStats} disabled={loading}>
+          <RefreshCw size={16} className={loading ? 'spin' : ''} />
+          {loading ? 'Atualizando dados...' : 'Atualizar dados'}
+        </button>
+      </div>
+
+      <div className="investment-section">
+        <div className="investment-heading">
+          <div>
+            <div className="eyebrow">PATRIMÔNIO EM ESTOQUE</div>
+            <h2>Quanto a B&L tem investido?</h2>
+            <p>Valores calculados pelo custo cadastrado, não pelo preço de venda.</p>
+          </div>
+          <div className="investment-live"><span className="status-dot" /> Atualização automática</div>
         </div>
+
+        <div className="investment-grid">
+          <button className="investment-card" onClick={() => setPage('stock')}>
+            <div className="investment-card-top">
+              <span className="investment-icon purple"><Package size={19} /></span>
+              <span className="investment-link">Ver estoque ↗</span>
+            </div>
+            <span className="investment-label">Produtos prontos</span>
+            <strong>{loading ? 'Calculando…' : money(investment.products)}</strong>
+            <small>Quantidade disponível × custo unitário</small>
+          </button>
+
+          <button className="investment-card" onClick={() => setPage('materials')}>
+            <div className="investment-card-top">
+              <span className="investment-icon blue"><Boxes size={19} /></span>
+              <span className="investment-link">Ver materiais ↗</span>
+            </div>
+            <span className="investment-label">Matérias-primas</span>
+            <strong>{loading ? 'Calculando…' : money(investment.materials)}</strong>
+            <small>Saldo disponível × custo por unidade</small>
+          </button>
+
+          <div className="investment-card investment-total">
+            <div className="investment-card-top">
+              <span className="investment-icon total"><CircleDollarSign size={19} /></span>
+              <span className="investment-link">Total em estoque</span>
+            </div>
+            <span className="investment-label">Investimento total</span>
+            <strong>{loading ? 'Calculando…' : money(investment.total)}</strong>
+            <small>Produtos prontos + matérias-primas</small>
+          </div>
+        </div>
+
+        {investmentError ? (
+          <div className="investment-note warning"><AlertTriangle size={15} /> Não foi possível atualizar os valores: {investmentError}</div>
+        ) : investment.materialsWithoutCost > 0 ? (
+          <div className="investment-note warning">
+            <AlertTriangle size={15} />
+            {investment.materialsWithoutCost} matéria(s)-prima(s) com saldo positivo estão sem custo de compra completo. O total pode ficar abaixo do investimento real; complete preço e quantidade da embalagem no cadastro.
+          </div>
+        ) : (
+          <div className="investment-note">
+            <Check size={15} />
+            O cálculo considera somente quantidades positivas em estoque e evita contar saldo negativo como patrimônio.
+          </div>
+        )}
       </div>
 
       <div className="stats-grid">
@@ -571,13 +694,11 @@ function Dashboard({ setPage }) {
 
       <div className="footnote">
         <AlertTriangle size={15} />
-        Os números mostram contagens das tabelas. Relatórios financeiros e indicadores detalhados
-        serão ativados após a integração de cada módulo.
+        Os valores de investimento usam os custos cadastrados nos produtos e matérias-primas. Estoque sem custo informado pode não entrar no total.
       </div>
     </>
   );
 }
-
 function Attributes({ notify }) {
   const [attributes, setAttributes] = useState([]);
   const [loading, setLoading] = useState(true);
