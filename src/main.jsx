@@ -486,7 +486,7 @@ function Dashboard({ setPage }) {
     } else {
       const productValue = (variantsResult.data || []).reduce((sum, variant) => {
         const stock = Math.max(0, Number(variant.stock_quantity || 0));
-        const unitCost = Math.max(0, Number(variant.itp_unit_cost ?? variant.unit_cost ?? 0));
+        const unitCost = Math.max(0, Number(variant.itp_unit_cost || variant.unit_cost || 0));
         return sum + stock * unitCost;
       }, 0);
 
