@@ -138,7 +138,7 @@ export default function Consignment({ notify = () => {} }) {
           .eq('customer_type', 'business')
           .order('name', { ascending: true }),
         supabase.from('product_variants')
-          .select('id, sku, barcode, size, finish, style, stock_quantity, wholesale_price, unit_cost, itp_unit_cost, products!inner(id, name, code)')
+          .select('id, sku, barcode, size, finish, style, stock_quantity, wholesale_price, unit_cost, itp_unit_cost, products!inner(id, name, code, stock_control_enabled)')
           .order('sku', { ascending: true }),
         supabase.from('consignment_shipments')
           .select('id, customer_id, shipment_number, status, shipment_date, notes, stock_posted_at, created_at')
@@ -186,7 +186,7 @@ export default function Consignment({ notify = () => {} }) {
       if (paymentResult.error) throw paymentResult.error;
 
       setPartners(partnerRows);
-      setVariants(variantResult.data || []);
+      setVariants((variantResult.data || []).filter(variant => variant.products?.stock_control_enabled !== false));
       setShipments(shipmentRows);
       setItems(itemRows);
       setSales(saleRows);
