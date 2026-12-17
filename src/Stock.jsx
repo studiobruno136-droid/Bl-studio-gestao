@@ -63,7 +63,7 @@ export default function Stock({ notify = () => {} }) {
         .select('id, user_id, product_id, sku, barcode, size, finish, style, stock_quantity, minimum_stock, unit_cost, retail_price, wholesale_price')
         .order('created_at', { ascending: false }),
       supabase.from('products')
-        .select('id, name, code'),
+        .select('id, name, code, stock_control_enabled'),
       supabase.from('stock_movements')
         .select('id, user_id, variant_id, movement_type, quantity, description, created_at')
         .order('created_at', { ascending: false })
@@ -119,6 +119,7 @@ export default function Stock({ notify = () => {} }) {
 
     return variants.filter(variant => {
       const product = productById[variant.product_id];
+      if (product?.stock_control_enabled === false) return false;
       const text = [
         product?.name,
         product?.code,
@@ -144,17 +145,18 @@ export default function Stock({ notify = () => {} }) {
     });
   }, [variants, productById, search, filter]);
 
-  const totalUnits = variants.reduce(
+  const stockVariants = variants.filter(item => productById[item.product_id]?.stock_control_enabled !== false);
+  const totalUnits = stockVariants.reduce(
     (total, item) => total + Number(item.stock_quantity || 0), 0
   );
-  const negativeCount = variants.filter(item =>
+  const negativeCount = stockVariants.filter(item =>
     Number(item.stock_quantity || 0) < 0
   ).length;
-  const lowCount = variants.filter(item =>
+  const lowCount = stockVariants.filter(item =>
     Number(item.stock_quantity || 0) > 0 &&
     Number(item.stock_quantity || 0) <= Number(item.minimum_stock || 0)
   ).length;
-  const zeroCount = variants.filter(item =>
+  const zeroCount = stockVariants.filter(item =>
     Number(item.stock_quantity || 0) === 0
   ).length;
 
@@ -241,7 +243,7 @@ export default function Stock({ notify = () => {} }) {
     </div>
 
     <div className="mini-stats">
-      <div><span>Variações cadastradas</span><b>{variants.length}</b></div>
+      <div><span>Variações com controle de estoque</span><b>{stockVariants.length}</b></div>
       <div><span>Unidades em estoque</span><b>{quantity(totalUnits)}</b></div>
       <div>
         <span>Estoque negativo</span>
