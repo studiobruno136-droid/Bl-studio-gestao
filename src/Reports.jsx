@@ -103,7 +103,7 @@ export default function Reports({ notify = () => {} }) {
       supabase.from('sale_payments').select('id,sale_id,payment_method,amount,payment_date,created_at,fee_amount,net_amount'),
       supabase.from('production_orders').select('id,order_number,status,created_at,confirmation_date,due_date,destination'),
       supabase.from('production_items').select('id,production_order_id,variant_id,quantity_requested,quantity_produced'),
-      supabase.from('product_variants').select('id,product_id,stock_quantity,minimum_stock,sku'),
+      supabase.from('product_variants').select('id,product_id,stock_quantity,minimum_stock,sku,products!inner(stock_control_enabled)'),
       supabase.from('products').select('id,name,code'),
       supabase.from('stock_movements').select('id,variant_id,movement_type,quantity,created_at'),
       supabase.from('financial_entries').select('id,entry_type,description,amount,status,entry_date,payment_date'),
@@ -151,10 +151,11 @@ export default function Reports({ notify = () => {} }) {
     const expenses = purchasePaid + manualExpense;
     const produced = periodProductionItems.reduce((sum, item) => sum + Number(item.quantity_produced || 0), 0);
     const requested = periodProductionItems.reduce((sum, item) => sum + Number(item.quantity_requested || 0), 0);
-    const currentUnits = data.variants.reduce((sum, item) => sum + Number(item.stock_quantity || 0), 0);
-    const negative = data.variants.filter(item => Number(item.stock_quantity || 0) < 0).length;
-    const zero = data.variants.filter(item => Number(item.stock_quantity || 0) === 0).length;
-    const low = data.variants.filter(item => Number(item.stock_quantity || 0) > 0 && Number(item.stock_quantity || 0) <= Number(item.minimum_stock || 0)).length;
+    const trackedVariants = data.variants.filter(item => item.products?.stock_control_enabled !== false);
+    const currentUnits = trackedVariants.reduce((sum, item) => sum + Number(item.stock_quantity || 0), 0);
+    const negative = trackedVariants.filter(item => Number(item.stock_quantity || 0) < 0).length;
+    const zero = trackedVariants.filter(item => Number(item.stock_quantity || 0) === 0).length;
+    const low = trackedVariants.filter(item => Number(item.stock_quantity || 0) > 0 && Number(item.stock_quantity || 0) <= Number(item.minimum_stock || 0)).length;
     return {
       grossSales, saleReceived, feeTotal, netPayments, purchasePaid, consignmentReceived,
       manualIncome, manualExpense, income, expenses, result: income - expenses - feeTotal,
