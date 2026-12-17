@@ -465,7 +465,7 @@ function Dashboard({ setPage }) {
       supabase.from('raw_materials').select('*', { count: 'exact', head: true }),
       supabase.from('production_orders').select('*', { count: 'exact', head: true }),
       supabase.from('sales').select('*', { count: 'exact', head: true }),
-      supabase.from('product_variants').select('stock_quantity, unit_cost, itp_unit_cost'),
+      supabase.from('product_variants').select('stock_quantity, unit_cost, itp_unit_cost, products!inner(stock_control_enabled)'),
       supabase.from('raw_materials').select('stock_quantity, package_quantity, package_price')
     ]);
 
@@ -484,7 +484,7 @@ function Dashboard({ setPage }) {
       );
       setInvestment({ products: 0, materials: 0, total: 0, materialsWithoutCost: 0 });
     } else {
-      const productValue = (variantsResult.data || []).reduce((sum, variant) => {
+      const productValue = (variantsResult.data || []).filter(variant => variant.products?.stock_control_enabled !== false).reduce((sum, variant) => {
         const stock = Math.max(0, Number(variant.stock_quantity || 0));
         const unitCost = Math.max(0, Number(variant.itp_unit_cost || variant.unit_cost || 0));
         return sum + stock * unitCost;
