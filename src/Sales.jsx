@@ -401,7 +401,8 @@ export default function Sales() {
           products!inner (
             id,
             name,
-            code
+            code,
+            stock_control_enabled
           )
         `)
         .order('sku', { ascending: true });
@@ -924,7 +925,7 @@ export default function Sales() {
       .select(`
         id, sku, barcode, size, finish, style,
         stock_quantity, retail_price, wholesale_price, unit_cost, itp_unit_cost,
-        products!inner (id, name, code)
+        products!inner (id, name, code, stock_control_enabled)
       `)
       .order('sku', { ascending: true });
     if (!error && data) setProducts(data);
@@ -1759,7 +1760,7 @@ export default function Sales() {
             ? stockById.get(item.id)
             : null
         }))
-        .filter(item => item.newStock !== null && item.newStock < 0);
+        .filter(item => item.newStock !== null && item.newStock < 0 && cart.find(cartItem => cartItem.id === item.id)?.products?.stock_control_enabled !== false);
 
       setLastSale({
         number: sale.sale_number,
@@ -1787,7 +1788,7 @@ export default function Sales() {
         .select(`
           id, sku, barcode, size, finish, style,
           stock_quantity, retail_price, wholesale_price, unit_cost, itp_unit_cost,
-          products!inner (id, name, code)
+          products!inner (id, name, code, stock_control_enabled)
         `)
         .order('sku', { ascending: true });
 
@@ -2796,7 +2797,7 @@ export default function Sales() {
                               <strong>{product.products?.name || 'Produto'}</strong>
                               <span className="sales-pdv-product-variation">Acabamento: {product.finish || 'Não informado'}{product.size ? ` · ${product.size}` : ''}{product.style ? ` · ${product.style}` : ''}</span>
                               <span>Código: {product.sku || 'Não informado'}</span>
-                              <small>Estoque: {Number(product.stock_quantity || 0)}</small>
+                              <small>{product.products?.stock_control_enabled === false ? 'Produção sob encomenda' : `Estoque: ${Number(product.stock_quantity || 0)}`}</small>
                             </button>
                             <button
                               type="button"
