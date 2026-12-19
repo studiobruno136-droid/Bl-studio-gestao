@@ -36,7 +36,8 @@ test.describe('Compras — operações em ambiente isolado',()=>{
     await page.getByLabel('Fornecedor').selectOption('supplier-1');
     await page.locator('.modal-form select').nth(2).selectOption('material-1');
     await page.getByLabel('Quantidade').fill('3');
-    await page.getByLabel('Custo unitário (R$)').fill('12');
+    await page.getByLabel('Valor total da embalagem (R$)').fill('36');
+    await expect(page.getByText(/Custo calculado:.*R\$ 12,00 por unit/)).toBeVisible();
     await page.getByLabel('Frete (R$)').fill('5');
     await page.getByLabel('Desconto (R$)').fill('2');
     await expect(page.getByText('R$ 39,00').last()).toBeVisible();
