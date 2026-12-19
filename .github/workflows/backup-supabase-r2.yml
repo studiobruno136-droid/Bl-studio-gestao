@@ -55,7 +55,7 @@ jobs:
             if [[ -z "${!name:-}" ]]; then missing+=("$name"); fi
           done
           if (( ${#missing[@]} > 0 )); then
-            printf 'Segredos ausentes no GitHub Actions: %s\\n' "${missing[*]}"
+            printf 'Segredos ausentes no GitHub Actions: %s\n' "${missing[*]}"
             exit 1
           fi
           if [[ ! "$R2_BUCKET" =~ ^[a-z0-9-]+$ ]]; then
@@ -79,7 +79,7 @@ jobs:
           test -s backup/roles.sql
           test -s backup/schema.sql
           test -s backup/data.sql
-          printf '%s\\n' "$(date -u +'%Y-%m-%dT%H:%M:%SZ')" > backup/backup-created-at.txt
+          printf '%s\n' "$(date -u +'%Y-%m-%dT%H:%M:%SZ')" > backup/backup-created-at.txt
           tar -czf "database-backup.tar.gz" -C backup .
           sha256sum database-backup.tar.gz > database-backup.tar.gz.sha256
 
