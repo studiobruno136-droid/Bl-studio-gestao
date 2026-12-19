@@ -113,21 +113,6 @@ function App() {
     setAuthBusy(false);
   };
 
-  const signUp = async () => {
-    if (!email || !password) {
-      setAuthError('Informe e-mail e senha.');
-      return;
-    }
-
-    setAuthBusy(true);
-    setAuthError('');
-
-    const { error } = await supabase.auth.signUp({ email, password });
-
-    setAuthError(error ? error.message : 'Cadastro solicitado. Confira seu e-mail para confirmar a conta.');
-    setAuthBusy(false);
-  };
-
   const signOut = async () => {
     await supabase.auth.signOut();
     setPage('dashboard');
@@ -159,7 +144,6 @@ function App() {
         password={password}
         setPassword={setPassword}
         signIn={signIn}
-        signUp={signUp}
         busy={authBusy}
         error={authError}
       />
@@ -373,7 +357,7 @@ function SetupScreen() {
   );
 }
 
-function LoginScreen({ email, setEmail, password, setPassword, signIn, signUp, busy, error }) {
+function LoginScreen({ email, setEmail, password, setPassword, signIn, busy, error }) {
   return (
     <div className="login-layout">
       <div className="login-art">
@@ -425,10 +409,6 @@ function LoginScreen({ email, setEmail, password, setPassword, signIn, signUp, b
 
           <button className="primary-button full" disabled={busy}>
             {busy ? 'Aguarde...' : 'Entrar na minha loja'}
-          </button>
-
-          <button type="button" className="text-button" onClick={signUp} disabled={busy}>
-            Ainda não tenho acesso · Criar conta
           </button>
 
           <div className="secure-note">
