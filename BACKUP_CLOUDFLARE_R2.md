@@ -48,7 +48,7 @@ Depois de cadastrar os nove secrets:
 
 1. Abra a aba **Actions** do GitHub.
 2. Selecione **Backup Supabase para Cloudflare R2**.
-3. Clique em **Run workflow** e execute na branch `main).
+3. Clique em **Run workflow** e execute na branch `main`.
 4. Aguarde todas as etapas ficarem verdes.
 5. No painel R2, confira os objetos em:
    - `database/AAAA/MM/DD/` — dumps comprimidos do banco e checksum SHA-256.
