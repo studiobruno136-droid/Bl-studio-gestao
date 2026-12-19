@@ -203,8 +203,11 @@ export default function Purchases({ notify }) {
     setNewItems(old => old.filter((_, i) => i !== index));
   };
 
-  const lineTotal = item =>
-    Number(item.quantity || 0) * Number(item.unit_cost || 0);
+  // Em matérias-primas, o campo do formulário representa o valor total pago pela embalagem.
+  // Em produtos para revenda, continua representando o custo unitário.
+  const lineTotal = item => item.item_type === 'raw_material'
+    ? Number(item.unit_cost || 0)
+    : Number(item.quantity || 0) * Number(item.unit_cost || 0);
 
   const subtotal = newItems.reduce((sum, item) => sum + lineTotal(item), 0);
   const total = Math.max(
@@ -283,7 +286,11 @@ export default function Purchases({ notify }) {
           ? material?.name || null
           : variant ? `${productName(variant)} · ${variant.sku}` : null,
         quantity: Number(item.quantity),
-        unit_cost: Number(item.unit_cost)
+        // purchase_items.unit_cost sempre guarda o custo por unidade de estoque.
+        // Para matéria-prima, converte o valor total da embalagem pela quantidade recebida.
+        unit_cost: item.item_type === 'raw_material'
+          ? Number(item.unit_cost) / Number(item.quantity)
+          : Number(item.unit_cost)
       };
     });
 
@@ -598,8 +605,13 @@ export default function Purchases({ notify }) {
               <label>Quantidade
                 <input type="number" min="0.001" step="0.001" required value={item.quantity} onChange={e => setNewItem(index, 'quantity', e.target.value)}/>
               </label>
-              <label>Custo unitário (R$)
-                <input type="number" min="0" step="0.000001" required value={item.unit_cost} onChange={e => setNewItem(index, 'unit_cost', e.target.value)}/>
+              <label>{item.item_type === 'raw_material' ? 'Valor total da embalagem (R$)' : 'Custo unitário (R$)'}
+                <input type="number" min="0" step={item.item_type === 'raw_material' ? '0.01' : '0.000001'} required value={item.unit_cost} onChange={e => setNewItem(index, 'unit_cost', e.target.value)}/>
+                {item.item_type === 'raw_material' && Number(item.quantity) > 0 && (
+                  <small style={{display:'block',marginTop:5,color:'#c7b5da'}}>
+                    Custo calculado: {Number(Number(item.unit_cost || 0) / Number(item.quantity)).toLocaleString('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:2,maximumFractionDigits:6})} por {materials.find(m => m.id === item.raw_material_id)?.unit || 'unidade'}
+                  </small>
+                )}
               </label>
             </div>
             <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginTop:10}}>
@@ -616,7 +628,7 @@ export default function Purchases({ notify }) {
             <div style={{display:'flex',justifyContent:'space-between'}}><span>Subtotal</span><b>{money(subtotal)}</b></div>
             <div style={{display:'flex',justifyContent:'space-between',marginTop:5}}><span>Frete e desconto</span><b>{money(Number(form.freight || 0) - Number(form.discount || 0))}</b></div>
             <div style={{display:'flex',justifyContent:'space-between',marginTop:9,fontSize:13,color:'#fff'}}><b>Total da compra</b><b>{money(total)}</b></div>
-            <p style={{marginBottom:0}}>O estoque não será alterado ao cadastrar a compra. As entradas acontecerão quando você registrar os recebimentos.</p>
+            <p style={{marginBottom:0}}>Para matérias-primas, informe a quantidade na unidade cadastrada (unidade, folha, ml, cm etc.) e o valor total pago pela embalagem. O sistema divide automaticamente e atualiza o custo médio por unidade quando o recebimento é registrado. O estoque só aumenta no recebimento.</p>
           </div>
 
           <div className="modal-actions">
