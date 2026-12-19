@@ -78,5 +78,13 @@ export const supabase = {
       })
     }
   },
-  from: makeQuery
+  from: makeQuery,
+  channel() {
+    const channel = {
+      on() { return channel; },
+      subscribe() { return channel; }
+    };
+    return channel;
+  },
+  removeChannel() { return Promise.resolve('ok'); }
 };
