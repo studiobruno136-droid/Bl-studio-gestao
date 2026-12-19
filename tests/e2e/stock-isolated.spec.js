@@ -11,7 +11,7 @@ test.describe('Estoque — operações em ambiente isolado', () => {
     await expect(page.getByText('Quadro Levi').first()).toBeVisible();
     await expect(page.getByText('Quadro Naruto')).toBeVisible();
     await expect(page.getByText('Quadro One Piece')).toBeVisible();
-    await expect(page.locator('.mini-stats').getByText('Variações cadastradas').locator('..').locator('b')).toHaveText('4');
+    await expect(page.locator('.mini-stats').getByText('Variações com controle de estoque').locator('..').locator('b')).toHaveText('4');
     await expect(page.locator('.mini-stats').getByText('Unidades em estoque').locator('..').locator('b')).toHaveText('12');
     await expect(page.locator('.mini-stats').getByText('Estoque negativo').locator('..').locator('b')).toHaveText('1');
     await expect(page.locator('.mini-stats').getByText('Estoque baixo').locator('..').locator('b')).toHaveText('1');
