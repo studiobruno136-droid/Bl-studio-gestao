@@ -243,13 +243,13 @@ jobs:
           CREATE SCHEMA IF NOT EXISTS auth;
           -- Estrutura da migration oficial 20250731150234 do Supabase Auth.
           -- Necessária porque a imagem temporária pode não trazer OAuth Clients.
-          DO $
+          DO $restore$
           BEGIN
             CREATE TYPE auth.oauth_registration_type AS ENUM ('dynamic', 'manual');
           EXCEPTION
             WHEN duplicate_object THEN NULL;
           END
-          $;
+          $restore$;
           CREATE TABLE IF NOT EXISTS auth.oauth_clients (
             id uuid NOT NULL,
             client_id text NOT NULL,
