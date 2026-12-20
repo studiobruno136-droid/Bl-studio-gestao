@@ -60,7 +60,7 @@ export default function Orders({notify=()=>{}}) {
   const load=useCallback(async()=>{
     setLoading(true);
     const {data,error}=await supabase.from('store_orders')
-      .select('id,order_nsu,status,customer_name,customer_email,customer_phone,shipping_postal_code,shipping_street,shipping_number,shipping_complement,shipping_neighborhood,shipping_city,shipping_state,items_subtotal,shipping_amount,total_amount,shipping_service_name,shipping_quote_snapshot,payment_verified_at,expires_at,stock_reserved_at,stock_released_at,created_at,store_order_items(id,product_name_snapshot,variant_description_snapshot,quantity,unit_price,line_total)')
+      .select('id,order_nsu,status,customer_name,customer_email,customer_phone,shipping_postal_code,shipping_street,shipping_number,shipping_complement,shipping_neighborhood,shipping_city,shipping_state,items_subtotal,shipping_amount,total_amount,shipping_service_name,shipping_quote_snapshot,payment_verified_at,payment_settled_at,payment_refund_reported_at,payment_review_status,payment_risk_note,expires_at,stock_reserved_at,stock_released_at,created_at,store_order_items(id,product_name_snapshot,variant_description_snapshot,quantity,unit_price,line_total),store_order_payment_events(id,event_type,verification_status,transaction_nsu,received_at,verified_at)')
       .order('created_at',{ascending:false}).limit(100);
     if(error) { notify('Erro ao carregar pedidos do site: '+error.message); setOrders([]); }
     else setOrders(data||[]);
@@ -139,6 +139,7 @@ export default function Orders({notify=()=>{}}) {
       <div><span>Pagamentos confirmados</span><b>{paid}</b></div>
       <div><span>Aguardando pagamento</span><b>{pending}</b></div>
       <div><span>Postagem próxima</span><b>{dueSoon}</b></div>
+      <div><span>Pagamentos em revisão</span><b style={{color:orders.some(o=>o.payment_review_status==='review_required')?'#ff9b9b':undefined}}>{orders.filter(o=>o.payment_review_status==='review_required').length}</b></div>
     </div>
     <div className="panel table-panel">
       <div className="table-toolbar" style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap'}}>
@@ -154,6 +155,7 @@ export default function Orders({notify=()=>{}}) {
             <div style={{display:'flex',justifyContent:'space-between',gap:12,flexWrap:'wrap'}}>
               <div><b>Pedido {String(o.order_nsu||'').slice(0,8).toUpperCase()}</b><div style={{fontSize:12,color:'#b5a5c8',marginTop:4}}>Recebido: {fmtTime(o.created_at)}</div></div>
               <span className={o.status==='paid'?'status-pill ok':o.status==='pending_payment'?'status-pill low':'status-pill'}>{o.status==='paid'?<CheckCircle2 size={13}/>:<Clock3 size={13}/>} {statusText(o.status)}</span>
+              {o.payment_review_status==='review_required'&&<span className="status-pill" style={{background:'#4a2028',color:'#ffb3b3',border:'1px solid #8d3c49'}}>Revisão financeira necessária</span>}
             </div>
             <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(145px,1fr))',gap:12,marginTop:14}}>
               <div><small style={{color:'#b5a5c8'}}>Cliente</small><div><b>{o.customer_name}</b></div><small>{o.customer_phone}</small></div>
@@ -169,6 +171,21 @@ export default function Orders({notify=()=>{}}) {
             <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginTop:13,gap:8}}><span style={{fontSize:12,color:'#b5a5c8'}}>{o.store_order_items?.length||0} item(ns)</span><button className="secondary-button" onClick={()=>setExpanded(open?'':o.id)}>{open?'Ocultar detalhes':'Ver detalhes'}</button></div>
             {open&&<div style={{borderTop:'1px solid #352747',marginTop:12,paddingTop:12}}>
               <b>Produtos do pedido</b>
+              <div style={{margin:'12px 0',padding:12,borderRadius:10,border:'1px solid '+(o.payment_review_status==='review_required'?'#8d3c49':'#49365f'),background:o.payment_review_status==='review_required'?'#2a151b':'#1a1424'}}>
+                <b style={{display:'block',marginBottom:6}}>Conferência financeira</b>
+                <div style={{fontSize:13,color:'#d8c9e8'}}>Pagamento aprovado: {o.payment_verified_at?fmtTime(o.payment_verified_at):'Ainda não confirmado'}</div>
+                <div style={{fontSize:13,color:'#d8c9e8'}}>Liquidação informada: {o.payment_settled_at?fmtTime(o.payment_settled_at):'Ainda não informada'}</div>
+                <div style={{fontSize:13,color:'#d8c9e8'}}>Estorno reportado: {o.payment_refund_reported_at?fmtTime(o.payment_refund_reported_at):'Nenhum registro'}</div>
+                {o.payment_risk_note&&<p style={{fontSize:13,color:'#ffb3b3',fontWeight:600,margin:'8px 0 0'}}>{o.payment_risk_note}</p>}
+                <small style={{display:'block',marginTop:7,color:'#b5a5c8'}}>Notificações de estorno/cancelamento não alteram o pedido nem devolvem estoque automaticamente. Confira diretamente no painel InfinitePay.</small>
+                {(o.store_order_payment_events||[]).length>0&&<div style={{marginTop:10,borderTop:'1px solid #49365f',paddingTop:8}}>
+                  <b style={{fontSize:12}}>Histórico de notificações</b>
+                  {[...(o.store_order_payment_events||[])].sort((a,b)=>new Date(b.received_at)-new Date(a.received_at)).map(ev=><div key={ev.id} style={{fontSize:12,color:'#cdbce0',padding:'5px 0',borderBottom:'1px solid #352747'}}>
+                    <b>{({created:'Checkout criado',paid:'Pagamento aprovado',settled:'Pagamento liquidado',canceled:'Cancelamento reportado',refunded:'Estorno reportado',payment_failed:'Falha reportada'})[ev.event_type]||ev.event_type}</b> · {({verified:'Verificado na InfinitePay',unverified_report:'Aviso não verificado',not_paid:'Pagamento não confirmado',duplicate_payment:'Transação diferente/possível duplicidade',mismatch:'Divergência de dados',verification_error:'Falha na verificação'})[ev.verification_status]||ev.verification_status}
+                    <div>{fmtTime(ev.received_at)}{ev.transaction_nsu?' · Transação '+ev.transaction_nsu:''}</div>
+                  </div>)}
+                </div>}
+              </div>
               {(o.store_order_items||[]).map(i=><div key={i.id} style={{display:'flex',justifyContent:'space-between',gap:12,padding:'9px 0',borderBottom:'1px solid #241a32',fontSize:13}}><div><b>{i.product_name_snapshot}</b><div style={{color:'#b5a5c8'}}>{i.variant_description_snapshot||'—'} · Qtd. {i.quantity}</div></div><b>{money(i.line_total)}</b></div>)}
               <p style={{fontSize:13,color:'#d8c9e8'}}><b>Endereço:</b> {o.shipping_street}, {o.shipping_number}{o.shipping_complement?' · '+o.shipping_complement:''}, {o.shipping_neighborhood}, {o.shipping_city}/{o.shipping_state}</p>
               <p style={{fontSize:13,color:'#d8c9e8'}}><b>E-mail:</b> {o.customer_email||'—'}</p>
