@@ -149,7 +149,7 @@ jobs:
           RESTORE_DB_PASSWORD="$(cat "$RUNNER_TEMP/restore-db-password")"
           # Estrutura compatível com a migration oficial do Supabase Auth.
           # Criada somente no PostgreSQL descartável usado pelo teste.
-          docker exec --env PGPASSWORD="$RESTORE_DB_PASSWORD" r2-restore-test \
+          if ! docker exec --env PGPASSWORD="$RESTORE_DB_PASSWORD" r2-restore-test \
             psql --username supabase_admin --dbname postgres --set ON_ERROR_STOP=1 <<'SQL'
           CREATE TABLE IF NOT EXISTS auth.custom_oauth_providers (
             id uuid NOT NULL DEFAULT gen_random_uuid(),
@@ -177,6 +177,12 @@ jobs:
           CREATE INDEX IF NOT EXISTS custom_oauth_providers_enabled_idx ON auth.custom_oauth_providers (enabled);
           CREATE INDEX IF NOT EXISTS custom_oauth_providers_created_at_idx ON auth.custom_oauth_providers (created_at);
           SQL
+          then
+            echo "Falha ao preparar custom_oauth_providers; diagnóstico do container PostgreSQL:"
+            docker inspect r2-restore-test --format 'Status={{.State.Status}} ExitCode={{.State.ExitCode}} OOMKilled={{.State.OOMKilled}} Error={{.State.Error}} FinishedAt={{.State.FinishedAt}}' || true
+            docker logs --tail 200 r2-restore-test || true
+            exit 1
+          fi
       - name: Restaurar roles, schema e dados no banco temporário
         shell: bash
         run: |
