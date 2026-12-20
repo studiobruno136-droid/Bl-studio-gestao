@@ -149,7 +149,7 @@ jobs:
           RESTORE_DB_PASSWORD="$(cat "$RUNNER_TEMP/restore-db-password")"
           # Estrutura compatível com a migration oficial do Supabase Auth.
           # Criada somente no PostgreSQL descartável usado pelo teste.
-          if ! docker exec --env PGPASSWORD="$RESTORE_DB_PASSWORD" r2-restore-test \
+          if ! docker exec -i --env PGPASSWORD="$RESTORE_DB_PASSWORD" r2-restore-test \
             psql --username supabase_admin --dbname postgres --set ON_ERROR_STOP=1 <<'SQL'
           CREATE TABLE IF NOT EXISTS auth.custom_oauth_providers (
             id uuid NOT NULL DEFAULT gen_random_uuid(),
@@ -200,7 +200,7 @@ jobs:
               --file /tmp/restore/roles.sql \
               --file /tmp/restore/schema.sql
 
-          docker exec --env PGPASSWORD="$RESTORE_DB_PASSWORD" r2-restore-test \
+          docker exec -i --env PGPASSWORD="$RESTORE_DB_PASSWORD" r2-restore-test \
             psql --username supabase_admin --dbname postgres --set ON_ERROR_STOP=1 <<'SQL'
           CREATE SCHEMA IF NOT EXISTS auth;
           CREATE TABLE IF NOT EXISTS auth.custom_oauth_providers (
