@@ -323,7 +323,7 @@ jobs:
           -- Criados apenas no PostgreSQL descartável do teste de restauração.
           DO $restore$
           BEGIN
-            CREATE TYPE auth.factor_type AS ENUM ('totp', 'webauthn');
+            CREATE TYPE auth.factor_type AS ENUM ('totp', 'webauthn', 'phone');
           EXCEPTION WHEN duplicate_object THEN NULL;
           END
           $restore$;
@@ -342,6 +342,8 @@ jobs:
             created_at timestamptz NOT NULL,
             updated_at timestamptz NOT NULL,
             secret text,
+            phone text UNIQUE DEFAULT NULL,
+            last_challenged_at timestamptz UNIQUE DEFAULT NULL,
             CONSTRAINT mfa_factors_pkey PRIMARY KEY (id),
             CONSTRAINT mfa_factors_user_id_fkey
               FOREIGN KEY (user_id) REFERENCES auth.users (id) ON DELETE CASCADE
@@ -349,12 +351,15 @@ jobs:
           CREATE UNIQUE INDEX IF NOT EXISTS mfa_factors_user_friendly_name_unique
             ON auth.mfa_factors (friendly_name, user_id)
             WHERE trim(friendly_name) <> '';
+          CREATE UNIQUE INDEX IF NOT EXISTS unique_verified_phone_factor
+            ON auth.mfa_factors (user_id, phone);
           CREATE TABLE IF NOT EXISTS auth.mfa_challenges (
             id uuid NOT NULL,
             factor_id uuid NOT NULL,
             created_at timestamptz NOT NULL,
             verified_at timestamptz,
             ip_address inet NOT NULL,
+            otp_code text,
             CONSTRAINT mfa_challenges_pkey PRIMARY KEY (id),
             CONSTRAINT mfa_challenges_auth_factor_id_fkey
               FOREIGN KEY (factor_id) REFERENCES auth.mfa_factors (id) ON DELETE CASCADE
