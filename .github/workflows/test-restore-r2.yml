@@ -241,6 +241,9 @@ jobs:
           docker exec -i --env PGPASSWORD="$RESTORE_DB_PASSWORD" r2-restore-test \
             psql --username supabase_admin --dbname postgres --set ON_ERROR_STOP=1 <<'SQL'
           CREATE SCHEMA IF NOT EXISTS auth;
+          -- Compatibilidade com a versão de Auth usada no backup; somente no banco temporário.
+          ALTER TABLE IF EXISTS auth.users
+            ADD COLUMN IF NOT EXISTS email_confirmed_at timestamptz;
           CREATE TABLE IF NOT EXISTS auth.flow_state (
             id uuid PRIMARY KEY,
             user_id uuid,
