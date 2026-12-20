@@ -582,7 +582,7 @@ jobs:
           from collections import defaultdict
 
           path = "restore/extracted/data.sql"
-          pattern = re.compile(r'^COPY\\s+(?:(?:"?([A-Za-z_][\\w$]*)"?)\\.)?"?([A-Za-z_][\\w$]*)"?\\s*\\((.*?)\\)\\s+FROM\\s+stdin;', re.I)
+          pattern = re.compile(r'^COPY\s+(?:(?:"?([A-Za-z_][\w$]*)"?)\.)?"?([A-Za-z_][\w$]*)"?\s*\((.*?)\)\s+FROM\s+stdin;', re.I)
           tables = defaultdict(set)
           with open(path, encoding="utf-8", errors="replace") as f:
               for line in f:
@@ -591,7 +591,7 @@ jobs:
                       continue
                   schema, table, raw_cols = m.groups()
                   schema = schema or "public"
-                  cols = re.findall(r'"([^"]+)"|([A-Za-z_][\\w$]*)', raw_cols)
+                  cols = re.findall(r'"([^"]+)"|([A-Za-z_][\w$]*)', raw_cols)
                   tables[(schema, table)].update(a or b for a, b in cols)
 
           env = os.environ.copy()
