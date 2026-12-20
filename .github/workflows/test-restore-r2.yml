@@ -648,6 +648,17 @@ jobs:
             token_hash text NOT NULL UNIQUE, prefix text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
             expires_at timestamptz, revoked_at timestamptz, last_used_at timestamptz
           );
+          -- A imagem PostgreSQL pode não trazer sequer as tabelas-base do Storage.
+          -- Recriar o núcleo mínimo da migration oficial 0002 antes de aplicar colunas posteriores.
+          CREATE TABLE IF NOT EXISTS storage.buckets (
+            id text PRIMARY KEY, name text NOT NULL, owner uuid,
+            created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
+          );
+          CREATE TABLE IF NOT EXISTS storage.objects (
+            id uuid PRIMARY KEY DEFAULT gen_random_uuid(), bucket_id text REFERENCES storage.buckets(id),
+            name text, owner uuid, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now(),
+            last_accessed_at timestamptz DEFAULT now(), metadata jsonb
+          );
           ALTER TABLE storage.buckets
             ADD COLUMN IF NOT EXISTS owner_id text, ADD COLUMN IF NOT EXISTS allowed_mime_types text[],
             ADD COLUMN IF NOT EXISTS avif_autodetection boolean NOT NULL DEFAULT false,
