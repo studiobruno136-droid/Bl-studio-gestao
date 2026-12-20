@@ -1,0 +1,161 @@
+name: Testar restauração do backup R2
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: r2-restore-test
+  cancel-in-progress: false
+
+jobs:
+  restore-test:
+    name: Restaurar backup em PostgreSQL isolado
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      PGHOST: 127.0.0.1
+      PGPORT: "54329"
+      PGUSER: supabase_admin
+      PGDATABASE: postgres
+    steps:
+      - name: Baixar repositório
+        uses: actions/checkout@v4
+
+      - name: Validar configuração do R2
+        shell: bash
+        run: |
+          set -euo pipefail
+          required=(R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_BUCKET)
+          missing=()
+          for name in "${required[@]}"; do
+            if [[ -z "${!name:-}" ]]; then missing+=("$name"); fi
+          done
+          if (( ${#missing[@]} > 0 )); then
+            printf 'Segredos ausentes: %s\n' "${missing[*]}"
+            exit 1
+          fi
+          if [[ ! "$R2_BUCKET" =~ ^[a-z0-9-]+$ ]]; then
+            echo "R2_BUCKET inválido."
+            exit 1
+          fi
+
+      - name: Baixar o backup mais recente e validar SHA-256
+        shell: bash
+        run: |
+          set -euo pipefail
+          R2_ENDPOINT="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          mkdir -p restore
+          OBJECTS="$(aws s3api list-objects-v2 \
+            --bucket "$R2_BUCKET" \
+            --prefix "database/" \
+            --endpoint-url "$R2_ENDPOINT" \
+            --region auto \
+            --output json)"
+          BACKUP_KEY="$(jq -r '[.Contents[]? | select(.Key | endswith("/database-backup.tar.gz"))] | sort_by(.LastModified) | last | .Key // empty' <<< "$OBJECTS")"
+          if [[ -z "$BACKUP_KEY" ]]; then
+            echo "Nenhum backup database-backup.tar.gz foi encontrado no R2."
+            exit 1
+          fi
+          BACKUP_DIR="${BACKUP_KEY%/*}"
+          echo "Backup selecionado: $BACKUP_KEY"
+          aws s3 cp "s3://${R2_BUCKET}/${BACKUP_KEY}" restore/database-backup.tar.gz \
+            --endpoint-url "$R2_ENDPOINT" --region auto --only-show-errors
+          aws s3 cp "s3://${R2_BUCKET}/${BACKUP_DIR}/database-backup.tar.gz.sha256" restore/database-backup.tar.gz.sha256 \
+            --endpoint-url "$R2_ENDPOINT" --region auto --only-show-errors
+          (
+            cd restore
+            sha256sum --check database-backup.tar.gz.sha256
+          )
+          mkdir -p restore/extracted
+          tar -xzf restore/database-backup.tar.gz -C restore/extracted --no-same-owner
+          for file in roles.sql schema.sql data.sql; do
+            if [[ ! -s "restore/extracted/$file" ]]; then
+              echo "Arquivo obrigatório ausente ou vazio no backup: $file"
+              exit 1
+            fi
+          done
+          echo "Os três arquivos SQL foram extraídos e validados."
+
+      - name: Iniciar PostgreSQL Supabase temporário
+        shell: bash
+        run: |
+          set -euo pipefail
+          # A imagem Supabase inclui extensões e papéis usados pelo banco de origem.
+          # O container existe apenas durante este job e não recebe dados de produção.
+          RESTORE_DB_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$RESTORE_DB_PASSWORD"
+          docker run --detach \
+            --name r2-restore-test \
+            --env POSTGRES_USER=supabase_admin \
+            --env POSTGRES_PASSWORD="$RESTORE_DB_PASSWORD" \
+            --env POSTGRES_DB=postgres \
+            --publish 127.0.0.1:54329:5432 \
+            supabase/postgres:17.12.0.010 \
+            postgres -c config_file=/etc/postgresql/postgresql.conf
+          printf '%s' "$RESTORE_DB_PASSWORD" > "$RUNNER_TEMP/restore-db-password"
+          chmod 600 "$RUNNER_TEMP/restore-db-password"
+          for attempt in $(seq 1 90); do
+            if PGPASSWORD="$RESTORE_DB_PASSWORD" pg_isready -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$PGDATABASE" >/dev/null 2>&1; then
+              echo "PostgreSQL temporário está pronto."
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs r2-restore-test
+          echo "PostgreSQL temporário não iniciou a tempo."
+          exit 1
+
+      - name: Restaurar roles, schema e dados no banco temporário
+        shell: bash
+        run: |
+          set -euo pipefail
+          RESTORE_DB_PASSWORD="$(cat "$RUNNER_TEMP/restore-db-password")"
+          export PGPASSWORD="$RESTORE_DB_PASSWORD"
+          psql \
+            --host "$PGHOST" \
+            --port "$PGPORT" \
+            --username "$PGUSER" \
+            --dbname "$PGDATABASE" \
+            --single-transaction \
+            --set ON_ERROR_STOP=1 \
+            --file restore/extracted/roles.sql \
+            --file restore/extracted/schema.sql \
+            --command 'SET session_replication_role = replica' \
+            --file restore/extracted/data.sql
+          echo "Restauração SQL concluída sem erros."
+
+      - name: Conferir tabelas e registros restaurados
+        shell: bash
+        run: |
+          set -euo pipefail
+          RESTORE_DB_PASSWORD="$(cat "$RUNNER_TEMP/restore-db-password")"
+          export PGPASSWORD="$RESTORE_DB_PASSWORD"
+          IMAGE_ROWS="$(psql -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$PGDATABASE" -Atc 'SELECT count(*) FROM public.product_images;')"
+          STORAGE_ROWS="$(psql -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$PGDATABASE" -Atc "SELECT count(*) FROM storage.objects WHERE bucket_id = 'product-images';")"
+          PUBLIC_TABLES="$(psql -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$PGDATABASE" -Atc "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE';")"
+          echo "Tabelas públicas restauradas: $PUBLIC_TABLES"
+          echo "Registros em public.product_images: $IMAGE_ROWS"
+          echo "Objetos de product-images em storage.objects: $STORAGE_ROWS"
+          if (( PUBLIC_TABLES < 1 || IMAGE_ROWS < 1 || STORAGE_ROWS < 1 )); then
+            echo "A restauração terminou, mas as verificações de conteúdo não passaram."
+            exit 1
+          fi
+          echo "TESTE DE RESTAURAÇÃO APROVADO."
+
+      - name: Remover banco temporário e arquivos sensíveis
+        if: always()
+        shell: bash
+        run: |
+          docker rm --force r2-restore-test >/dev/null 2>&1 || true
+          rm -rf restore
+          rm -f "$RUNNER_TEMP/restore-db-password"
