@@ -156,6 +156,16 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
+    // Endpoint público e somente de leitura para monitoramento do Worker.
+    // Não exige Origin, autenticação nem acesso a objetos do bucket.
+    if (url.pathname === "/health" && request.method === "GET") {
+      return json({
+        status: "ok",
+        service: "bl-studio-images",
+        r2Configured: Boolean(env.BLSTUDIO_IMAGES),
+      });
+    }
+
     if (url.pathname.startsWith("/public/") && ["GET", "HEAD"].includes(request.method)) {
       let key;
       try {
