@@ -135,7 +135,7 @@ jobs:
             echo "Sincronizando bucket: $bucket"
             rclone sync "supabase:${bucket}" "r2:${R2_BUCKET}/storage/${bucket}/current" \
               --backup-dir "r2:${R2_BUCKET}/storage/${bucket}/history/${DATE_UTC}" \
-              --fast-list --transfers 4 --checkers 8 --retries 3 --low-level-retries 10
+              --s3-no-check-bucket --fast-list --transfers 4 --checkers 8 --retries 3 --low-level-retries 10
           done
 
       - name: Verificar arquivos enviados ao R2
