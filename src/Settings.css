@@ -446,3 +446,64 @@
     min-width: 100%;
   }
 }
+
+
+/* INTEGRAÇÕES */
+.settings-integration-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px;
+  margin-top: 18px;
+  background: #21192d;
+  border: 1px solid #443354;
+  border-radius: 12px;
+}
+.settings-integration-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  color: #d0b1ff;
+  background: #342447;
+  border: 1px solid #594176;
+  border-radius: 12px;
+}
+.settings-integration-info {
+  flex: 1;
+  min-width: 0;
+}
+.settings-integration-info h3 {
+  margin: 0 0 6px;
+  color: #f1e9f8;
+  font-family: Manrope, sans-serif;
+  font-size: 14px;
+}
+.settings-integration-info p {
+  margin: 0 0 7px;
+  color: #c0b2cf;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.settings-integration-info small {
+  display: block;
+  color: #a394b2;
+  font-size: 10px;
+  line-height: 1.5;
+}
+.settings-integration-card > button {
+  flex-shrink: 0;
+  color: #fff;
+  background: linear-gradient(135deg, #a477ed, #794bc0);
+  border-color: #aa83e8;
+}
+@media (max-width: 700px) {
+  .settings-integration-card {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .settings-integration-card > button {
+    width: 100%;
+  }
+}
