@@ -133,7 +133,7 @@ export default function Orders({notify=()=>{}}) {
   const pending=businessOrders.filter(o=>o.status==='pending_payment').length;
   const dueSoon=businessOrders.filter(o=>{const d=deadlines(o).post;if(!d)return false;const today=localDate(Date.now());return (d-today)/86400000<=1&&(d-today)/86400000>=0;}).length;
   const createTestPayment=async()=>{
-    if(testCustomerName.trim().length<2||!/^\\S+@\\S+\\.\\S+$/.test(testCustomerEmail.trim())||testCustomerPhone.replace(/\\D/g,'').length<10) return notify('Preencha nome, e-mail e WhatsApp válidos para o teste.');
+    if(testCustomerName.trim().length<2||!/^\S+@\S+\.\S+$/.test(testCustomerEmail.trim())||testCustomerPhone.replace(/\D/g,'').length<10) return notify('Preencha nome, e-mail e WhatsApp válidos para o teste.');
     setCreatingTestPayment(true);setTestCheckoutUrl('');setTestOrderNsu('');
     try {
       const {data,error}=await supabase.functions.invoke('create-infinitepay-test-checkout',{body:{customer:{name:testCustomerName.trim(),email:testCustomerEmail.trim(),phone_number:testCustomerPhone.trim()}}});
