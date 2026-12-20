@@ -104,15 +104,33 @@ jobs:
             postgres -c config_file=/etc/postgresql/postgresql.conf
           printf '%s' "$RESTORE_DB_PASSWORD" > "$RUNNER_TEMP/restore-db-password"
           chmod 600 "$RUNNER_TEMP/restore-db-password"
-          for attempt in $(seq 1 90); do
+          # A imagem Supabase pode aceitar conexões durante a fase inicial e
+          # reiniciar o servidor ao concluir a inicialização. Não considerar a
+          # primeira resposta positiva como prontidão definitiva.
+          consecutive_ready=0
+          for attempt in $(seq 1 180); do
+            container_state="$(docker inspect --format '{{.State.Status}}' r2-restore-test 2>/dev/null || echo missing)"
+            if [[ "$container_state" != "running" ]]; then
+              echo "Container PostgreSQL saiu do estado running: $container_state"
+              docker inspect r2-restore-test --format 'ExitCode={{.State.ExitCode}} OOMKilled={{.State.OOMKilled}} Error={{.State.Error}} FinishedAt={{.State.FinishedAt}}' || true
+              docker logs --tail 200 r2-restore-test || true
+              exit 1
+            fi
             if docker exec r2-restore-test pg_isready -U supabase_admin -d postgres >/dev/null 2>&1; then
-              echo "PostgreSQL temporário está pronto."
-              exit 0
+              consecutive_ready=$((consecutive_ready + 1))
+              echo "PostgreSQL respondeu com sucesso ($consecutive_ready/5 verificações estáveis)."
+              if (( consecutive_ready >= 5 )); then
+                echo "PostgreSQL temporário está estável e pronto."
+                exit 0
+              fi
+            else
+              consecutive_ready=0
             fi
             sleep 2
           done
-          docker logs r2-restore-test
-          echo "PostgreSQL temporário não iniciou a tempo."
+          echo "PostgreSQL temporário não permaneceu pronto pelo período de estabilidade exigido."
+          docker inspect r2-restore-test --format 'Status={{.State.Status}} ExitCode={{.State.ExitCode}} OOMKilled={{.State.OOMKilled}} Error={{.State.Error}}' || true
+          docker logs --tail 200 r2-restore-test || true
           exit 1
 
       - name: Desativar gatilho GraphQL durante a restauração isolada
