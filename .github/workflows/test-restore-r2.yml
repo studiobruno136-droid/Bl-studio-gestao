@@ -602,7 +602,7 @@ jobs:
                   "--set", "ON_ERROR_STOP=1", "--command"]
           missing_tables, missing_columns = [], []
           for (schema, table), cols in sorted(tables.items()):
-              reg = subprocess.check_output(base + [f"SELECT to_regclass('""{schema}"".""{table}""') IS NOT NULL;"], text=True).strip()
+              reg = subprocess.check_output(base + [f"SELECT to_regclass('{schema}.{table}') IS NOT NULL;"], text=True).strip()
               if reg != "t":
                   missing_tables.append(f"{schema}.{table}")
                   continue
