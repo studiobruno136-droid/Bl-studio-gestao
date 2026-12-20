@@ -138,6 +138,32 @@ jobs:
               --s3-no-check-bucket --fast-list --transfers 4 --checkers 8 --retries 3 --low-level-retries 10
           done
 
+      - name: Conferir quantidade e tamanho dos arquivos do Storage no R2
+        shell: bash
+        run: |
+          set -euo pipefail
+          R2_ENDPOINT="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          mapfile -t buckets < <(rclone lsf supabase: --dirs-only | sed 's:/$::' | sed '/^$/d')
+          for bucket in "${buckets[@]}"; do
+            source="supabase:${bucket}"
+            destination="r2:${R2_BUCKET}/storage/${bucket}/current"
+            echo "Conferindo bucket: ${bucket}"
+            source_stats="$(rclone size "${source}" --json)"
+            destination_stats="$(rclone size "${destination}" --json)"
+            source_count="$(jq -r '.count' <<< "$source_stats")"
+            destination_count="$(jq -r '.count' <<< "$destination_stats")"
+            source_bytes="$(jq -r '.bytes' <<< "$source_stats")"
+            destination_bytes="$(jq -r '.bytes' <<< "$destination_stats")"
+            echo "Origem: ${source_count} arquivos / ${source_bytes} bytes"
+            echo "R2:     ${destination_count} arquivos / ${destination_bytes} bytes"
+            if [[ "$source_count" != "$destination_count" || "$source_bytes" != "$destination_bytes" ]]; then
+              echo "ERRO: quantidade ou tamanho total diferente no bucket ${bucket}."
+              exit 1
+            fi
+            rclone check "${source}" "${destination}" --size-only
+            echo "Conferência aprovada para ${bucket}."
+          done
+
       - name: Verificar arquivos enviados ao R2
         shell: bash
         run: |
