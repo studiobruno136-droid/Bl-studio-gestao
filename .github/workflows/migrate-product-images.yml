@@ -1,0 +1,61 @@
+name: Migrate product images to Cloudflare R2
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "dry-run only inventories; copy transfers and verifies files without changing the database"
+        required: true
+        type: choice
+        options:
+          - dry-run
+          - copy
+        default: dry-run
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bl-studio-image-migration
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate required credentials
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_R2_API_TOKEN: ${{ secrets.CLOUDFLARE_R2_API_TOKEN }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          test -n "$SUPABASE_SERVICE_ROLE_KEY" || (echo "::error::Missing SUPABASE_SERVICE_ROLE_KEY repository secret" && exit 1)
+          if [ "$MODE" = "copy" ]; then
+            test -n "$CLOUDFLARE_ACCOUNT_ID" || (echo "::error::Missing CLOUDFLARE_ACCOUNT_ID repository secret" && exit 1)
+            test -n "$CLOUDFLARE_R2_API_TOKEN" || (echo "::error::Missing CLOUDFLARE_R2_API_TOKEN repository secret (R2 object write permission)" && exit 1)
+          fi
+
+      - name: Inventory or copy images
+        env:
+          SUPABASE_URL: https://akkllaluuosnilsrguhf.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_R2_API_TOKEN: ${{ secrets.CLOUDFLARE_R2_API_TOKEN }}
+          SOURCE_BUCKET: product-images
+          R2_BUCKET: blstudio-images
+          R2_PUBLIC_BASE_URL: https://bl-studio-images.studiobruno136.workers.dev
+          EXPECTED_OBJECTS: "186"
+          EXPECTED_IMAGE_ROWS: "181"
+          EXPECTED_UNLINKED_OBJECTS: "5"
+          EXPECTED_TOTAL_BYTES: "1847190159"
+        run: node scripts/migrate-product-images-to-r2.mjs "${{ inputs.mode }}"
