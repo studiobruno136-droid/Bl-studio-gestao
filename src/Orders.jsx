@@ -2,6 +2,13 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Bell, BellRing, CalendarClock, CheckCircle2, Clock3, Package, RefreshCw } from 'lucide-react';
 import { supabase } from './supabase';
 
+const VAPID_PUBLIC_KEY = 'BHazDtklR_z7OVTRIxOlz8-bXwoxLXicPjalvYnBfcvuzYdEZVCELbPrAWvJKBhJ1FjG-VoaYQ3yXbWxLf8MOf0';
+function vapidBytes(value) {
+  const padding = '='.repeat((4 - value.length % 4) % 4);
+  const raw = atob((value + padding).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(raw, c => c.charCodeAt(0));
+}
+
 const money = v => Number(v || 0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const key = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const fmt = d => d ? new Intl.DateTimeFormat('pt-BR',{dateStyle:'medium',timeZone:'America/Sao_Paulo'}).format(d) : '—';
@@ -48,6 +55,7 @@ export default function Orders({notify=()=>{}}) {
   const [filter,setFilter]=useState('all');
   const [expanded,setExpanded]=useState('');
   const [permission,setPermission]=useState(typeof Notification!=='undefined'?Notification.permission:'unsupported');
+  const [pushEnabled,setPushEnabled]=useState(false);
   const load=useCallback(async()=>{
     setLoading(true);
     const {data,error}=await supabase.from('store_orders')
@@ -74,9 +82,30 @@ export default function Orders({notify=()=>{}}) {
     return ()=>{supabase.removeChannel(channel);};
   },[load,notify]);
   const askPermission=async()=>{
-    if(typeof Notification==='undefined') return notify('Este navegador não oferece notificações.');
-    const result=await Notification.requestPermission(); setPermission(result);
-    notify(result==='granted'?'Notificações ativadas enquanto a Gestão estiver aberta.':'Permissão de notificação não concedida.');
+    try {
+      if(typeof Notification==='undefined'||!('serviceWorker' in navigator)||!('PushManager' in window)) {
+        return notify('Este navegador não oferece notificações push. Abra a Gestão no Chrome e tente novamente.');
+      }
+      const result=await Notification.requestPermission();
+      setPermission(result);
+      if(result!=='granted') return notify('Permissão de notificação não concedida.');
+      const {data:{user},error:userError}=await supabase.auth.getUser();
+      if(userError||!user) throw new Error('Não foi possível identificar sua conta da Gestão.');
+      const registration=await navigator.serviceWorker.register('/sw.js');
+      await navigator.serviceWorker.ready;
+      let subscription=await registration.pushManager.getSubscription();
+      if(!subscription) subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:vapidBytes(VAPID_PUBLIC_KEY)});
+      const json=subscription.toJSON();
+      const {error}=await supabase.from('store_push_subscriptions').upsert({
+        user_id:user.id, endpoint:json.endpoint, p256dh:json.keys?.p256dh, auth:json.keys?.auth
+      },{onConflict:'endpoint'});
+      if(error) throw error;
+      setPushEnabled(true);
+      notify('Notificações push ativadas neste aparelho!');
+    } catch(error) {
+      console.error('Push subscription error',error);
+      notify('Não foi possível ativar o push: '+(error?.message||'verifique a configuração.'));
+    }
   };
   const visible=useMemo(()=>orders.filter(o=>filter==='all'||(filter==='paid'?o.status==='paid':o.status==='pending_payment')),[orders,filter]);
   const paid=orders.filter(o=>o.status==='paid').length;
@@ -88,7 +117,7 @@ export default function Orders({notify=()=>{}}) {
       <div><div className="eyebrow">COMERCIAL · LOJA ONLINE</div><h1>Pedidos do site</h1><p>Pedidos, pagamentos, separação e prazos de postagem.</p></div>
       <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
         <button className="secondary-button" onClick={load} disabled={loading}><RefreshCw size={16}/> Atualizar</button>
-        <button className="secondary-button" onClick={askPermission} disabled={permission==='granted'||permission==='unsupported'}><Bell size={16}/> {permission==='granted'?'Notificações ativadas':'Ativar notificações'}</button>
+        <button className="secondary-button" onClick={askPermission} disabled={pushEnabled||permission==='unsupported'}><Bell size={16}/> {pushEnabled?'Push ativado neste aparelho':'Ativar notificações no celular'}</button>
       </div>
     </div>
     <div className="mini-stats">
@@ -134,6 +163,6 @@ export default function Orders({notify=()=>{}}) {
       </div>}
     </div>
     <div className="form-hint" style={{marginTop:12,display:'flex',gap:8,alignItems:'flex-start'}}><CalendarClock size={16}/> Regra de prazo: o dia seguinte ao pagamento é o respiro para separar e conferir. A postagem vence no próximo dia útil depois desse dia. Fins de semana e feriados nacionais, estaduais de SP e municipais de Mogi Guaçu são considerados.</div>
-    <div className="form-hint" style={{marginTop:7,display:'flex',gap:8,alignItems:'flex-start'}}><BellRing size={16}/> Notificações em tempo real nesta tela quando a Gestão estiver aberta. O aviso com o aplicativo fechado será ativado na etapa de configuração do push.</div>
+    <div className="form-hint" style={{marginTop:7,display:'flex',gap:8,alignItems:'flex-start'}}><BellRing size={16}/> O push envia aviso mesmo com a Gestão fechada, depois que as chaves do serviço forem cadastradas no Supabase. Ative neste aparelho e mantenha as permissões do navegador liberadas.</div>
   </>;
 }
