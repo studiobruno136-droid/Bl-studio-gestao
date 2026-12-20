@@ -234,22 +234,13 @@ jobs:
               --file /tmp/restore/roles.sql \
               --file /tmp/restore/schema.sql
 
+          docker exec --env PGPASSWORD="$RESTORE_DB_PASSWORD" r2-restore-test \
+            psql --username supabase_admin --dbname postgres --set ON_ERROR_STOP=1 \
+              --command "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace WHERE n.nspname = 'auth' AND t.typname = 'code_challenge_method') THEN CREATE TYPE auth.code_challenge_method AS ENUM ('s256', 'plain'); END IF; END \$\$;"
+
           docker exec -i --env PGPASSWORD="$RESTORE_DB_PASSWORD" r2-restore-test \
             psql --username supabase_admin --dbname postgres --set ON_ERROR_STOP=1 <<'SQL'
           CREATE SCHEMA IF NOT EXISTS auth;
-          -- Compatibilidade com a tabela gerenciada pelo Supabase Auth, ausente
-          -- em algumas imagens-base/dumps lógicos. Criada apenas no banco temporário.
-          DO $
-          BEGIN
-            IF NOT EXISTS (
-              SELECT 1 FROM pg_type t
-              JOIN pg_namespace n ON n.oid = t.typnamespace
-              WHERE n.nspname = 'auth' AND t.typname = 'code_challenge_method'
-            ) THEN
-              CREATE TYPE auth.code_challenge_method AS ENUM ('s256', 'plain');
-            END IF;
-          END
-          $;
           CREATE TABLE IF NOT EXISTS auth.flow_state (
             id uuid PRIMARY KEY,
             user_id uuid,
