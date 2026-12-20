@@ -24,6 +24,7 @@ import Reports from './Reports';
 import Suppliers from './Suppliers';
 import Settings from './Settings';
 import ShippingPackages from './ShippingPackages';
+import Orders from './Orders';
 import './style.css';
 
 const money = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -200,6 +201,7 @@ function App() {
       label: 'Comercial',
       items: [
         { id: 'sales', label: 'Vendas', icon: ShoppingBag },
+        { id: 'site-orders', label: 'Pedidos do site', icon: ClipboardList },
         { id: 'sales-history', label: 'Histórico de vendas', icon: FileText },
         { id: 'customers', label: 'Clientes', icon: Users },
         { id: 'suppliers', label: 'Fornecedores', icon: Truck },
@@ -317,6 +319,8 @@ function App() {
             <Customers notify={notify} />
           ) : page === 'suppliers' ? (
             <Suppliers notify={notify} />
+          ) : page === 'site-orders' ? (
+            <Orders notify={notify} />
           ) : page === 'sales' ? (
             <Sales notify={notify} />
           ) : page === 'sales-history' ? (
