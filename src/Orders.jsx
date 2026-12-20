@@ -48,6 +48,7 @@ function deadlines(order) {
   return {post,delivery};
 }
 const statusText=s=>({paid:'Pagamento confirmado',pending_payment:'Aguardando pagamento',payment_failed:'Pagamento não concluído',cancelled:'Cancelado',refunded:'Reembolsado'})[s]||s||'—';
+const isTechnicalTest=o=>(o.store_order_items||[]).some(i=>String(i.product_name_snapshot||'').startsWith('TESTE TÉCNICO'));
 
 export default function Orders({notify=()=>{}}) {
   const [orders,setOrders]=useState([]);
@@ -57,6 +58,12 @@ export default function Orders({notify=()=>{}}) {
   const [permission,setPermission]=useState(typeof Notification!=='undefined'?Notification.permission:'unsupported');
   const [pushEnabled,setPushEnabled]=useState(false);
   const [testingPush,setTestingPush]=useState(false);
+  const [testCustomerName,setTestCustomerName]=useState('Teste B&L Studio');
+  const [testCustomerEmail,setTestCustomerEmail]=useState('');
+  const [testCustomerPhone,setTestCustomerPhone]=useState('');
+  const [creatingTestPayment,setCreatingTestPayment]=useState(false);
+  const [testCheckoutUrl,setTestCheckoutUrl]=useState('');
+  const [testOrderNsu,setTestOrderNsu]=useState('');
   const load=useCallback(async()=>{
     setLoading(true);
     const {data,error}=await supabase.from('store_orders')
@@ -121,9 +128,25 @@ export default function Orders({notify=()=>{}}) {
     } finally { setTestingPush(false); }
   };
   const visible=useMemo(()=>orders.filter(o=>filter==='all'||(filter==='paid'?o.status==='paid':o.status==='pending_payment')),[orders,filter]);
-  const paid=orders.filter(o=>o.status==='paid').length;
-  const pending=orders.filter(o=>o.status==='pending_payment').length;
-  const dueSoon=orders.filter(o=>{const d=deadlines(o).post;if(!d)return false;const today=localDate(Date.now());return (d-today)/86400000<=1&&(d-today)/86400000>=0;}).length;
+  const businessOrders=orders.filter(o=>!isTechnicalTest(o));
+  const paid=businessOrders.filter(o=>o.status==='paid').length;
+  const pending=businessOrders.filter(o=>o.status==='pending_payment').length;
+  const dueSoon=businessOrders.filter(o=>{const d=deadlines(o).post;if(!d)return false;const today=localDate(Date.now());return (d-today)/86400000<=1&&(d-today)/86400000>=0;}).length;
+  const createTestPayment=async()=>{
+    if(testCustomerName.trim().length<2||!/^\\S+@\\S+\\.\\S+$/.test(testCustomerEmail.trim())||testCustomerPhone.replace(/\\D/g,'').length<10) return notify('Preencha nome, e-mail e WhatsApp válidos para o teste.');
+    setCreatingTestPayment(true);setTestCheckoutUrl('');setTestOrderNsu('');
+    try {
+      const {data,error}=await supabase.functions.invoke('create-infinitepay-test-checkout',{body:{customer:{name:testCustomerName.trim(),email:testCustomerEmail.trim(),phone_number:testCustomerPhone.trim()}}});
+      if(error) throw error;
+      if(!data?.checkout_url||data?.test_only!==true) throw new Error(data?.error||'A resposta do teste não foi validada.');
+      setTestCheckoutUrl(data.checkout_url);setTestOrderNsu(data.order_nsu||'');
+      await load();
+      notify('Link de teste de R$ 1,00 criado. Nenhuma cobrança foi feita ainda.');
+    } catch(error) {
+      console.error('InfinitePay test checkout error',error);
+      notify('Não foi possível criar o link de teste: '+(error?.message||'verifique a conexão.'));
+    } finally {setCreatingTestPayment(false);}
+  };
 
   return <>
     <div className="welcome-row">
@@ -133,6 +156,20 @@ export default function Orders({notify=()=>{}}) {
         <button className="secondary-button" onClick={askPermission} disabled={pushEnabled||permission==='unsupported'}><Bell size={16}/> {pushEnabled?'Push ativado neste aparelho':'Ativar notificações no celular'}</button>
         <button className="secondary-button" onClick={testPush} disabled={testingPush||permission!=='granted'}><BellRing size={16}/> {testingPush?'Enviando teste...':'Testar notificação'}</button>
       </div>
+    </div>
+    <div className="panel" style={{marginBottom:16,padding:16,border:'1px solid #7b5aa6',background:'#1a1424'}}>
+      <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:6}}><Package size={17}/><h3 style={{margin:0}}>Teste controlado InfinitePay · R$ 1,00</h3></div>
+      <p style={{fontSize:13,color:'#cdbce0',margin:'0 0 12px'}}>Cria um pedido técnico privado para validar o pagamento. Não aparece no catálogo, não reserva nem consome estoque e não gera produção ou envio. Criar o link não cobra nada; a cobrança só acontece se você abrir e concluir o pagamento.</p>
+      <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(180px,1fr))',gap:10}}>
+        <label style={{fontSize:12,color:'#cdbce0'}}>Nome<input value={testCustomerName} onChange={e=>setTestCustomerName(e.target.value)} placeholder="Nome para o teste" style={{display:'block',width:'100%',marginTop:5,padding:10,borderRadius:8,border:'1px solid #49365f',background:'#110d19',color:'#f4eaff'}}/></label>
+        <label style={{fontSize:12,color:'#cdbce0'}}>E-mail<input type="email" value={testCustomerEmail} onChange={e=>setTestCustomerEmail(e.target.value)} placeholder="Seu e-mail" style={{display:'block',width:'100%',marginTop:5,padding:10,borderRadius:8,border:'1px solid #49365f',background:'#110d19',color:'#f4eaff'}}/></label>
+        <label style={{fontSize:12,color:'#cdbce0'}}>WhatsApp<input value={testCustomerPhone} onChange={e=>setTestCustomerPhone(e.target.value)} placeholder="DDD + número" style={{display:'block',width:'100%',marginTop:5,padding:10,borderRadius:8,border:'1px solid #49365f',background:'#110d19',color:'#f4eaff'}}/></label>
+      </div>
+      <div style={{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap',marginTop:12}}>
+        <button className="primary-button" onClick={createTestPayment} disabled={creatingTestPayment}>{creatingTestPayment?'Preparando link...':'Gerar link de teste de R$ 1,00'}</button>
+        {testCheckoutUrl&&<a href={testCheckoutUrl} target="_blank" rel="noopener noreferrer" className="secondary-button">Abrir pagamento de teste</a>}
+      </div>
+      {testOrderNsu&&<small style={{display:'block',marginTop:8,color:'#cdbce0'}}>Pedido técnico: {testOrderNsu} · Link válido por 1 hora. Não produza nem envie este item.</small>}
     </div>
     <div className="mini-stats">
       <div><span>Pedidos registrados</span><b>{orders.length}</b></div>
@@ -155,7 +192,7 @@ export default function Orders({notify=()=>{}}) {
             <div style={{display:'flex',justifyContent:'space-between',gap:12,flexWrap:'wrap'}}>
               <div><b>Pedido {String(o.order_nsu||'').slice(0,8).toUpperCase()}</b><div style={{fontSize:12,color:'#b5a5c8',marginTop:4}}>Recebido: {fmtTime(o.created_at)}</div></div>
               <span className={o.status==='paid'?'status-pill ok':o.status==='pending_payment'?'status-pill low':'status-pill'}>{o.status==='paid'?<CheckCircle2 size={13}/>:<Clock3 size={13}/>} {statusText(o.status)}</span>
-              {o.payment_review_status==='review_required'&&<span className="status-pill" style={{background:'#4a2028',color:'#ffb3b3',border:'1px solid #8d3c49'}}>Revisão financeira necessária</span>}
+              {isTechnicalTest(o)&&<span className="status-pill" style={{background:'#39294b',color:'#e3c9ff',border:'1px solid #7b5aa6'}}>TESTE · NÃO PRODUZIR</span>}{o.payment_review_status==='review_required'&&<span className="status-pill" style={{background:'#4a2028',color:'#ffb3b3',border:'1px solid #8d3c49'}}>Revisão financeira necessária</span>}
             </div>
             <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(145px,1fr))',gap:12,marginTop:14}}>
               <div><small style={{color:'#b5a5c8'}}>Cliente</small><div><b>{o.customer_name}</b></div><small>{o.customer_phone}</small></div>
