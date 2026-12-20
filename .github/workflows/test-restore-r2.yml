@@ -126,7 +126,7 @@ jobs:
             psql --username supabase_admin --dbname postgres \
               --set ON_ERROR_STOP=1 \
               --command 'CREATE SCHEMA IF NOT EXISTS storage' \
-              --command "DO \\$\\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace WHERE n.nspname = 'storage' AND t.typname = 'buckettype') THEN CREATE TYPE storage.buckettype AS ENUM ('STANDARD', 'ANALYTICS', 'VECTOR'); END IF; END \\$\\$;" \\
+              --command "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace WHERE n.nspname = 'storage' AND t.typname = 'buckettype') THEN CREATE TYPE storage.buckettype AS ENUM ('STANDARD', 'ANALYTICS', 'VECTOR'); END IF; END \$\$;" \
               --command 'ALTER TYPE storage.buckettype OWNER TO supabase_storage_admin'
 
       - name: Restaurar roles, schema e dados no banco temporário
