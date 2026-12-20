@@ -319,6 +319,20 @@ jobs:
           );
           CREATE INDEX IF NOT EXISTS sessions_user_id_idx ON auth.sessions (user_id);
           CREATE INDEX IF NOT EXISTS user_id_created_at_idx ON auth.sessions (user_id, created_at);
+          -- Estrutura de auth.mfa_amr_claims usada pelo Supabase Auth.
+          -- Existe somente no PostgreSQL descartável deste teste.
+          CREATE TABLE IF NOT EXISTS auth.mfa_amr_claims (
+            id uuid NOT NULL DEFAULT gen_random_uuid(),
+            session_id uuid NOT NULL,
+            created_at timestamptz,
+            updated_at timestamptz,
+            authentication_method text NOT NULL,
+            CONSTRAINT mfa_amr_claims_pkey PRIMARY KEY (id),
+            CONSTRAINT mfa_amr_claims_session_id_authentication_method_key
+              UNIQUE (session_id, authentication_method),
+            CONSTRAINT mfa_amr_claims_session_id_fkey
+              FOREIGN KEY (session_id) REFERENCES auth.sessions (id) ON DELETE CASCADE
+          );
           -- A imagem temporária pode não incluir auth.identities. Criamos a estrutura
           -- compatível com o Auth atual somente para permitir a carga do dump isolado.
           CREATE TABLE IF NOT EXISTS auth.identities (
