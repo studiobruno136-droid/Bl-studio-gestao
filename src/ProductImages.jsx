@@ -18,8 +18,7 @@ function getR2Key(imageUrl) {
   const url = new URL(imageUrl);
   return url.pathname.slice('/public/'.length).split('/').map(decodeURIComponent).join('/');
 }
-const MAX_FILE_SIZE = 50 * 1024 * 1024;
-const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
 
 export default function ProductImages({ variant, productName, notify }) {
   const [images, setImages] = useState([]);
