@@ -691,7 +691,7 @@ jobs:
             ADD COLUMN IF NOT EXISTS is_delete_marker boolean NOT NULL DEFAULT false,
             ADD COLUMN IF NOT EXISTS is_versioned boolean NOT NULL DEFAULT false;
           CREATE TABLE IF NOT EXISTS storage.buckets_analytics (
-            id text PRIMARY KEY, type storage.buckettype NOT NULL DEFAULT 'ANALYTICS',
+            id text PRIMARY KEY, name text NOT NULL, type storage.buckettype NOT NULL DEFAULT 'ANALYTICS',
             format text NOT NULL DEFAULT 'ICEBERG', created_at timestamptz NOT NULL DEFAULT now(),
             updated_at timestamptz NOT NULL DEFAULT now(), deleted_at timestamptz
           );
