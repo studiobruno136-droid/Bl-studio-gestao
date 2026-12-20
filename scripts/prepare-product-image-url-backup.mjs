@@ -70,14 +70,17 @@ async function insertBackup(records) {
   const endpoint = `${SUPABASE_URL}/rest/v1/product_images_r2_migration_backup`;
   for (let i = 0; i < records.length; i += 50) {
     const batch = records.slice(i, i + 50);
-    await fetchJson(endpoint, {
+    const response = await fetch(endpoint, {
       method: "POST",
       headers: headers({
         "Content-Type": "application/json",
         Prefer: "return=minimal",
       }),
       body: JSON.stringify(batch),
-    }, `Insert backup batch ${Math.floor(i / 50) + 1}`);
+    });
+    if (!response.ok) {
+      throw new Error(`Insert backup batch ${Math.floor(i / 50) + 1}: HTTP ${response.status} ${(await response.text()).slice(0, 400)}`);
+    }
     console.log(`Backup rows stored: ${Math.min(i + batch.length, records.length)}/${records.length}`);
   }
 }
@@ -122,7 +125,7 @@ async function main() {
   await insertBackup(records);
 
   const check = await fetchJson(
-    `${SUPABASE_URL}/rest/v1/product_images_r2_migration_backup?select=image_id& migration_run_id=eq.${RUN_ID}`.replace("?select=image_id& migration_run_id=", "?select=image_id&migration_run_id="),
+    `${SUPABASE_URL}/rest/v1/product_images_r2_migration_backup?select=image_id&migration_run_id=eq.${RUN_ID}`,
     { headers: headers({ Accept: "application/json" }) },
     "Verify backup snapshot",
   );
