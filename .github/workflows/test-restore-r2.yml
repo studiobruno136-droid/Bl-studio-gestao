@@ -273,6 +273,32 @@ jobs:
             ON auth.oauth_clients (client_id);
           CREATE INDEX IF NOT EXISTS oauth_clients_deleted_at_idx
             ON auth.oauth_clients (deleted_at);
+          -- Migrations oficiais posteriores do Supabase Auth:
+          -- 20250901200500_add_oauth_client_type e
+          -- 20260121000000_add_token_endpoint_auth_method.
+          ALTER TABLE auth.oauth_clients
+            ALTER COLUMN client_secret_hash DROP NOT NULL;
+          DO $restore$
+          BEGIN
+            CREATE TYPE auth.oauth_client_type AS ENUM ('public', 'confidential');
+          EXCEPTION
+            WHEN duplicate_object THEN NULL;
+          END
+          $restore$;
+          ALTER TABLE auth.oauth_clients
+            ADD COLUMN IF NOT EXISTS client_type auth.oauth_client_type NOT NULL DEFAULT 'confidential',
+            ADD COLUMN IF NOT EXISTS token_endpoint_auth_method text;
+          UPDATE auth.oauth_clients
+            SET token_endpoint_auth_method = CASE
+              WHEN client_type = 'public' THEN 'none'
+              ELSE 'client_secret_basic'
+            END
+            WHERE token_endpoint_auth_method IS NULL;
+          ALTER TABLE auth.oauth_clients
+            ALTER COLUMN token_endpoint_auth_method SET NOT NULL;
+          ALTER TABLE auth.oauth_clients
+            ADD CONSTRAINT oauth_clients_token_endpoint_auth_method_check
+            CHECK (token_endpoint_auth_method IN ('client_secret_basic', 'client_secret_post', 'none'));
           -- A imagem temporária pode não incluir auth.identities. Criamos a estrutura
           -- compatível com o Auth atual somente para permitir a carga do dump isolado.
           CREATE TABLE IF NOT EXISTS auth.identities (
