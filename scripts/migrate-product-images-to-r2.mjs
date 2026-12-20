@@ -156,7 +156,7 @@ async function copyOne(file) {
   }
 
   const apiUrl = `https://api.cloudflare.com/client/v4/accounts/${ACCOUNT_ID}/r2/buckets/${R2_BUCKET}/objects/${encodedPath(file.key)}`;
-  await checkedFetch(apiUrl, {
+  const upload = await checkedFetch(apiUrl, {
     method: "PUT",
     headers: {
       Authorization: `Bearer ${R2_TOKEN}`,
@@ -165,6 +165,10 @@ async function copyOne(file) {
     },
     body,
   }, `R2 upload [${file.key}]`);
+  const uploadResult = await upload.json();
+  if (uploadResult?.success !== true) {
+    throw new Error(`Cloudflare did not confirm upload for ${file.key}: ${JSON.stringify(uploadResult?.errors || uploadResult).slice(0, 500)}`);
+  }
 
   if (!(await verifyExisting(file.key, file.size, digest))) {
     throw new Error(`R2 verification failed after upload: ${file.key}`);
