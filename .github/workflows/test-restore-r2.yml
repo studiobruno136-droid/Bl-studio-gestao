@@ -237,6 +237,32 @@ jobs:
           docker exec -i --env PGPASSWORD="$RESTORE_DB_PASSWORD" r2-restore-test \
             psql --username supabase_admin --dbname postgres --set ON_ERROR_STOP=1 <<'SQL'
           CREATE SCHEMA IF NOT EXISTS auth;
+          -- Compatibilidade com a tabela gerenciada pelo Supabase Auth, ausente
+          -- em algumas imagens-base/dumps lógicos. Criada apenas no banco temporário.
+          DO $
+          BEGIN
+            IF NOT EXISTS (
+              SELECT 1 FROM pg_type t
+              JOIN pg_namespace n ON n.oid = t.typnamespace
+              WHERE n.nspname = 'auth' AND t.typname = 'code_challenge_method'
+            ) THEN
+              CREATE TYPE auth.code_challenge_method AS ENUM ('s256', 'plain');
+            END IF;
+          END
+          $;
+          CREATE TABLE IF NOT EXISTS auth.flow_state (
+            id uuid PRIMARY KEY,
+            user_id uuid,
+            auth_code text NOT NULL,
+            code_challenge_method auth.code_challenge_method NOT NULL,
+            code_challenge text NOT NULL,
+            provider_type text NOT NULL,
+            provider_access_token text,
+            provider_refresh_token text,
+            created_at timestamptz,
+            updated_at timestamptz
+          );
+          CREATE INDEX IF NOT EXISTS idx_auth_code ON auth.flow_state (auth_code);
           CREATE TABLE IF NOT EXISTS auth.custom_oauth_providers (
             id uuid NOT NULL DEFAULT gen_random_uuid(),
             provider_type text NOT NULL,
