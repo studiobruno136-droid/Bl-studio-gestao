@@ -256,7 +256,7 @@ jobs:
           -- Colunas adicionadas em migrations oficiais posteriores do Supabase Auth.
           ALTER TABLE auth.flow_state
             ADD COLUMN IF NOT EXISTS auth_code_issued_at timestamptz,
-    ADD COLUMN IF NOT EXISTS authentication_method text NOT NULL DEFAULT '',
+            ADD COLUMN IF NOT EXISTS authentication_method text NOT NULL DEFAULT '',
             ADD COLUMN IF NOT EXISTS invite_token text,
             ADD COLUMN IF NOT EXISTS referrer text,
             ADD COLUMN IF NOT EXISTS oauth_client_state_id uuid,
