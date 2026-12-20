@@ -115,6 +115,35 @@ jobs:
           echo "PostgreSQL temporário não iniciou a tempo."
           exit 1
 
+      - name: Desativar gatilho GraphQL durante a restauração isolada
+        shell: bash
+        run: |
+          set -euo pipefail
+          RESTORE_DB_PASSWORD="$(cat "$RUNNER_TEMP/restore-db-password")"
+          # O pg_graphql registra um event trigger que incrementa a versão do schema.
+          # Em um restore lógico, a sequência pode ainda não existir ou ter sido recriada,
+          # causando OID inválido durante DDL. Como este banco é descartável, desativamos
+          # somente o event trigger ligado a graphql.increment_schema_version().
+          docker exec -i --env PGPASSWORD="$RESTORE_DB_PASSWORD" r2-restore-test \
+            psql --username supabase_admin --dbname postgres --set ON_ERROR_STOP=1 <<'SQL'
+          DO $
+          DECLARE trigger_name text;
+          BEGIN
+            FOR trigger_name IN
+              SELECT e.evtname
+              FROM pg_event_trigger e
+              JOIN pg_proc p ON p.oid = e.evtfoid
+              JOIN pg_namespace n ON n.oid = p.pronamespace
+              WHERE n.nspname = 'graphql'
+                AND p.proname = 'increment_schema_version'
+            LOOP
+              EXECUTE format('ALTER EVENT TRIGGER %I DISABLE', trigger_name);
+              RAISE NOTICE 'Event trigger GraphQL desativado no banco temporário: %', trigger_name;
+            END LOOP;
+          END
+          $;
+          SQL
+
       - name: Preparar tipo-base do Supabase Storage
         shell: bash
         run: |
