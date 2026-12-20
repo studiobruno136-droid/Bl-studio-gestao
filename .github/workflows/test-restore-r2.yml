@@ -319,6 +319,46 @@ jobs:
           );
           CREATE INDEX IF NOT EXISTS sessions_user_id_idx ON auth.sessions (user_id);
           CREATE INDEX IF NOT EXISTS user_id_created_at_idx ON auth.sessions (user_id, created_at);
+          -- Tipos e tabelas da migration oficial 20221003041349_add_mfa_schema.
+          -- Criados apenas no PostgreSQL descartável do teste de restauração.
+          DO $restore$
+          BEGIN
+            CREATE TYPE auth.factor_type AS ENUM ('totp', 'webauthn');
+          EXCEPTION WHEN duplicate_object THEN NULL;
+          END
+          $restore$;
+          DO $restore$
+          BEGIN
+            CREATE TYPE auth.factor_status AS ENUM ('unverified', 'verified');
+          EXCEPTION WHEN duplicate_object THEN NULL;
+          END
+          $restore$;
+          CREATE TABLE IF NOT EXISTS auth.mfa_factors (
+            id uuid NOT NULL,
+            user_id uuid NOT NULL,
+            friendly_name text,
+            factor_type auth.factor_type NOT NULL,
+            status auth.factor_status NOT NULL,
+            created_at timestamptz NOT NULL,
+            updated_at timestamptz NOT NULL,
+            secret text,
+            CONSTRAINT mfa_factors_pkey PRIMARY KEY (id),
+            CONSTRAINT mfa_factors_user_id_fkey
+              FOREIGN KEY (user_id) REFERENCES auth.users (id) ON DELETE CASCADE
+          );
+          CREATE UNIQUE INDEX IF NOT EXISTS mfa_factors_user_friendly_name_unique
+            ON auth.mfa_factors (friendly_name, user_id)
+            WHERE trim(friendly_name) <> '';
+          CREATE TABLE IF NOT EXISTS auth.mfa_challenges (
+            id uuid NOT NULL,
+            factor_id uuid NOT NULL,
+            created_at timestamptz NOT NULL,
+            verified_at timestamptz,
+            ip_address inet NOT NULL,
+            CONSTRAINT mfa_challenges_pkey PRIMARY KEY (id),
+            CONSTRAINT mfa_challenges_auth_factor_id_fkey
+              FOREIGN KEY (factor_id) REFERENCES auth.mfa_factors (id) ON DELETE CASCADE
+          );
           -- Estrutura de auth.mfa_amr_claims usada pelo Supabase Auth.
           -- Existe somente no PostgreSQL descartável deste teste.
           CREATE TABLE IF NOT EXISTS auth.mfa_amr_claims (
