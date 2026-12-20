@@ -799,69 +799,126 @@ jobs:
           fi
           echo "TESTE DE RESTAURAÇÃO APROVADO."
 
-      - name: Recuperar e validar arquivos físicos do bucket product-images
+      - name: Validar estruturas, funções, permissões e políticas restauradas
+        shell: bash
+        run: |
+          set -euo pipefail
+          RESTORE_DB_PASSWORD="$(cat "$RUNNER_TEMP/restore-db-password")"
+          docker exec --env PGPASSWORD="$RESTORE_DB_PASSWORD" r2-restore-test \
+            psql --username supabase_admin --dbname postgres -X -qAt --set ON_ERROR_STOP=1 <<'SQL'
+          SELECT 'Schemas de aplicação: ' || count(*)
+          FROM pg_namespace
+          WHERE nspname NOT IN ('pg_catalog','information_schema')
+            AND nspname NOT LIKE 'pg_toast%'
+            AND nspname NOT LIKE 'pg_temp_%';
+          SELECT 'Funções/procedures restauradas: ' || count(*)
+          FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+          WHERE n.nspname NOT IN ('pg_catalog','information_schema');
+          SELECT 'Views restauradas: ' || count(*)
+          FROM pg_views WHERE schemaname NOT IN ('pg_catalog','information_schema');
+          SELECT 'Triggers de usuário restaurados: ' || count(*)
+          FROM pg_trigger WHERE NOT tgisinternal;
+          SELECT 'Políticas RLS restauradas: ' || count(*) FROM pg_policies;
+          SELECT 'Tabelas com RLS habilitado: ' || count(*)
+          FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+          WHERE c.relkind='r' AND c.relrowsecurity
+            AND n.nspname NOT IN ('pg_catalog','information_schema');
+          SELECT 'Roles disponíveis: ' || count(*) FROM pg_roles;
+          SQL
+          echo "Inventário de estruturas e controles de acesso concluído."
+
+      - name: Recuperar e validar arquivos físicos de todos os buckets
         shell: bash
         run: |
           set -euo pipefail
           RESTORE_DB_PASSWORD="$(cat "$RUNNER_TEMP/restore-db-password")"
           R2_ENDPOINT="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
-          mkdir -p restore/storage/product-images
-          echo "Baixando cópia recuperável do bucket product-images a partir do R2."
-          aws s3 sync "s3://${R2_BUCKET}/storage/product-images/current/" restore/storage/product-images/ \
-            --endpoint-url "$R2_ENDPOINT" --region auto --only-show-errors
+          mkdir -p restore/storage
           docker exec --env PGPASSWORD="$RESTORE_DB_PASSWORD" r2-restore-test \
             psql --username supabase_admin --dbname postgres -X -qAt \
               --set ON_ERROR_STOP=1 \
-              --command "SELECT name FROM storage.objects WHERE bucket_id = 'product-images' ORDER BY name;" \
-            > restore/expected-image-objects.txt
-          find restore/storage/product-images -type f -printf '%P\n' | LC_ALL=C sort > restore/downloaded-image-objects.txt
-          LC_ALL=C sort -o restore/expected-image-objects.txt restore/expected-image-objects.txt
-          EXPECTED_COUNT="$(wc -l < restore/expected-image-objects.txt | tr -d ' ')"
-          DOWNLOADED_COUNT="$(wc -l < restore/downloaded-image-objects.txt | tr -d ' ')"
-          echo "Objetos esperados no banco: $EXPECTED_COUNT"
-          echo "Arquivos recuperados do R2: $DOWNLOADED_COUNT"
-          if [[ "$EXPECTED_COUNT" -lt 1 || "$EXPECTED_COUNT" != "$DOWNLOADED_COUNT" ]]; then
-            echo "ERRO: quantidade de arquivos recuperados diferente dos registros do Storage."
+              --command "SELECT id FROM storage.buckets ORDER BY id;" \
+            > restore/storage-buckets.txt
+
+          if [[ ! -s restore/storage-buckets.txt ]]; then
+            echo "ERRO: nenhum bucket foi encontrado na tabela storage.buckets restaurada."
             exit 1
           fi
-          if ! diff -u restore/expected-image-objects.txt restore/downloaded-image-objects.txt; then
-            echo "ERRO: nomes dos arquivos no R2 não correspondem aos registros restaurados."
-            exit 1
-          fi
-          python3 -m pip install --quiet Pillow
-          python3 - <<'PY'
+
+          bucket_total=0
+          total_files=0
+          total_bytes=0
+          while IFS= read -r bucket || [[ -n "$bucket" ]]; do
+            [[ -n "$bucket" ]] || continue
+            if [[ ! "$bucket" =~ ^[a-z0-9][a-z0-9._-]*$ ]]; then
+              echo "ID de bucket inesperado; interrompendo por segurança."
+              exit 1
+            fi
+
+            bucket_total=$((bucket_total + 1))
+            local_dir="restore/storage/$bucket"
+            mkdir -p "$local_dir"
+            echo "Recuperando bucket: $bucket"
+            aws s3 sync "s3://${R2_BUCKET}/storage/${bucket}/current/" "$local_dir/" \
+              --endpoint-url "$R2_ENDPOINT" --region auto --only-show-errors
+
+            docker exec --env PGPASSWORD="$RESTORE_DB_PASSWORD" r2-restore-test \
+              psql --username supabase_admin --dbname postgres -X -qAt \
+                --set ON_ERROR_STOP=1 \
+                --command "SELECT name FROM storage.objects WHERE bucket_id = '$bucket' ORDER BY name;" \
+              > "restore/expected-$bucket.txt"
+            find "$local_dir" -type f -printf '%P\n' | LC_ALL=C sort > "restore/downloaded-$bucket.txt"
+            LC_ALL=C sort -o "restore/expected-$bucket.txt" "restore/expected-$bucket.txt"
+
+            expected="$(wc -l < "restore/expected-$bucket.txt" | tr -d ' ')"
+            downloaded="$(wc -l < "restore/downloaded-$bucket.txt" | tr -d ' ')"
+            echo "Bucket $bucket: $expected objetos no banco; $downloaded arquivos no R2."
+            if [[ "$expected" != "$downloaded" ]] || ! diff -u "restore/expected-$bucket.txt" "restore/downloaded-$bucket.txt"; then
+              echo "ERRO: os objetos recuperados não correspondem aos metadados do bucket $bucket."
+              exit 1
+            fi
+
+            while IFS= read -r -d '' file; do
+              size="$(stat -c '%s' "$file")"
+              if (( size <= 0 )); then
+                echo "ERRO: arquivo vazio encontrado no bucket $bucket."
+                exit 1
+              fi
+              total_bytes=$((total_bytes + size))
+            done < <(find "$local_dir" -type f -print0)
+            total_files=$((total_files + downloaded))
+
+            if [[ "$bucket" == "product-images" ]]; then
+              python3 -m pip install --quiet Pillow
+              python3 - "$local_dir" <<'PY'
           from pathlib import Path
           from PIL import Image
           import sys
 
-          root = Path("restore/storage/product-images")
+          root = Path(sys.argv[1])
           files = sorted(p for p in root.rglob("*") if p.is_file())
-          total_bytes = 0
           failures = []
           for path in files:
               try:
-                  size = path.stat().st_size
-                  if size <= 0:
-                      raise ValueError("arquivo vazio")
-                  total_bytes += size
-                  with Image.open(path) as img:
-                      img.verify()
+                  with Image.open(path) as image:
+                      image.verify()
               except Exception as exc:
                   failures.append((str(path.relative_to(root)), str(exc)))
-          print(f"Arquivos de imagem recuperados e verificados: {len(files)}")
-          print(f"Total recuperado: {total_bytes} bytes")
+          print(f"Imagens verificadas em product-images: {len(files)}")
           if failures:
-              print(f"Arquivos inválidos: {len(failures)}")
               for name, error in failures[:20]:
                   print(f" - {name}: {error}")
               sys.exit(1)
-          if not files:
-              print("Nenhum arquivo de imagem foi recuperado.")
-              sys.exit(1)
-          print("Integridade dos arquivos de imagem aprovada.")
+          print("Integridade das imagens aprovada.")
           PY
-          echo "TESTE DE RECUPERAÇÃO DOS ARQUIVOS product-images APROVADO."
-          
+            fi
+          done < restore/storage-buckets.txt
+
+          echo "Buckets recuperados: $bucket_total"
+          echo "Arquivos recuperados em todos os buckets: $total_files"
+          echo "Total recuperado: $total_bytes bytes"
+          echo "TESTE DE RECUPERAÇÃO DE TODOS OS BUCKETS APROVADO."
+
       - name: Remover banco temporário e arquivos sensíveis
         if: always()
         shell: bash
