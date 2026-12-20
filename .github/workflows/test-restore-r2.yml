@@ -353,6 +353,9 @@ jobs:
             WHERE trim(friendly_name) <> '';
           CREATE UNIQUE INDEX IF NOT EXISTS unique_verified_phone_factor
             ON auth.mfa_factors (user_id, phone);
+          ALTER TABLE auth.mfa_factors
+            ADD COLUMN IF NOT EXISTS web_authn_credential jsonb,
+            ADD COLUMN IF NOT EXISTS web_authn_aaguid uuid;
           CREATE TABLE IF NOT EXISTS auth.mfa_challenges (
             id uuid NOT NULL,
             factor_id uuid NOT NULL,
@@ -364,6 +367,8 @@ jobs:
             CONSTRAINT mfa_challenges_auth_factor_id_fkey
               FOREIGN KEY (factor_id) REFERENCES auth.mfa_factors (id) ON DELETE CASCADE
           );
+          ALTER TABLE auth.mfa_challenges
+            ADD COLUMN IF NOT EXISTS web_authn_session_data jsonb;
           -- Estrutura de auth.mfa_amr_claims usada pelo Supabase Auth.
           -- Existe somente no PostgreSQL descartável deste teste.
           CREATE TABLE IF NOT EXISTS auth.mfa_amr_claims (
