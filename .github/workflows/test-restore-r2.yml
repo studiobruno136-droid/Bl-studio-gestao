@@ -315,6 +315,10 @@ jobs:
             CONSTRAINT oauth_authorizations_authorization_code_length CHECK (char_length(authorization_code) <= 255),
             CONSTRAINT oauth_authorizations_expires_at_future CHECK (expires_at > created_at)
           );
+          -- O dump atual também contém o nonce OIDC da autorização; compatibiliza
+          -- a coluna no PostgreSQL descartável sem alterar o banco de produção.
+          ALTER TABLE auth.oauth_authorizations
+            ADD COLUMN IF NOT EXISTS nonce text;
           CREATE INDEX IF NOT EXISTS oauth_auth_pending_exp_idx
             ON auth.oauth_authorizations (expires_at) WHERE status = 'pending';
           CREATE TABLE IF NOT EXISTS auth.oauth_consents (
