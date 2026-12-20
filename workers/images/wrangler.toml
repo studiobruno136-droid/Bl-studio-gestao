@@ -1,0 +1,12 @@
+name = "bl-studio-images"
+main = "src/index.js"
+compatibility_date = "2026-12-19"
+workers_dev = true
+
+[vars]
+SUPABASE_URL = "https://akkllaluuosnilsrguhf.supabase.co"
+ALLOWED_ORIGINS = "https://bl-studio-gestao.pages.dev,https://bl-studio-vendas.studiobruno136.workers.dev"
+
+[[r2_buckets]]
+binding = "BLSTUDIO_IMAGES"
+bucket_name = "blstudio-images"
