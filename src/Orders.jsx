@@ -56,6 +56,7 @@ export default function Orders({notify=()=>{}}) {
   const [expanded,setExpanded]=useState('');
   const [permission,setPermission]=useState(typeof Notification!=='undefined'?Notification.permission:'unsupported');
   const [pushEnabled,setPushEnabled]=useState(false);
+  const [testingPush,setTestingPush]=useState(false);
   const load=useCallback(async()=>{
     setLoading(true);
     const {data,error}=await supabase.from('store_orders')
@@ -107,6 +108,18 @@ export default function Orders({notify=()=>{}}) {
       notify('Não foi possível ativar o push: '+(error?.message||'verifique a configuração.'));
     }
   };
+  const testPush=async()=>{
+    setTestingPush(true);
+    try {
+      const {data,error}=await supabase.functions.invoke('send-order-push',{body:{test:true}});
+      if(error) throw error;
+      if(!data?.sent) throw new Error(data?.message||'Nenhum aparelho recebeu o teste.');
+      notify('Notificação de teste enviada ao celular! Confira a tela do aparelho.');
+    } catch(error) {
+      console.error('Push test error',error);
+      notify('Falha no teste de notificação: '+(error?.message||'tente novamente.'));
+    } finally { setTestingPush(false); }
+  };
   const visible=useMemo(()=>orders.filter(o=>filter==='all'||(filter==='paid'?o.status==='paid':o.status==='pending_payment')),[orders,filter]);
   const paid=orders.filter(o=>o.status==='paid').length;
   const pending=orders.filter(o=>o.status==='pending_payment').length;
@@ -118,6 +131,7 @@ export default function Orders({notify=()=>{}}) {
       <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
         <button className="secondary-button" onClick={load} disabled={loading}><RefreshCw size={16}/> Atualizar</button>
         <button className="secondary-button" onClick={askPermission} disabled={pushEnabled||permission==='unsupported'}><Bell size={16}/> {pushEnabled?'Push ativado neste aparelho':'Ativar notificações no celular'}</button>
+        <button className="secondary-button" onClick={testPush} disabled={testingPush||permission!=='granted'}><BellRing size={16}/> {testingPush?'Enviando teste...':'Testar notificação'}</button>
       </div>
     </div>
     <div className="mini-stats">
