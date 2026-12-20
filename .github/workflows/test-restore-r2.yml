@@ -23,10 +23,6 @@ jobs:
       AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
       AWS_DEFAULT_REGION: auto
-      PGHOST: 127.0.0.1
-      PGPORT: "54329"
-      PGUSER: supabase_admin
-      PGDATABASE: postgres
     steps:
       - name: Baixar repositório
         uses: actions/checkout@v4
@@ -99,13 +95,12 @@ jobs:
             --env POSTGRES_USER=supabase_admin \
             --env POSTGRES_PASSWORD="$RESTORE_DB_PASSWORD" \
             --env POSTGRES_DB=postgres \
-            --publish 127.0.0.1:54329:5432 \
             supabase/postgres:17.12.0.010 \
             postgres -c config_file=/etc/postgresql/postgresql.conf
           printf '%s' "$RESTORE_DB_PASSWORD" > "$RUNNER_TEMP/restore-db-password"
           chmod 600 "$RUNNER_TEMP/restore-db-password"
           for attempt in $(seq 1 90); do
-            if PGPASSWORD="$RESTORE_DB_PASSWORD" pg_isready -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$PGDATABASE" >/dev/null 2>&1; then
+            if docker exec r2-restore-test pg_isready -U supabase_admin -d postgres >/dev/null 2>&1; then
               echo "PostgreSQL temporário está pronto."
               exit 0
             fi
@@ -120,18 +115,16 @@ jobs:
         run: |
           set -euo pipefail
           RESTORE_DB_PASSWORD="$(cat "$RUNNER_TEMP/restore-db-password")"
-          export PGPASSWORD="$RESTORE_DB_PASSWORD"
-          psql \
-            --host "$PGHOST" \
-            --port "$PGPORT" \
-            --username "$PGUSER" \
-            --dbname "$PGDATABASE" \
-            --single-transaction \
-            --set ON_ERROR_STOP=1 \
-            --file restore/extracted/roles.sql \
-            --file restore/extracted/schema.sql \
-            --command 'SET session_replication_role = replica' \
-            --file restore/extracted/data.sql
+          docker exec r2-restore-test mkdir -p /tmp/restore
+          docker cp restore/extracted/. r2-restore-test:/tmp/restore/
+          docker exec --env PGPASSWORD="$RESTORE_DB_PASSWORD" r2-restore-test \
+            psql --username supabase_admin --dbname postgres \
+              --single-transaction \
+              --set ON_ERROR_STOP=1 \
+              --file /tmp/restore/roles.sql \
+              --file /tmp/restore/schema.sql \
+              --command 'SET session_replication_role = replica' \
+              --file /tmp/restore/data.sql
           echo "Restauração SQL concluída sem erros."
 
       - name: Conferir tabelas e registros restaurados
@@ -139,10 +132,9 @@ jobs:
         run: |
           set -euo pipefail
           RESTORE_DB_PASSWORD="$(cat "$RUNNER_TEMP/restore-db-password")"
-          export PGPASSWORD="$RESTORE_DB_PASSWORD"
-          IMAGE_ROWS="$(psql -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$PGDATABASE" -Atc 'SELECT count(*) FROM public.product_images;')"
-          STORAGE_ROWS="$(psql -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$PGDATABASE" -Atc "SELECT count(*) FROM storage.objects WHERE bucket_id = 'product-images';")"
-          PUBLIC_TABLES="$(psql -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$PGDATABASE" -Atc "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE';")"
+          IMAGE_ROWS="$(docker exec --env PGPASSWORD="$RESTORE_DB_PASSWORD" r2-restore-test psql --username supabase_admin --dbname postgres -Atc 'SELECT count(*) FROM public.product_images;')"
+          STORAGE_ROWS="$(docker exec --env PGPASSWORD="$RESTORE_DB_PASSWORD" r2-restore-test psql --username supabase_admin --dbname postgres -Atc "SELECT count(*) FROM storage.objects WHERE bucket_id = 'product-images';")"
+          PUBLIC_TABLES="$(docker exec --env PGPASSWORD="$RESTORE_DB_PASSWORD" r2-restore-test psql --username supabase_admin --dbname postgres -Atc "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE';")"
           echo "Tabelas públicas restauradas: $PUBLIC_TABLES"
           echo "Registros em public.product_images: $IMAGE_ROWS"
           echo "Objetos de product-images em storage.objects: $STORAGE_ROWS"
