@@ -799,6 +799,69 @@ jobs:
           fi
           echo "TESTE DE RESTAURAÇÃO APROVADO."
 
+      - name: Recuperar e validar arquivos físicos do bucket product-images
+        shell: bash
+        run: |
+          set -euo pipefail
+          RESTORE_DB_PASSWORD="$(cat "$RUNNER_TEMP/restore-db-password")"
+          R2_ENDPOINT="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          mkdir -p restore/storage/product-images
+          echo "Baixando cópia recuperável do bucket product-images a partir do R2."
+          aws s3 sync "s3://${R2_BUCKET}/storage/product-images/current/" restore/storage/product-images/ \
+            --endpoint-url "$R2_ENDPOINT" --region auto --only-show-errors
+          docker exec --env PGPASSWORD="$RESTORE_DB_PASSWORD" r2-restore-test \
+            psql --username supabase_admin --dbname postgres -X -qAt \
+              --set ON_ERROR_STOP=1 \
+              --command "SELECT name FROM storage.objects WHERE bucket_id = 'product-images' ORDER BY name;" \
+            > restore/expected-image-objects.txt
+          find restore/storage/product-images -type f -printf '%P\n' | LC_ALL=C sort > restore/downloaded-image-objects.txt
+          LC_ALL=C sort -o restore/expected-image-objects.txt restore/expected-image-objects.txt
+          EXPECTED_COUNT="$(wc -l < restore/expected-image-objects.txt | tr -d ' ')"
+          DOWNLOADED_COUNT="$(wc -l < restore/downloaded-image-objects.txt | tr -d ' ')"
+          echo "Objetos esperados no banco: $EXPECTED_COUNT"
+          echo "Arquivos recuperados do R2: $DOWNLOADED_COUNT"
+          if [[ "$EXPECTED_COUNT" -lt 1 || "$EXPECTED_COUNT" != "$DOWNLOADED_COUNT" ]]; then
+            echo "ERRO: quantidade de arquivos recuperados diferente dos registros do Storage."
+            exit 1
+          fi
+          if ! diff -u restore/expected-image-objects.txt restore/downloaded-image-objects.txt; then
+            echo "ERRO: nomes dos arquivos no R2 não correspondem aos registros restaurados."
+            exit 1
+          fi
+          python3 -m pip install --quiet Pillow
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          import sys
+
+          root = Path("restore/storage/product-images")
+          files = sorted(p for p in root.rglob("*") if p.is_file())
+          total_bytes = 0
+          failures = []
+          for path in files:
+              try:
+                  size = path.stat().st_size
+                  if size <= 0:
+                      raise ValueError("arquivo vazio")
+                  total_bytes += size
+                  with Image.open(path) as img:
+                      img.verify()
+              except Exception as exc:
+                  failures.append((str(path.relative_to(root)), str(exc)))
+          print(f"Arquivos de imagem recuperados e verificados: {len(files)}")
+          print(f"Total recuperado: {total_bytes} bytes")
+          if failures:
+              print(f"Arquivos inválidos: {len(failures)}")
+              for name, error in failures[:20]:
+                  print(f" - {name}: {error}")
+              sys.exit(1)
+          if not files:
+              print("Nenhum arquivo de imagem foi recuperado.")
+              sys.exit(1)
+          print("Integridade dos arquivos de imagem aprovada.")
+          PY
+          echo "TESTE DE RECUPERAÇÃO DOS ARQUIVOS product-images APROVADO."
+          
       - name: Remover banco temporário e arquivos sensíveis
         if: always()
         shell: bash
