@@ -249,14 +249,30 @@ export default function ProductImages({ variant, productName, notify }) {
       }
     }
 
-    const { error } = await supabase
+    const { data: authData, error: authError } = await supabase.auth.getUser();
+    const user = authData?.user;
+
+    if (authError || !user) {
+      message('Não foi possível confirmar o usuário para remover o registro. Entre novamente no sistema.', true);
+      setDeletingId(null);
+      await loadImages();
+      return;
+    }
+
+    const { data: deletedRows, error } = await supabase
       .from('product_images')
       .delete()
       .eq('id', image.id)
-      .eq('variant_id', variant.id);
+      .eq('variant_id', variant.id)
+      .eq('user_id', user.id)
+      .select('id');
 
     if (error) {
       message('Erro ao remover registro da foto: ' + error.message, true);
+      await loadImages();
+    } else if (!deletedRows || deletedRows.length === 0) {
+      message('O arquivo do armazenamento foi tratado, mas o banco não confirmou a remoção do registro. A foto foi mantida na lista para evitar falso sucesso.', true);
+      await loadImages();
     } else {
       message('Foto excluída!');
       await loadImages();
