@@ -172,6 +172,8 @@ jobs:
             created_at timestamptz NOT NULL DEFAULT now(),
             updated_at timestamptz NOT NULL DEFAULT now()
           );
+          ALTER TABLE auth.custom_oauth_providers
+            ADD COLUMN IF NOT EXISTS custom_claims_allowlist text[] NOT NULL DEFAULT '{}'::text[];
           CREATE INDEX IF NOT EXISTS custom_oauth_providers_identifier_idx ON auth.custom_oauth_providers (identifier);
           CREATE INDEX IF NOT EXISTS custom_oauth_providers_provider_type_idx ON auth.custom_oauth_providers (provider_type);
           CREATE INDEX IF NOT EXISTS custom_oauth_providers_enabled_idx ON auth.custom_oauth_providers (enabled);
@@ -224,6 +226,8 @@ jobs:
             created_at timestamptz NOT NULL DEFAULT now(),
             updated_at timestamptz NOT NULL DEFAULT now()
           );
+          ALTER TABLE auth.custom_oauth_providers
+            ADD COLUMN IF NOT EXISTS custom_claims_allowlist text[] NOT NULL DEFAULT '{}'::text[];
           SQL
 
           docker exec --env PGPASSWORD="$RESTORE_DB_PASSWORD" r2-restore-test \
