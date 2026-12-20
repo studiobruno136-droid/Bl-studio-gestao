@@ -1,0 +1,139 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Bell, BellRing, CalendarClock, CheckCircle2, Clock3, Package, RefreshCw } from 'lucide-react';
+import { supabase } from './supabase';
+
+const money = v => Number(v || 0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const key = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const fmt = d => d ? new Intl.DateTimeFormat('pt-BR',{dateStyle:'medium',timeZone:'America/Sao_Paulo'}).format(d) : '—';
+const fmtTime = v => new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'}).format(new Date(v));
+
+function easter(year) {
+  const a=year%19,b=Math.floor(year/100),c=year%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3);
+  const h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451);
+  const month=Math.floor((h+l-7*m+114)/31),day=(h+l-7*m+114)%31+1;
+  return new Date(year,month-1,day);
+}
+function holidaySet(year) {
+  const fixed=['01-01','04-09','04-21','05-01','07-09','09-07','10-12','11-02','11-15','11-20','12-08','12-25'];
+  const e=easter(year), movable=[-2,60].map(n=>{const d=new Date(e);d.setDate(d.getDate()+n);return key(d);});
+  return new Set([...fixed.map(x=>year+'-'+x),...movable]);
+}
+function businessDay(d) { return d.getDay()!==0&&d.getDay()!==6&&!holidaySet(d.getFullYear()).has(key(d)); }
+function localDate(value) {
+  const parts=new Intl.DateTimeFormat('en-US',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(value));
+  const p=Object.fromEntries(parts.map(x=>[x.type,x.value]));
+  return new Date(Number(p.year),Number(p.month)-1,Number(p.day));
+}
+function deadlines(order) {
+  if(order.status!=='paid'||!order.payment_verified_at) return {post:null,delivery:null};
+  // Dia seguinte ao pagamento é o respiro; postar no próximo dia útil após esse dia.
+  const buffer=localDate(order.payment_verified_at); buffer.setDate(buffer.getDate()+1);
+  let post=new Date(buffer);
+  if(businessDay(buffer)) post.setDate(post.getDate()+1);
+  while(!businessDay(post)) post.setDate(post.getDate()+1);
+  const days=Number(order.shipping_quote_snapshot?.delivery_days||0);
+  let delivery=null;
+  const local=/retirada|b&l studio/i.test(order.shipping_service_name||'');
+  if(days>0&&!local) {
+    delivery=new Date(post); let n=0;
+    while(n<days) { delivery.setDate(delivery.getDate()+1); if(businessDay(delivery)) n++; }
+  }
+  return {post,delivery};
+}
+const statusText=s=>({paid:'Pagamento confirmado',pending_payment:'Aguardando pagamento',payment_failed:'Pagamento não concluído',cancelled:'Cancelado',refunded:'Reembolsado'})[s]||s||'—';
+
+export default function Orders({notify=()=>{}}) {
+  const [orders,setOrders]=useState([]);
+  const [loading,setLoading]=useState(true);
+  const [filter,setFilter]=useState('all');
+  const [expanded,setExpanded]=useState('');
+  const [permission,setPermission]=useState(typeof Notification!=='undefined'?Notification.permission:'unsupported');
+  const load=useCallback(async()=>{
+    setLoading(true);
+    const {data,error}=await supabase.from('store_orders')
+      .select('id,order_nsu,status,customer_name,customer_email,customer_phone,shipping_postal_code,shipping_street,shipping_number,shipping_complement,shipping_neighborhood,shipping_city,shipping_state,items_subtotal,shipping_amount,total_amount,shipping_service_name,shipping_quote_snapshot,payment_verified_at,created_at,store_order_items(id,product_name_snapshot,variant_description_snapshot,quantity,unit_price,line_total)')
+      .order('created_at',{ascending:false}).limit(100);
+    if(error) { notify('Erro ao carregar pedidos do site: '+error.message); setOrders([]); }
+    else setOrders(data||[]);
+    setLoading(false);
+  },[notify]);
+  useEffect(()=>{load();},[load]);
+  useEffect(()=>{
+    const channel=supabase.channel('bl-site-orders')
+      .on('postgres_changes',{event:'INSERT',schema:'public',table:'store_orders'},()=>{
+        load(); notify('Novo pedido recebido pelo site!');
+        if(typeof Notification!=='undefined'&&Notification.permission==='granted') new Notification('Novo pedido na B&L Studio',{body:'Abra a Gestão para conferir os detalhes.'});
+      })
+      .on('postgres_changes',{event:'UPDATE',schema:'public',table:'store_orders'},payload=>{
+        if(payload.new?.status==='paid'&&payload.old?.status!=='paid') {
+          notify('Pagamento confirmado! Pedido pronto para separação.');
+          if(typeof Notification!=='undefined'&&Notification.permission==='granted') new Notification('Pagamento confirmado!',{body:'Um pedido da B&L Studio foi pago.'});
+        }
+        load();
+      }).subscribe();
+    return ()=>{supabase.removeChannel(channel);};
+  },[load,notify]);
+  const askPermission=async()=>{
+    if(typeof Notification==='undefined') return notify('Este navegador não oferece notificações.');
+    const result=await Notification.requestPermission(); setPermission(result);
+    notify(result==='granted'?'Notificações ativadas enquanto a Gestão estiver aberta.':'Permissão de notificação não concedida.');
+  };
+  const visible=useMemo(()=>orders.filter(o=>filter==='all'||(filter==='paid'?o.status==='paid':o.status==='pending_payment')),[orders,filter]);
+  const paid=orders.filter(o=>o.status==='paid').length;
+  const pending=orders.filter(o=>o.status==='pending_payment').length;
+  const dueSoon=orders.filter(o=>{const d=deadlines(o).post;if(!d)return false;const today=localDate(Date.now());return (d-today)/86400000<=1&&(d-today)/86400000>=0;}).length;
+
+  return <>
+    <div className="welcome-row">
+      <div><div className="eyebrow">COMERCIAL · LOJA ONLINE</div><h1>Pedidos do site</h1><p>Pedidos, pagamentos, separação e prazos de postagem.</p></div>
+      <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+        <button className="secondary-button" onClick={load} disabled={loading}><RefreshCw size={16}/> Atualizar</button>
+        <button className="secondary-button" onClick={askPermission} disabled={permission==='granted'||permission==='unsupported'}><Bell size={16}/> {permission==='granted'?'Notificações ativadas':'Ativar notificações'}</button>
+      </div>
+    </div>
+    <div className="mini-stats">
+      <div><span>Pedidos registrados</span><b>{orders.length}</b></div>
+      <div><span>Pagamentos confirmados</span><b>{paid}</b></div>
+      <div><span>Aguardando pagamento</span><b>{pending}</b></div>
+      <div><span>Postagem próxima</span><b>{dueSoon}</b></div>
+    </div>
+    <div className="panel table-panel">
+      <div className="table-toolbar" style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap'}}>
+        <div><h3><Package size={17} style={{verticalAlign:'-3px',marginRight:7}}/>Fila de pedidos</h3><p>O estoque é baixado somente após a confirmação do pagamento.</p></div>
+        <div style={{display:'flex',gap:7}}>{['all','paid','pending'].map(k=><button key={k} className={filter===k?'primary-button':'secondary-button'} onClick={()=>setFilter(k)}>{k==='all'?'Todos':k==='paid'?'Pagos':'Aguardando'}</button>)}</div>
+      </div>
+      {loading?<div className="empty-state">Carregando pedidos...</div>:visible.length===0?<div className="empty-state"><div className="empty-icon"><Package size={26}/></div><b>Nenhum pedido nesta categoria</b><p>Os pedidos iniciados na loja aparecerão aqui.</p></div>:
+      <div style={{display:'grid',gap:12,padding:16}}>
+        {visible.map(o=>{
+          const d=deadlines(o),open=expanded===o.id,local=/retirada|b&l studio/i.test(o.shipping_service_name||'');
+          const today=localDate(Date.now()),delta=d.post?Math.round((d.post-today)/86400000):99,late=delta<0,urgent=delta>=0&&delta<=1;
+          return <article key={o.id} style={{border:'1px solid #49365f',borderRadius:12,padding:14,background:'#110d19'}}>
+            <div style={{display:'flex',justifyContent:'space-between',gap:12,flexWrap:'wrap'}}>
+              <div><b>Pedido {String(o.order_nsu||'').slice(0,8).toUpperCase()}</b><div style={{fontSize:12,color:'#b5a5c8',marginTop:4}}>Recebido: {fmtTime(o.created_at)}</div></div>
+              <span className={o.status==='paid'?'status-pill ok':o.status==='pending_payment'?'status-pill low':'status-pill'}>{o.status==='paid'?<CheckCircle2 size={13}/>:<Clock3 size={13}/>} {statusText(o.status)}</span>
+            </div>
+            <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(145px,1fr))',gap:12,marginTop:14}}>
+              <div><small style={{color:'#b5a5c8'}}>Cliente</small><div><b>{o.customer_name}</b></div><small>{o.customer_phone}</small></div>
+              <div><small style={{color:'#b5a5c8'}}>Total</small><div><b>{money(o.total_amount)}</b></div><small>Produtos {money(o.items_subtotal)} + envio {money(o.shipping_amount)}</small></div>
+              <div><small style={{color:'#b5a5c8'}}>Envio</small><div><b>{o.shipping_service_name||'—'}</b></div><small>{o.shipping_city}/{o.shipping_state} · CEP {o.shipping_postal_code}</small></div>
+              <div><small style={{color:'#b5a5c8'}}>Postagem até</small><div><b style={{color:late?'#ff8b8b':urgent?'#ffd38a':'#e8d9ff'}}>{d.post?fmt(d.post):'Após pagamento'}</b></div><small>{d.post?'Dia seguinte reservado para preparação.':'Aguardando confirmação.'}</small></div>
+            </div>
+            {d.delivery&&<p style={{fontSize:12,color:'#cdbce0',margin:'10px 0 0'}}>Previsão estimada de entrega: <b>{fmt(d.delivery)}</b> (prazo informado pela transportadora).</p>}
+            {d.post&&local&&<p style={{fontSize:12,color:'#cdbce0',margin:'10px 0 0'}}>Combine a retirada/entrega local diretamente com o cliente.</p>}
+            {late&&<p style={{fontSize:12,color:'#ff9b9b',fontWeight:700,margin:'10px 0 0'}}>Prazo de postagem vencido.</p>}
+            {urgent&&!late&&<p style={{fontSize:12,color:'#ffd38a',fontWeight:700,margin:'10px 0 0'}}>Atenção: postagem próxima.</p>}
+            <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginTop:13,gap:8}}><span style={{fontSize:12,color:'#b5a5c8'}}>{o.store_order_items?.length||0} item(ns)</span><button className="secondary-button" onClick={()=>setExpanded(open?'':o.id)}>{open?'Ocultar detalhes':'Ver detalhes'}</button></div>
+            {open&&<div style={{borderTop:'1px solid #352747',marginTop:12,paddingTop:12}}>
+              <b>Produtos do pedido</b>
+              {(o.store_order_items||[]).map(i=><div key={i.id} style={{display:'flex',justifyContent:'space-between',gap:12,padding:'9px 0',borderBottom:'1px solid #241a32',fontSize:13}}><div><b>{i.product_name_snapshot}</b><div style={{color:'#b5a5c8'}}>{i.variant_description_snapshot||'—'} · Qtd. {i.quantity}</div></div><b>{money(i.line_total)}</b></div>)}
+              <p style={{fontSize:13,color:'#d8c9e8'}}><b>Endereço:</b> {o.shipping_street}, {o.shipping_number}{o.shipping_complement?' · '+o.shipping_complement:''}, {o.shipping_neighborhood}, {o.shipping_city}/{o.shipping_state}</p>
+              <p style={{fontSize:13,color:'#d8c9e8'}}><b>E-mail:</b> {o.customer_email||'—'}</p>
+            </div>}
+          </article>;
+        })}
+      </div>}
+    </div>
+    <div className="form-hint" style={{marginTop:12,display:'flex',gap:8,alignItems:'flex-start'}}><CalendarClock size={16}/> Regra de prazo: o dia seguinte ao pagamento é o respiro para separar e conferir. A postagem vence no próximo dia útil depois desse dia. Fins de semana e feriados nacionais, estaduais de SP e municipais de Mogi Guaçu são considerados.</div>
+    <div className="form-hint" style={{marginTop:7,display:'flex',gap:8,alignItems:'flex-start'}}><BellRing size={16}/> Notificações em tempo real nesta tela quando a Gestão estiver aberta. O aviso com o aplicativo fechado será ativado na etapa de configuração do push.</div>
+  </>;
+}
