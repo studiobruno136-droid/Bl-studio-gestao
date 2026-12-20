@@ -241,6 +241,38 @@ jobs:
           docker exec -i --env PGPASSWORD="$RESTORE_DB_PASSWORD" r2-restore-test \
             psql --username supabase_admin --dbname postgres --set ON_ERROR_STOP=1 <<'SQL'
           CREATE SCHEMA IF NOT EXISTS auth;
+          -- Estrutura da migration oficial 20250731150234 do Supabase Auth.
+          -- Necessária porque a imagem temporária pode não trazer OAuth Clients.
+          DO $restore$
+          BEGIN
+            CREATE TYPE auth.oauth_registration_type AS ENUM ('dynamic', 'manual');
+          EXCEPTION
+            WHEN duplicate_object THEN NULL;
+          END
+          $restore$;
+          CREATE TABLE IF NOT EXISTS auth.oauth_clients (
+            id uuid NOT NULL,
+            client_id text NOT NULL,
+            client_secret_hash text NOT NULL,
+            registration_type auth.oauth_registration_type NOT NULL,
+            redirect_uris text NOT NULL,
+            grant_types text NOT NULL,
+            client_name text,
+            client_uri text,
+            logo_uri text,
+            created_at timestamptz NOT NULL DEFAULT now(),
+            updated_at timestamptz NOT NULL DEFAULT now(),
+            deleted_at timestamptz,
+            CONSTRAINT oauth_clients_pkey PRIMARY KEY (id),
+            CONSTRAINT oauth_clients_client_id_key UNIQUE (client_id),
+            CONSTRAINT oauth_clients_client_name_length CHECK (char_length(client_name) <= 1024),
+            CONSTRAINT oauth_clients_client_uri_length CHECK (char_length(client_uri) <= 2048),
+            CONSTRAINT oauth_clients_logo_uri_length CHECK (char_length(logo_uri) <= 2048)
+          );
+          CREATE INDEX IF NOT EXISTS oauth_clients_client_id_idx
+            ON auth.oauth_clients (client_id);
+          CREATE INDEX IF NOT EXISTS oauth_clients_deleted_at_idx
+            ON auth.oauth_clients (deleted_at);
           -- A imagem temporária pode não incluir auth.identities. Criamos a estrutura
           -- compatível com o Auth atual somente para permitir a carga do dump isolado.
           CREATE TABLE IF NOT EXISTS auth.identities (
