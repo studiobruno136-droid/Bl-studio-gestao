@@ -241,6 +241,21 @@ jobs:
           docker exec -i --env PGPASSWORD="$RESTORE_DB_PASSWORD" r2-restore-test \
             psql --username supabase_admin --dbname postgres --set ON_ERROR_STOP=1 <<'SQL'
           CREATE SCHEMA IF NOT EXISTS auth;
+          -- A imagem temporária pode não incluir auth.identities. Criamos a estrutura
+          -- compatível com o Auth atual somente para permitir a carga do dump isolado.
+          CREATE TABLE IF NOT EXISTS auth.identities (
+            id text NOT NULL,
+            provider_id text NOT NULL,
+            user_id uuid NOT NULL,
+            identity_data jsonb NOT NULL,
+            provider text NOT NULL,
+            last_sign_in_at timestamptz,
+            created_at timestamptz,
+            updated_at timestamptz,
+            email text GENERATED ALWAYS AS (lower(identity_data ->> 'email')) STORED,
+            CONSTRAINT identities_pkey PRIMARY KEY (provider, id),
+            CONSTRAINT identities_provider_id_provider_key UNIQUE (provider_id, provider)
+          );
           -- Compatibilidade com a versão de Auth usada no backup; somente no banco temporário.
           ALTER TABLE IF EXISTS auth.users
             ADD COLUMN IF NOT EXISTS email_confirmed_at timestamptz,
