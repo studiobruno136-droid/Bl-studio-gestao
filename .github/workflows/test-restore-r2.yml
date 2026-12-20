@@ -296,6 +296,29 @@ jobs:
             WHERE token_endpoint_auth_method IS NULL;
           ALTER TABLE auth.oauth_clients
             ALTER COLUMN token_endpoint_auth_method SET NOT NULL;
+          -- Estrutura base de auth.sessions conforme migration oficial 20220811173540,
+          -- complementada com os campos usados pelo modelo atual do Supabase Auth.
+          -- Existe somente no PostgreSQL descartável deste teste.
+          CREATE TABLE IF NOT EXISTS auth.sessions (
+            id uuid NOT NULL,
+            user_id uuid NOT NULL,
+            created_at timestamptz,
+            updated_at timestamptz,
+            not_after timestamptz,
+            factor_id uuid,
+            aal text,
+            refreshed_at timestamp without time zone,
+            user_agent text,
+            ip inet,
+            tag text,
+            oauth_client_id uuid,
+            scopes text,
+            refresh_token_hmac_key text,
+            refresh_token_counter bigint,
+            CONSTRAINT sessions_pkey PRIMARY KEY (id)
+          );
+          CREATE INDEX IF NOT EXISTS sessions_user_id_idx ON auth.sessions (user_id);
+          CREATE INDEX IF NOT EXISTS user_id_created_at_idx ON auth.sessions (user_id, created_at);
           -- A imagem temporária pode não incluir auth.identities. Criamos a estrutura
           -- compatível com o Auth atual somente para permitir a carga do dump isolado.
           CREATE TABLE IF NOT EXISTS auth.identities (
