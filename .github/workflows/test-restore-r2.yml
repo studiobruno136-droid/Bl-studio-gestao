@@ -262,7 +262,8 @@ jobs:
             ADD COLUMN IF NOT EXISTS reauthentication_sent_at timestamptz,
             ADD COLUMN IF NOT EXISTS is_sso_user boolean NOT NULL DEFAULT false,
             ADD COLUMN IF NOT EXISTS is_anonymous boolean NOT NULL DEFAULT false,
-            ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
+            ADD COLUMN IF NOT EXISTS deleted_at timestamptz,
+            ADD COLUMN IF NOT EXISTS banned_until timestamptz;
           CREATE TABLE IF NOT EXISTS auth.flow_state (
             id uuid PRIMARY KEY,
             user_id uuid,
