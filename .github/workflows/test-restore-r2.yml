@@ -575,6 +575,134 @@ jobs:
             ADD COLUMN IF NOT EXISTS client_assertion_audience text;
           SQL
 
+          # Compatibilizar Auth e Storage usando definições alinhadas às migrations oficiais.
+          # Tudo é criado exclusivamente no PostgreSQL descartável deste job.
+          docker exec -i --env PGPASSWORD="$RESTORE_DB_PASSWORD" r2-restore-test \
+            psql --username supabase_admin --dbname postgres --set ON_ERROR_STOP=1 <<'SQL'
+          CREATE SCHEMA IF NOT EXISTS auth;
+          CREATE SCHEMA IF NOT EXISTS storage;
+          ALTER TABLE IF EXISTS auth.refresh_tokens
+            ADD COLUMN IF NOT EXISTS parent varchar(255),
+            ADD COLUMN IF NOT EXISTS session_id uuid;
+          CREATE TABLE IF NOT EXISTS auth.sso_providers (
+            id uuid PRIMARY KEY, resource_id text, created_at timestamptz, updated_at timestamptz, disabled boolean
+          );
+          CREATE TABLE IF NOT EXISTS auth.sso_domains (
+            id uuid PRIMARY KEY, sso_provider_id uuid NOT NULL REFERENCES auth.sso_providers(id) ON DELETE CASCADE,
+            domain text NOT NULL, created_at timestamptz, updated_at timestamptz
+          );
+          CREATE TABLE IF NOT EXISTS auth.saml_providers (
+            id uuid PRIMARY KEY, sso_provider_id uuid NOT NULL REFERENCES auth.sso_providers(id) ON DELETE CASCADE,
+            entity_id text NOT NULL UNIQUE, metadata_xml text NOT NULL, metadata_url text,
+            attribute_mapping jsonb, created_at timestamptz, updated_at timestamptz,
+            name_id_format text, dedicated_scope boolean
+          );
+          CREATE TABLE IF NOT EXISTS auth.saml_relay_states (
+            id uuid PRIMARY KEY, sso_provider_id uuid NOT NULL REFERENCES auth.sso_providers(id) ON DELETE CASCADE,
+            request_id text NOT NULL, for_email text, redirect_to text, created_at timestamptz,
+            updated_at timestamptz, flow_state_id uuid
+          );
+          DO $restore$
+          BEGIN
+            CREATE TYPE auth.one_time_token_type AS ENUM (
+              'confirmation_token','reauthentication_token','recovery_token',
+              'email_change_token_new','email_change_token_current','phone_change_token'
+            );
+          EXCEPTION WHEN duplicate_object THEN NULL;
+          END
+          $restore$;
+          CREATE TABLE IF NOT EXISTS auth.one_time_tokens (
+            id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+            token_type auth.one_time_token_type NOT NULL, token_hash text NOT NULL, relates_to text NOT NULL,
+            created_at timestamp without time zone NOT NULL DEFAULT now(),
+            updated_at timestamp without time zone NOT NULL DEFAULT now(),
+            expires_at timestamptz, link_token_hash text, CHECK (char_length(token_hash) > 0)
+          );
+          CREATE TABLE IF NOT EXISTS auth.webauthn_credentials (
+            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+            user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+            credential_id bytea NOT NULL UNIQUE, public_key bytea NOT NULL,
+            attestation_type text NOT NULL DEFAULT '', aaguid uuid, sign_count bigint NOT NULL DEFAULT 0,
+            transports jsonb NOT NULL DEFAULT '[]'::jsonb, backup_eligible boolean NOT NULL DEFAULT false,
+            backed_up boolean NOT NULL DEFAULT false, friendly_name text NOT NULL DEFAULT '',
+            created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+            last_used_at timestamptz
+          );
+          CREATE TABLE IF NOT EXISTS auth.webauthn_challenges (
+            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+            user_id uuid REFERENCES auth.users(id) ON DELETE CASCADE,
+            challenge_type text NOT NULL CHECK (challenge_type IN ('signup','registration','authentication')),
+            session_data jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), expires_at timestamptz NOT NULL
+          );
+          CREATE TABLE IF NOT EXISTS auth.scim_users (
+            id uuid PRIMARY KEY, sso_provider_id uuid NOT NULL REFERENCES auth.sso_providers(id) ON DELETE CASCADE,
+            user_id uuid REFERENCES auth.users(id) ON DELETE SET NULL, resource jsonb NOT NULL,
+            user_name text GENERATED ALWAYS AS (lower(resource->>'userName')) STORED,
+            external_id text GENERATED ALWAYS AS (resource->>'externalId') STORED,
+            active boolean GENERATED ALWAYS AS (coalesce((resource->>'active')::boolean, true)) STORED,
+            created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+            deleted_at timestamptz
+          );
+          CREATE TABLE IF NOT EXISTS auth.scim_tokens (
+            id uuid PRIMARY KEY, sso_provider_id uuid NOT NULL REFERENCES auth.sso_providers(id) ON DELETE CASCADE,
+            token_hash text NOT NULL UNIQUE, prefix text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
+            expires_at timestamptz, revoked_at timestamptz, last_used_at timestamptz
+          );
+          -- A imagem PostgreSQL pode não trazer sequer as tabelas-base do Storage.
+          -- Recriar o núcleo mínimo da migration oficial 0002 antes de aplicar colunas posteriores.
+          CREATE TABLE IF NOT EXISTS storage.buckets (
+            id text PRIMARY KEY, name text NOT NULL, owner uuid,
+            created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
+          );
+          CREATE TABLE IF NOT EXISTS storage.objects (
+            id uuid PRIMARY KEY DEFAULT gen_random_uuid(), bucket_id text REFERENCES storage.buckets(id),
+            name text, owner uuid, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now(),
+            last_accessed_at timestamptz DEFAULT now(), metadata jsonb
+          );
+          ALTER TABLE storage.buckets
+            ADD COLUMN IF NOT EXISTS owner_id text, ADD COLUMN IF NOT EXISTS allowed_mime_types text[],
+            ADD COLUMN IF NOT EXISTS avif_autodetection boolean NOT NULL DEFAULT false,
+            ADD COLUMN IF NOT EXISTS file_size_limit bigint, ADD COLUMN IF NOT EXISTS lifecycle_configuration jsonb,
+            ADD COLUMN IF NOT EXISTS lifecycle_configuration_generation uuid,
+            ADD COLUMN IF NOT EXISTS versioning_status text NOT NULL DEFAULT 'DISABLED',
+            ADD COLUMN IF NOT EXISTS public boolean NOT NULL DEFAULT false,
+            ADD COLUMN IF NOT EXISTS type storage.buckettype NOT NULL DEFAULT 'STANDARD';
+          ALTER TABLE storage.objects
+            ADD COLUMN IF NOT EXISTS version text, ADD COLUMN IF NOT EXISTS owner_id text,
+            ADD COLUMN IF NOT EXISTS user_metadata jsonb, ADD COLUMN IF NOT EXISTS archived_at timestamptz,
+            ADD COLUMN IF NOT EXISTS is_delete_marker boolean NOT NULL DEFAULT false,
+            ADD COLUMN IF NOT EXISTS is_versioned boolean NOT NULL DEFAULT false;
+          CREATE TABLE IF NOT EXISTS storage.buckets_analytics (
+            id text PRIMARY KEY, type storage.buckettype NOT NULL DEFAULT 'ANALYTICS',
+            format text NOT NULL DEFAULT 'ICEBERG', created_at timestamptz NOT NULL DEFAULT now(),
+            updated_at timestamptz NOT NULL DEFAULT now(), deleted_at timestamptz
+          );
+          CREATE TABLE IF NOT EXISTS storage.s3_multipart_uploads (
+            id text PRIMARY KEY, in_progress_size bigint NOT NULL DEFAULT 0, upload_signature text NOT NULL,
+            bucket_id text NOT NULL REFERENCES storage.buckets(id), key text COLLATE "C" NOT NULL,
+            version text NOT NULL, owner_id text, created_at timestamptz NOT NULL DEFAULT now(),
+            metadata jsonb, user_metadata jsonb
+          );
+          CREATE TABLE IF NOT EXISTS storage.s3_multipart_uploads_parts (
+            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+            upload_id text NOT NULL REFERENCES storage.s3_multipart_uploads(id) ON DELETE CASCADE,
+            size bigint NOT NULL DEFAULT 0, part_number integer NOT NULL,
+            bucket_id text NOT NULL REFERENCES storage.buckets(id), key text COLLATE "C" NOT NULL,
+            etag text NOT NULL, owner_id text, version text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
+          );
+          CREATE TABLE IF NOT EXISTS storage.bucket_lifecycle_states (
+            bucket_id text PRIMARY KEY REFERENCES storage.buckets(id) ON DELETE CASCADE,
+            generation uuid, next_run_at timestamptz, claim_id uuid, claim_until timestamptz,
+            continuation jsonb, last_started_at timestamptz, last_completed_at timestamptz,
+            last_success_at timestamptz, last_result jsonb, failure_count integer NOT NULL DEFAULT 0,
+            last_error jsonb, updated_at timestamptz NOT NULL DEFAULT now()
+          );
+          CREATE TABLE IF NOT EXISTS storage.lifecycle_abandoned_artifacts (
+            bucket_id text NOT NULL, key text NOT NULL, name text NOT NULL, version text,
+            attempted_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (bucket_id, key)
+          );
+          SQL
+
           # Inventário preventivo: compara todas as tabelas/colunas COPY do backup
           # com o schema já preparado. Não imprime linhas nem valores do backup.
           python3 - <<'PY'
