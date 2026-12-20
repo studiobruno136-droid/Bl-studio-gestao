@@ -575,6 +575,58 @@ jobs:
             ADD COLUMN IF NOT EXISTS client_assertion_audience text;
           SQL
 
+          # Inventário preventivo: compara todas as tabelas/colunas COPY do backup
+          # com o schema já preparado. Não imprime linhas nem valores do backup.
+          python3 - <<'PY'
+          import os, re, subprocess, sys
+          from collections import defaultdict
+
+          path = "restore/extracted/data.sql"
+          pattern = re.compile(r'^COPY\\s+(?:(?:"?([A-Za-z_][\\w$]*)"?)\\.)?"?([A-Za-z_][\\w$]*)"?\\s*\\((.*?)\\)\\s+FROM\\s+stdin;', re.I)
+          tables = defaultdict(set)
+          with open(path, encoding="utf-8", errors="replace") as f:
+              for line in f:
+                  m = pattern.match(line)
+                  if not m:
+                      continue
+                  schema, table, raw_cols = m.groups()
+                  schema = schema or "public"
+                  cols = re.findall(r'"([^"]+)"|([A-Za-z_][\\w$]*)', raw_cols)
+                  tables[(schema, table)].update(a or b for a, b in cols)
+
+          env = os.environ.copy()
+          env["PGPASSWORD"] = open(os.path.join(os.environ["RUNNER_TEMP"], "restore-db-password")).read().strip()
+          base = ["docker", "exec", "--env", "PGPASSWORD=" + env["PGPASSWORD"],
+                  "r2-restore-test", "psql", "-X", "-qAt",
+                  "--username", "supabase_admin", "--dbname", "postgres",
+                  "--set", "ON_ERROR_STOP=1", "--command"]
+          missing_tables, missing_columns = [], []
+          for (schema, table), cols in sorted(tables.items()):
+              reg = subprocess.check_output(base + [f"SELECT to_regclass('""{schema}"".""{table}""') IS NOT NULL;"], text=True).strip()
+              if reg != "t":
+                  missing_tables.append(f"{schema}.{table}")
+                  continue
+              present = subprocess.check_output(base + [
+                  "SELECT column_name FROM information_schema.columns "
+                  f"WHERE table_schema = '{schema}' AND table_name = '{table}';"
+              ], text=True).splitlines()
+              absent = sorted(cols - set(present))
+              if absent:
+                  missing_columns.append((f"{schema}.{table}", absent))
+
+          print(f"Inventário do backup: {len(tables)} tabelas com COPY.")
+          if missing_tables:
+              print("TABELAS AUSENTES (todas identificadas antes da carga):")
+              for name in missing_tables: print(" - " + name)
+          if missing_columns:
+              print("COLUNAS AUSENTES (todas identificadas antes da carga):")
+              for name, cols in missing_columns: print(f" - {name}: {', '.join(cols)}")
+          if missing_tables or missing_columns:
+              print("Pré-verificação interrompida: corrigir o conjunto listado antes de importar.")
+              sys.exit(42)
+          print("Pré-verificação estrutural aprovada: todas as tabelas e colunas COPY existem.")
+          PY
+
           docker exec --env PGPASSWORD="$RESTORE_DB_PASSWORD" r2-restore-test \
             psql --username supabase_admin --dbname postgres \
               --set ON_ERROR_STOP=1 \
