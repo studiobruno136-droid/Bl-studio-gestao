@@ -664,7 +664,9 @@ jobs:
             ADD COLUMN IF NOT EXISTS avif_autodetection boolean NOT NULL DEFAULT false,
             ADD COLUMN IF NOT EXISTS file_size_limit bigint, ADD COLUMN IF NOT EXISTS lifecycle_configuration jsonb,
             ADD COLUMN IF NOT EXISTS lifecycle_configuration_generation uuid,
-            ADD COLUMN IF NOT EXISTS versioning_status text NOT NULL DEFAULT 'DISABLED';
+            ADD COLUMN IF NOT EXISTS versioning_status text NOT NULL DEFAULT 'DISABLED',
+            ADD COLUMN IF NOT EXISTS public boolean NOT NULL DEFAULT false,
+            ADD COLUMN IF NOT EXISTS type storage.buckettype NOT NULL DEFAULT 'STANDARD';
           ALTER TABLE storage.objects
             ADD COLUMN IF NOT EXISTS version text, ADD COLUMN IF NOT EXISTS owner_id text,
             ADD COLUMN IF NOT EXISTS user_metadata jsonb, ADD COLUMN IF NOT EXISTS archived_at timestamptz,
