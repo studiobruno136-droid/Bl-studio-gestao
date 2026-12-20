@@ -130,14 +130,11 @@ function getLegacyKey(imageUrl) {
 
 async function verifyExisting(key, expectedSize, expectedHash) {
   const url = `${R2_PUBLIC_BASE_URL}/public/${encodedPath(key)}`;
-  const head = await fetch(url, { method: "HEAD" });
-  if (head.status === 404) return false;
-  if (!head.ok) throw new Error(`R2 HEAD failed for ${key}: HTTP ${head.status}`);
-  const actualSize = Number(head.headers.get("content-length"));
-  if (actualSize !== expectedSize) {
-    throw new Error(`R2 key collision: ${key} has size ${actualSize}, expected ${expectedSize}. Nothing overwritten.`);
-  }
-  const get = await checkedFetch(url, {}, `R2 read-back [${key}]`);
+  // The public Worker may not emit Content-Length on HEAD; GET is the
+  // authoritative integrity check and also works with streamed R2 metadata.
+  const get = await fetch(url);
+  if (get.status === 404) return false;
+  if (!get.ok) throw new Error(`R2 read-back failed for ${key}: HTTP ${get.status}`);
   const body = Buffer.from(await get.arrayBuffer());
   if (body.length !== expectedSize || sha256(body) !== expectedHash) {
     throw new Error(`R2 key collision/integrity failure for ${key}. Nothing overwritten.`);
