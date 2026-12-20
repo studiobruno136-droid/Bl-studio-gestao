@@ -60,7 +60,7 @@ export default function Orders({notify=()=>{}}) {
   const load=useCallback(async()=>{
     setLoading(true);
     const {data,error}=await supabase.from('store_orders')
-      .select('id,order_nsu,status,customer_name,customer_email,customer_phone,shipping_postal_code,shipping_street,shipping_number,shipping_complement,shipping_neighborhood,shipping_city,shipping_state,items_subtotal,shipping_amount,total_amount,shipping_service_name,shipping_quote_snapshot,payment_verified_at,created_at,store_order_items(id,product_name_snapshot,variant_description_snapshot,quantity,unit_price,line_total)')
+      .select('id,order_nsu,status,customer_name,customer_email,customer_phone,shipping_postal_code,shipping_street,shipping_number,shipping_complement,shipping_neighborhood,shipping_city,shipping_state,items_subtotal,shipping_amount,total_amount,shipping_service_name,shipping_quote_snapshot,payment_verified_at,expires_at,stock_reserved_at,stock_released_at,created_at,store_order_items(id,product_name_snapshot,variant_description_snapshot,quantity,unit_price,line_total)')
       .order('created_at',{ascending:false}).limit(100);
     if(error) { notify('Erro ao carregar pedidos do site: '+error.message); setOrders([]); }
     else setOrders(data||[]);
@@ -142,7 +142,7 @@ export default function Orders({notify=()=>{}}) {
     </div>
     <div className="panel table-panel">
       <div className="table-toolbar" style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap'}}>
-        <div><h3><Package size={17} style={{verticalAlign:'-3px',marginRight:7}}/>Fila de pedidos</h3><p>O estoque é baixado somente após a confirmação do pagamento.</p></div>
+        <div><h3><Package size={17} style={{verticalAlign:'-3px',marginRight:7}}/>Fila de pedidos</h3><p>O estoque fica reservado na criação do pedido; ao pagar, a reserva é confirmada. Sem pagamento em 1 hora, o pedido é cancelado e o estoque liberado.</p></div>
         <div style={{display:'flex',gap:7}}>{['all','paid','pending'].map(k=><button key={k} className={filter===k?'primary-button':'secondary-button'} onClick={()=>setFilter(k)}>{k==='all'?'Todos':k==='paid'?'Pagos':'Aguardando'}</button>)}</div>
       </div>
       {loading?<div className="empty-state">Carregando pedidos...</div>:visible.length===0?<div className="empty-state"><div className="empty-icon"><Package size={26}/></div><b>Nenhum pedido nesta categoria</b><p>Os pedidos iniciados na loja aparecerão aqui.</p></div>:
@@ -160,6 +160,7 @@ export default function Orders({notify=()=>{}}) {
               <div><small style={{color:'#b5a5c8'}}>Total</small><div><b>{money(o.total_amount)}</b></div><small>Produtos {money(o.items_subtotal)} + envio {money(o.shipping_amount)}</small></div>
               <div><small style={{color:'#b5a5c8'}}>Envio</small><div><b>{o.shipping_service_name||'—'}</b></div><small>{o.shipping_city}/{o.shipping_state} · CEP {o.shipping_postal_code}</small></div>
               <div><small style={{color:'#b5a5c8'}}>Postagem até</small><div><b style={{color:late?'#ff8b8b':urgent?'#ffd38a':'#e8d9ff'}}>{d.post?fmt(d.post):'Após pagamento'}</b></div><small>{d.post?'Dia seguinte reservado para preparação.':'Aguardando confirmação.'}</small></div>
+              {o.status==='pending_payment'&&<div><small style={{color:'#b5a5c8'}}>Limite para pagamento</small><div><b style={{color:'#ffd38a'}}>{o.expires_at?fmtTime(o.expires_at):'1 hora após o pedido'}</b></div><small>Após esse horário, o pedido é cancelado e o estoque volta a ficar disponível.</small></div>}
             </div>
             {d.delivery&&<p style={{fontSize:12,color:'#cdbce0',margin:'10px 0 0'}}>Previsão estimada de entrega: <b>{fmt(d.delivery)}</b> (prazo informado pela transportadora).</p>}
             {d.post&&local&&<p style={{fontSize:12,color:'#cdbce0',margin:'10px 0 0'}}>Combine a retirada/entrega local diretamente com o cliente.</p>}
@@ -177,6 +178,7 @@ export default function Orders({notify=()=>{}}) {
       </div>}
     </div>
     <div className="form-hint" style={{marginTop:12,display:'flex',gap:8,alignItems:'flex-start'}}><CalendarClock size={16}/> Regra de prazo: o dia seguinte ao pagamento é o respiro para separar e conferir. A postagem vence no próximo dia útil depois desse dia. Fins de semana e feriados nacionais, estaduais de SP e municipais de Mogi Guaçu são considerados.</div>
+    <div className="form-hint" style={{marginTop:7,display:'flex',gap:8,alignItems:'flex-start'}}><Clock3 size={16}/> Pedidos aguardando pagamento têm validade de 1 hora, qualquer que seja a forma de pagamento ou o frete. Ao vencer, são cancelados e a reserva retorna ao estoque automaticamente.</div>
     <div className="form-hint" style={{marginTop:7,display:'flex',gap:8,alignItems:'flex-start'}}><BellRing size={16}/> O push envia aviso mesmo com a Gestão fechada, depois que as chaves do serviço forem cadastradas no Supabase. Ative neste aparelho e mantenha as permissões do navegador liberadas.</div>
   </>;
 }
