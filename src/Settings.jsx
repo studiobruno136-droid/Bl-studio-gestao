@@ -14,7 +14,9 @@ import {
   Pencil,
   X,
   Power,
-  Trash2
+  Trash2,
+  Truck,
+  ExternalLink
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from './supabase';
 
@@ -42,6 +44,8 @@ const initialEquipment = {
 
 export default function Settings() {
   const [activeSection, setActiveSection] = useState('empresa');
+  const [melhorEnvioLoading, setMelhorEnvioLoading] = useState(false);
+  const [melhorEnvioMessage, setMelhorEnvioMessage] = useState('');
 
   // Dados da empresa
   const [company, setCompany] = useState(initialCompany);
@@ -61,12 +65,44 @@ export default function Settings() {
 
   const sections = [
     { id: 'empresa', label: 'Dados da empresa', icon: Building2 },
+    { id: 'integracoes', label: 'Integrações', icon: Truck },
     { id: 'equipamentos', label: 'Equipamentos', icon: Printer },
     { id: 'custos', label: 'Parâmetros de custos', icon: Calculator },
     { id: 'preferencias', label: 'Preferências do sistema', icon: SlidersHorizontal },
     { id: 'seguranca', label: 'Segurança', icon: ShieldCheck },
     { id: 'historico', label: 'Histórico de alterações', icon: History },
   ];
+
+  async function connectMelhorEnvio() {
+    if (!supabase || !isSupabaseConfigured) {
+      setMelhorEnvioMessage('Supabase não está configurado.');
+      return;
+    }
+
+    setMelhorEnvioLoading(true);
+    setMelhorEnvioMessage('');
+
+    try {
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !session?.access_token) {
+        throw new Error('Sua sessão expirou. Entre novamente no Gestão e tente conectar.');
+      }
+
+      const { data, error } = await supabase.functions.invoke('melhor-envio-oauth-start', {
+        method: 'POST'
+      });
+      if (error) throw error;
+      if (!data?.authorization_url) {
+        throw new Error(data?.error || 'Não foi possível iniciar a autorização do Melhor Envio.');
+      }
+
+      window.location.assign(data.authorization_url);
+    } catch (error) {
+      console.error('Erro ao iniciar conexão com Melhor Envio:', error);
+      setMelhorEnvioMessage(error.message || 'Não foi possível iniciar a conexão.');
+      setMelhorEnvioLoading(false);
+    }
+  }
 
   // Carregar dados da empresa
   useEffect(() => {
@@ -539,6 +575,29 @@ export default function Settings() {
                   </button>
                 </form>
               )}
+            </div>
+          )}
+
+          {/* INTEGRAÇÕES */}
+          {activeSection === 'integracoes' && (
+            <div className="settings-card">
+              <h2>Integrações</h2>
+              <p>Conecte serviços externos usados pela B&L Studio.</p>
+
+              <div className="settings-integration-card">
+                <div className="settings-integration-icon"><Truck size={22} /></div>
+                <div className="settings-integration-info">
+                  <h3>Melhor Envio</h3>
+                  <p>Autorize a consulta de cotações de frete no checkout da loja.</p>
+                  <small>Permissão solicitada nesta etapa: somente cálculo de frete. A integração não compra fretes nem gera etiquetas.</small>
+                </div>
+                <button type="button" onClick={connectMelhorEnvio} disabled={melhorEnvioLoading}>
+                  <ExternalLink size={16} />
+                  {melhorEnvioLoading ? 'Abrindo autorização...' : 'Conectar Melhor Envio'}
+                </button>
+              </div>
+
+              {melhorEnvioMessage && <div className="settings-message" role="alert">{melhorEnvioMessage}</div>}
             </div>
           )}
 
