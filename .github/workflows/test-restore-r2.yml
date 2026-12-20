@@ -129,6 +129,19 @@ jobs:
               --command "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace WHERE n.nspname = 'storage' AND t.typname = 'buckettype') THEN CREATE TYPE storage.buckettype AS ENUM ('STANDARD', 'ANALYTICS', 'VECTOR'); END IF; END \$\$;" \
               --command 'ALTER TYPE storage.buckettype OWNER TO supabase_storage_admin'
 
+      - name: Compatibilizar coluna do Auth no banco temporário
+        shell: bash
+        run: |
+          set -euo pipefail
+          RESTORE_DB_PASSWORD="$(cat "$RUNNER_TEMP/restore-db-password")"
+          # O dump de dados inclui auth.audit_log_entries.ip_address.
+          # A imagem base pode trazer uma definição anterior da tabela gerenciada pelo Auth.
+          # A coluna é adicionada somente ao PostgreSQL descartável do teste.
+          docker exec --env PGPASSWORD="$RESTORE_DB_PASSWORD" r2-restore-test \
+            psql --username supabase_admin --dbname postgres \
+              --set ON_ERROR_STOP=1 \
+              --command 'ALTER TABLE IF EXISTS auth.audit_log_entries ADD COLUMN IF NOT EXISTS ip_address varchar(64)'
+
       - name: Restaurar roles, schema e dados no banco temporário
         shell: bash
         run: |
