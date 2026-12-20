@@ -126,7 +126,7 @@ jobs:
           # somente o event trigger ligado a graphql.increment_schema_version().
           docker exec -i --env PGPASSWORD="$RESTORE_DB_PASSWORD" r2-restore-test \
             psql --username supabase_admin --dbname postgres --set ON_ERROR_STOP=1 <<'SQL'
-          DO $
+          DO $$
           DECLARE trigger_name text;
           BEGIN
             FOR trigger_name IN
@@ -141,7 +141,7 @@ jobs:
               RAISE NOTICE 'Event trigger GraphQL desativado no banco temporário: %', trigger_name;
             END LOOP;
           END
-          $;
+          $$;
           SQL
 
       - name: Preparar tipo-base do Supabase Storage
