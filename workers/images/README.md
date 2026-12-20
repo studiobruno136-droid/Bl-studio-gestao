@@ -18,13 +18,13 @@ Worker isolado para uploads autenticados e entrega pública de imagens pelo buck
 3. O token deve ter permissões mínimas para editar Workers Scripts e acessar o bucket R2 de imagens.
 4. Em Actions, executar manualmente **Deploy B&L Studio Images Worker**.
 5. Confirmar a URL `https://bl-studio-images.<subdominio-workers>.workers.dev`.
-6. Cadastrar o secret/repository variable `SUPABASE_ANON_KEY` não é necessário no Worker: configure a variável de ambiente `SUPABASE_ANON_KEY` no painel do Worker como secret (chave publishable/anon do projeto).
+6. No painel do Worker, cadastrar `SUPABASE_ANON_KEY` como secret, usando a chave publishable/anon do projeto Supabase. Não colocar essa chave no código-fonte nem no frontend.
 7. Para domínio próprio, configurar um Custom Domain no Worker depois de validar a URL workers.dev.
 
 ## Configuração do Worker
 
 - `SUPABASE_URL`: já está no arquivo de configuração e não é segredo.
-- `SUPABASE_ANON_KEY`: configurar como secret do Worker com `wrangler secret put SUPABASE_ANON_KEY --config workers/images/wrangler.toml`.
+- `SUPABASE_ANON_KEY`: secret obrigatório do Worker; também pode ser definido com `wrangler secret put SUPABASE_ANON_KEY --config workers/images/wrangler.toml`.
 - `ALLOWED_ORIGINS`: origens oficiais da Gestão e Vendas.
 - R2 binding: `BLSTUDIO_IMAGES` -> bucket `blstudio-images`.
 
