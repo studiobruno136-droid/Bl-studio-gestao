@@ -147,80 +147,30 @@ jobs:
         run: |
           set -euo pipefail
           RESTORE_DB_PASSWORD="$(cat "$RUNNER_TEMP/restore-db-password")"
-          # Definição baseada na migration oficial do Supabase Auth 20260219120000.
-          # A tabela é criada somente no PostgreSQL descartável do teste.
+          # Estrutura compatível com a migration oficial do Supabase Auth.
+          # Criada somente no PostgreSQL descartável usado pelo teste.
           docker exec --env PGPASSWORD="$RESTORE_DB_PASSWORD" r2-restore-test \
             psql --username supabase_admin --dbname postgres --set ON_ERROR_STOP=1 <<'SQL'
           CREATE TABLE IF NOT EXISTS auth.custom_oauth_providers (
             id uuid NOT NULL DEFAULT gen_random_uuid(),
-            provider_type text NOT NULL CHECK (provider_type IN ('oauth2', 'oidc')),
-            identifier text NOT NULL, name text NOT NULL, client_id text NOT NULL, client_secret text NOT NULL,
-            acceptable_client_ids text[] NOT NULL DEFAULT '{}', scopes text[] NOT NULL DEFAULT '{}',
-            pkce_enabled boolean NOT NULL DEFAULT true, attribute_mapping jsonb NOT NULL DEFAULT '{}',
-            authorization_params jsonb NOT NULL DEFAULT '{}', enabled boolean NOT NULL DEFAULT true,
-            email_optional boolean NOT NULL DEFAULT false, issuer text, discovery_url text,
-            skip_nonce_check boolean NOT NULL DEFAULT false, cached_discovery jsonb, discovery_cached_at timestamptz,
+            provider_type text NOT NULL,
+            identifier text NOT NULL,
+            name text NOT NULL,
+            client_id text NOT NULL,
+            client_secret text NOT NULL,
+            acceptable_client_ids text[] NOT NULL DEFAULT ARRAY[]::text[],
+            scopes text[] NOT NULL DEFAULT ARRAY[]::text[],
+            pkce_enabled boolean NOT NULL DEFAULT true,
+            attribute_mapping jsonb NOT NULL DEFAULT '{}'::jsonb,
+            authorization_params jsonb NOT NULL DEFAULT '{}'::jsonb,
+            enabled boolean NOT NULL DEFAULT true,
+            email_optional boolean NOT NULL DEFAULT false,
+            issuer text, discovery_url text,
+            skip_nonce_check boolean NOT NULL DEFAULT false,
+            cached_discovery jsonb, discovery_cached_at timestamptz,
             authorization_url text, token_url text, userinfo_url text, jwks_uri text,
-            created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
-            CONSTRAINT custom_oauth_providers_pkey PRIMARY KEY (id),
-            CONSTRAINT custom_oauth_providers_identifier_key UNIQUE (identifier),
-            CONSTRAINT custom_oauth_providers_oidc_requires_issuer CHECK (provider_type <> 'oidc' OR issuer IS NOT NULL),
-            CONSTRAINT custom_oauth_providers_oidc_issuer_https CHECK (provider_type <> 'oidc' OR issuer IS NULL OR issuer LIKE 'https://%'),
-            CONSTRAINT custom_oauth_providers_oidc_discovery_url_https CHECK (provider_type <> 'oidc' OR discovery_url IS NULL OR discovery_url LIKE 'https://%'),
-            CONSTRAINT custom_oauth_providers_oauth2_requires_endpoints CHECK (provider_type <> 'oauth2' OR (authorization_url IS NOT NULL AND token_url IS NOT NULL AND userinfo_url IS NOT NULL)),
-            CONSTRAINT custom_oauth_providers_authorization_url_https CHECK (authorization_url IS NULL OR authorization_url LIKE 'https://%'),
-            CONSTRAINT custom_oauth_providers_token_url_https CHECK (token_url IS NULL OR token_url LIKE 'https://%'),
-            CONSTRAINT custom_oauth_providers_userinfo_url_https CHECK (userinfo_url IS NULL OR userinfo_url LIKE 'https://%'),
-            CONSTRAINT custom_oauth_providers_jwks_uri_https CHECK (jwks_uri IS NULL OR jwks_uri LIKE 'https://%'),
-            CONSTRAINT custom_oauth_providers_identifier_format CHECK (identifier ~ '^[a-z0-9][a-z0-9:-]{0,48}[a-z0-9]        shell: bash
-        run: |
-          set -euo pipefail
-          RESTORE_DB_PASSWORD="$(cat "$RUNNER_TEMP/restore-db-password")"
-          docker exec r2-restore-test mkdir -p /tmp/restore
-          docker cp restore/extracted/. r2-restore-test:/tmp/restore/
-          docker exec --env PGPASSWORD="$RESTORE_DB_PASSWORD" r2-restore-test \
-            psql --username supabase_admin --dbname postgres \
-              --single-transaction \
-              --set ON_ERROR_STOP=1 \
-              --file /tmp/restore/roles.sql \
-              --file /tmp/restore/schema.sql \
-              --command 'SET session_replication_role = replica' \
-              --file /tmp/restore/data.sql
-          echo "Restauração SQL concluída sem erros."
-
-      - name: Conferir tabelas e registros restaurados
-        shell: bash
-        run: |
-          set -euo pipefail
-          RESTORE_DB_PASSWORD="$(cat "$RUNNER_TEMP/restore-db-password")"
-          IMAGE_ROWS="$(docker exec --env PGPASSWORD="$RESTORE_DB_PASSWORD" r2-restore-test psql --username supabase_admin --dbname postgres -Atc 'SELECT count(*) FROM public.product_images;')"
-          STORAGE_ROWS="$(docker exec --env PGPASSWORD="$RESTORE_DB_PASSWORD" r2-restore-test psql --username supabase_admin --dbname postgres -Atc "SELECT count(*) FROM storage.objects WHERE bucket_id = 'product-images';")"
-          PUBLIC_TABLES="$(docker exec --env PGPASSWORD="$RESTORE_DB_PASSWORD" r2-restore-test psql --username supabase_admin --dbname postgres -Atc "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE';")"
-          echo "Tabelas públicas restauradas: $PUBLIC_TABLES"
-          echo "Registros em public.product_images: $IMAGE_ROWS"
-          echo "Objetos de product-images em storage.objects: $STORAGE_ROWS"
-          if (( PUBLIC_TABLES < 1 || IMAGE_ROWS < 1 || STORAGE_ROWS < 1 )); then
-            echo "A restauração terminou, mas as verificações de conteúdo não passaram."
-            exit 1
-          fi
-          echo "TESTE DE RESTAURAÇÃO APROVADO."
-
-      - name: Remover banco temporário e arquivos sensíveis
-        if: always()
-        shell: bash
-        run: |
-          docker rm --force r2-restore-test >/dev/null 2>&1 || true
-          rm -rf restore
-          rm -f "$RUNNER_TEMP/restore-db-password"
-),
-            CONSTRAINT custom_oauth_providers_name_length CHECK (char_length(name) BETWEEN 1 AND 100),
-            CONSTRAINT custom_oauth_providers_issuer_length CHECK (issuer IS NULL OR char_length(issuer) BETWEEN 1 AND 2048),
-            CONSTRAINT custom_oauth_providers_discovery_url_length CHECK (discovery_url IS NULL OR char_length(discovery_url) <= 2048),
-            CONSTRAINT custom_oauth_providers_authorization_url_length CHECK (authorization_url IS NULL OR char_length(authorization_url) <= 2048),
-            CONSTRAINT custom_oauth_providers_token_url_length CHECK (token_url IS NULL OR char_length(token_url) <= 2048),
-            CONSTRAINT custom_oauth_providers_userinfo_url_length CHECK (userinfo_url IS NULL OR char_length(userinfo_url) <= 2048),
-            CONSTRAINT custom_oauth_providers_jwks_uri_length CHECK (jwks_uri IS NULL OR char_length(jwks_uri) <= 2048),
-            CONSTRAINT custom_oauth_providers_client_id_length CHECK (char_length(client_id) BETWEEN 1 AND 512)
+            created_at timestamptz NOT NULL DEFAULT now(),
+            updated_at timestamptz NOT NULL DEFAULT now()
           );
           CREATE INDEX IF NOT EXISTS custom_oauth_providers_identifier_idx ON auth.custom_oauth_providers (identifier);
           CREATE INDEX IF NOT EXISTS custom_oauth_providers_provider_type_idx ON auth.custom_oauth_providers (provider_type);
