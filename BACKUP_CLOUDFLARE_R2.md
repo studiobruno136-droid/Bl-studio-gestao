@@ -61,6 +61,12 @@ O espelho usa `rclone sync --backup-dir`: a pasta `current` representa o estado 
 
 O workflow não executa restaurações automaticamente. Antes de confiar no backup para recuperação, faça um teste de restauração em um projeto Supabase separado e valide tabelas, funções, permissões, usuários e arquivos. O dump lógico do CLI não substitui um backup físico completo do Supabase; confira também as exclusões de schemas gerenciados na documentação oficial.
 
+### Teste de restauração automatizado
+
+O workflow **Testar restauração do backup R2** (`.github/workflows/test-restore-r2.yml`) baixa o backup mais recente, valida o SHA-256 e restaura roles, schema e dados em um PostgreSQL temporário. Em seguida, inventaria schemas, funções, views, triggers, políticas RLS e roles; recupera os arquivos de cada bucket listado em `storage.buckets`; compara os nomes dos objetos recuperados com os metadados restaurados; e verifica a integridade das imagens de `product-images`. O container temporário e os arquivos locais são removidos ao final, inclusive em caso de falha.
+
+Esse teste não substitui uma restauração completa de um projeto Supabase gerenciado: serviços externos ao PostgreSQL, configurações do projeto, segredos, provedores de autenticação e endpoints precisam de validação própria.
+
 ## 6. O que o workflow salva
 
 - Roles PostgreSQL (`roles.sql`).
