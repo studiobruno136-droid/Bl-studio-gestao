@@ -617,7 +617,9 @@ jobs:
           print(f"Inventário do backup: {len(tables)} tabelas com COPY.")
           if missing_tables:
               print("TABELAS AUSENTES (todas identificadas antes da carga):")
-              for name in missing_tables: print(" - " + name)
+              for name in missing_tables:
+                  key = tuple(name.split(".", 1))
+                  print(" - " + name + " | colunas no backup: " + ", ".join(sorted(tables[key])))
           if missing_columns:
               print("COLUNAS AUSENTES (todas identificadas antes da carga):")
               for name, cols in missing_columns: print(f" - {name}: {', '.join(cols)}")
