@@ -49,9 +49,9 @@ Depois de cadastrar os nove secrets:
 1. Abra a aba **Actions** do GitHub.
 2. Selecione **Backup Supabase para Cloudflare R2**.
 3. Clique em **Run workflow** e execute na branch `main`.
-4. Aguarde todas as etapas ficarem verdes.
+4. Aguarde todas as etapas ficarem verdes. A última etapa baixa novamente o arquivo e o checksum do R2 e valida o SHA-256 do conteúdo recebido.
 5. No painel R2, confira os objetos em:
-   - `database/AAAA/MM/DD/` — dumps comprimidos do banco e checksum SHA-256.
+   - `database/AAAA/MM/DD/<ID-DA-EXECUCAO>/` — dumps comprimidos do banco e checksum SHA-256. Cada execução usa um identificador exclusivo do GitHub Actions, evitando sobrescrever backups do mesmo dia.
    - `storage/<nome-do-bucket>/current/` — espelho atual dos arquivos.
    - `storage/<nome-do-bucket>/history/` — versões anteriores de arquivos alterados ou removidos pelo espelhamento.
 
@@ -67,7 +67,8 @@ O workflow não executa restaurações automaticamente. Antes de confiar no back
 - Schema SQL (`schema.sql`).
 - Dados SQL (`data.sql`).
 - Arquivos de todos os buckets acessíveis no Supabase Storage.
-- Checksum SHA-256 do arquivo compactado do banco.
+- Checksum SHA-256 do arquivo compactado do banco, validado novamente após baixar o arquivo do R2.
+- Identificador exclusivo por execução para impedir que execuções no mesmo dia sobrescrevam o backup do banco.
 
 O backup do banco e o backup de arquivos são independentes. O banco contém metadados do Storage, mas não os bytes dos arquivos.
 

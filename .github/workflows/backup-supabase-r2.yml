@@ -90,8 +90,11 @@ jobs:
           R2_ENDPOINT="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
           aws s3api head-bucket --bucket "$R2_BUCKET" --endpoint-url "$R2_ENDPOINT" --region auto
           DATE_UTC="$(date -u +'%Y/%m/%d')"
-          aws s3 cp database-backup.tar.gz "s3://${R2_BUCKET}/database/${DATE_UTC}/database-backup.tar.gz" --endpoint-url "$R2_ENDPOINT" --region auto --only-show-errors
-          aws s3 cp database-backup.tar.gz.sha256 "s3://${R2_BUCKET}/database/${DATE_UTC}/database-backup.tar.gz.sha256" --endpoint-url "$R2_ENDPOINT" --region auto --only-show-errors
+          BACKUP_ID="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          BACKUP_PREFIX="database/${DATE_UTC}/${BACKUP_ID}"
+          printf 'BACKUP_DATE_UTC=%s\nBACKUP_ID=%s\n' "$DATE_UTC" "$BACKUP_ID" >> "$GITHUB_ENV"
+          aws s3 cp database-backup.tar.gz "s3://${R2_BUCKET}/${BACKUP_PREFIX}/database-backup.tar.gz" --endpoint-url "$R2_ENDPOINT" --region auto --only-show-errors
+          aws s3 cp database-backup.tar.gz.sha256 "s3://${R2_BUCKET}/${BACKUP_PREFIX}/database-backup.tar.gz.sha256" --endpoint-url "$R2_ENDPOINT" --region auto --only-show-errors
 
       - name: Instalar rclone
         shell: bash
@@ -169,6 +172,13 @@ jobs:
         run: |
           set -euo pipefail
           R2_ENDPOINT="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
-          DATE_UTC="$(date -u +'%Y/%m/%d')"
-          aws s3api head-object --bucket "$R2_BUCKET" --key "database/${DATE_UTC}/database-backup.tar.gz" --endpoint-url "$R2_ENDPOINT" --region auto
-          echo "Backup do banco confirmado no R2."
+          BACKUP_PREFIX="database/${BACKUP_DATE_UTC}/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          mkdir -p backup-r2-verification
+          aws s3api head-object --bucket "$R2_BUCKET" --key "${BACKUP_PREFIX}/database-backup.tar.gz" --endpoint-url "$R2_ENDPOINT" --region auto
+          aws s3 cp "s3://${R2_BUCKET}/${BACKUP_PREFIX}/database-backup.tar.gz" backup-r2-verification/database-backup.tar.gz --endpoint-url "$R2_ENDPOINT" --region auto --only-show-errors
+          aws s3 cp "s3://${R2_BUCKET}/${BACKUP_PREFIX}/database-backup.tar.gz.sha256" backup-r2-verification/database-backup.tar.gz.sha256 --endpoint-url "$R2_ENDPOINT" --region auto --only-show-errors
+          (
+            cd backup-r2-verification
+            sha256sum --check database-backup.tar.gz.sha256
+          )
+          echo "Backup do banco baixado do R2 e SHA-256 validado com sucesso."
