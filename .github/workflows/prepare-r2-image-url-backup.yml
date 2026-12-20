@@ -1,0 +1,39 @@
+name: Prepare R2 image URL backup
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bl-studio-image-migration
+  cancel-in-progress: false
+
+jobs:
+  prepare-backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate secret
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          test -n "$SUPABASE_SERVICE_ROLE_KEY" || (echo "::error::Missing SUPABASE_SERVICE_ROLE_KEY repository secret" && exit 1)
+
+      - name: Validate public R2 URLs and create backup snapshot only
+        env:
+          SUPABASE_URL: https://akkllaluuosnilsrguhf.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SOURCE_BUCKET: product-images
+          R2_PUBLIC_BASE_URL: https://bl-studio-images.studiobruno136.workers.dev
+          EXPECTED_IMAGE_ROWS: "181"
+        run: node scripts/prepare-product-image-url-backup.mjs
