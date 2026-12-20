@@ -3,6 +3,21 @@ import { supabase } from './supabase';
 import { ImagePlus, Trash2, Star, Loader2, UploadCloud } from 'lucide-react';
 
 const BUCKET = 'product-images';
+const IMAGE_WORKER_URL = 'https://bl-studio-images.studiobruno136.workers.dev';
+const MAX_FILE_SIZE = 50 * 1024 * 1024;
+const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
+function isR2ImageUrl(imageUrl) {
+  try {
+    const url = new URL(imageUrl);
+    return url.origin === IMAGE_WORKER_URL && url.pathname.startsWith('/public/');
+  } catch { return false; }
+}
+
+function getR2Key(imageUrl) {
+  const url = new URL(imageUrl);
+  return url.pathname.slice('/public/'.length).split('/').map(decodeURIComponent).join('/');
+}
 const MAX_FILE_SIZE = 50 * 1024 * 1024;
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
@@ -98,6 +113,10 @@ export default function ProductImages({ variant, productName, notify }) {
         throw new Error('Não foi possível identificar o usuário logado. Entre novamente no sistema.');
       }
 
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      const accessToken = sessionData?.session?.access_token;
+      if (sessionError || !accessToken) throw new Error('Sua sessão expirou. Entre novamente no sistema.');
+
       let nextOrder = images.length
         ? Math.max(...images.map(image => Number(image.display_order) || 0)) + 1
         : 0;
@@ -108,42 +127,36 @@ export default function ProductImages({ variant, productName, notify }) {
       for (const file of files) {
         setStatus(`Enviando ${file.name}...`);
 
-        const safeName = file.name
-          .normalize('NFD')
-          .replace(/[\u0300-\u036f]/g, '')
-          .replace(/[^a-zA-Z0-9._-]/g, '-');
+        const formData = new FormData();
+        formData.append('file', file, file.name);
+        formData.append('variantId', variant.id);
 
-        const filePath = `${user.id}/${variant.id}/${Date.now()}-${Math.random().toString(36).slice(2)}-${safeName}`;
-
-        const { error: uploadError } = await supabase.storage
-          .from(BUCKET)
-          .upload(filePath, file, {
-            cacheControl: '3600',
-            upsert: false,
-            contentType: file.type
-          });
-
-        if (uploadError) {
-          errors.push(`${file.name}: ${uploadError.message}`);
+        const uploadResponse = await fetch(IMAGE_WORKER_URL + '/api/upload', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + accessToken },
+          body: formData
+        });
+        const uploadResult = await uploadResponse.json().catch(() => ({}));
+        if (!uploadResponse.ok || !uploadResult.key || !uploadResult.url) {
+          errors.push(file.name + ': ' + (uploadResult.error || 'Falha no envio (HTTP ' + uploadResponse.status + ').'));
           continue;
         }
 
-        const { data: publicData } = supabase.storage
-          .from(BUCKET)
-          .getPublicUrl(filePath);
-
         const { error: insertError } = await supabase
           .from('product_images')
-          .insert({
-            user_id: user.id,
-            variant_id: variant.id,
-            image_url: publicData.publicUrl,
-            display_order: nextOrder
-          });
+          .insert({ user_id: user.id, variant_id: variant.id, image_url: uploadResult.url, display_order: nextOrder });
 
         if (insertError) {
-          await supabase.storage.from(BUCKET).remove([filePath]);
-          errors.push(`${file.name}: ${insertError.message}`);
+          try {
+            await fetch(IMAGE_WORKER_URL + '/api/images', {
+              method: 'DELETE',
+              headers: { Authorization: 'Bearer ' + accessToken, 'Content-Type': 'application/json' },
+              body: JSON.stringify({ key: uploadResult.key, variantId: variant.id })
+            });
+          } catch (cleanupError) {
+            console.error('Falha ao limpar imagem R2 após erro no cadastro:', cleanupError);
+          }
+          errors.push(file.name + ': ' + insertError.message);
           continue;
         }
 
@@ -197,29 +210,39 @@ export default function ProductImages({ variant, productName, notify }) {
 
     setDeletingId(image.id);
 
-    const marker = `/${BUCKET}/`;
-    const markerIndex = image.image_url.indexOf(marker);
-    let objectPath = null;
-
-    if (markerIndex >= 0) {
+    if (isR2ImageUrl(image.image_url)) {
       try {
-        objectPath = decodeURIComponent(
-          image.image_url.slice(markerIndex + marker.length).split('?')[0]
-        );
-      } catch {
-        objectPath = null;
-      }
-    }
-
-    if (objectPath) {
-      const { error: storageError } = await supabase.storage
-        .from(BUCKET)
-        .remove([objectPath]);
-
-      if (storageError) {
-        message('Erro ao excluir arquivo: ' + storageError.message, true);
+        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+        const accessToken = sessionData?.session?.access_token;
+        if (sessionError || !accessToken) throw new Error('Sua sessão expirou. Entre novamente no sistema.');
+        const key = getR2Key(image.image_url);
+        const response = await fetch(IMAGE_WORKER_URL + '/api/images', {
+          method: 'DELETE',
+          headers: { Authorization: 'Bearer ' + accessToken, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ key, variantId: variant.id })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || 'Falha ao excluir arquivo (HTTP ' + response.status + ').');
+      } catch (error) {
+        message('Erro ao excluir arquivo do R2: ' + (error?.message || 'Erro desconhecido.'), true);
         setDeletingId(null);
         return;
+      }
+    } else {
+      const marker = `/${BUCKET}/`;
+      const markerIndex = image.image_url.indexOf(marker);
+      let objectPath = null;
+      if (markerIndex >= 0) {
+        try { objectPath = decodeURIComponent(image.image_url.slice(markerIndex + marker.length).split('?')[0]); }
+        catch { objectPath = null; }
+      }
+      if (objectPath) {
+        const { error: storageError } = await supabase.storage.from(BUCKET).remove([objectPath]);
+        if (storageError) {
+          message('Erro ao excluir arquivo: ' + storageError.message, true);
+          setDeletingId(null);
+          return;
+        }
       }
     }
 
