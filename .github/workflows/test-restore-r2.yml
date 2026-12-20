@@ -190,12 +190,45 @@ jobs:
           RESTORE_DB_PASSWORD="$(cat "$RUNNER_TEMP/restore-db-password")"
           docker exec r2-restore-test mkdir -p /tmp/restore
           docker cp restore/extracted/. r2-restore-test:/tmp/restore/
+          # Restaurar roles e schema primeiro. O schema.sql pode recriar objetos
+          # gerenciados do Auth; por isso, a tabela de compatibilidade é garantida
+          # novamente depois do schema e imediatamente antes da carga de dados.
           docker exec --env PGPASSWORD="$RESTORE_DB_PASSWORD" r2-restore-test \
             psql --username supabase_admin --dbname postgres \
               --single-transaction \
               --set ON_ERROR_STOP=1 \
               --file /tmp/restore/roles.sql \
-              --file /tmp/restore/schema.sql \
+              --file /tmp/restore/schema.sql
+
+          docker exec --env PGPASSWORD="$RESTORE_DB_PASSWORD" r2-restore-test \
+            psql --username supabase_admin --dbname postgres --set ON_ERROR_STOP=1 <<'SQL'
+          CREATE SCHEMA IF NOT EXISTS auth;
+          CREATE TABLE IF NOT EXISTS auth.custom_oauth_providers (
+            id uuid NOT NULL DEFAULT gen_random_uuid(),
+            provider_type text NOT NULL,
+            identifier text NOT NULL,
+            name text NOT NULL,
+            client_id text NOT NULL,
+            client_secret text NOT NULL,
+            acceptable_client_ids text[] NOT NULL DEFAULT ARRAY[]::text[],
+            scopes text[] NOT NULL DEFAULT ARRAY[]::text[],
+            pkce_enabled boolean NOT NULL DEFAULT true,
+            attribute_mapping jsonb NOT NULL DEFAULT '{}'::jsonb,
+            authorization_params jsonb NOT NULL DEFAULT '{}'::jsonb,
+            enabled boolean NOT NULL DEFAULT true,
+            email_optional boolean NOT NULL DEFAULT false,
+            issuer text, discovery_url text,
+            skip_nonce_check boolean NOT NULL DEFAULT false,
+            cached_discovery jsonb, discovery_cached_at timestamptz,
+            authorization_url text, token_url text, userinfo_url text, jwks_uri text,
+            created_at timestamptz NOT NULL DEFAULT now(),
+            updated_at timestamptz NOT NULL DEFAULT now()
+          );
+          SQL
+
+          docker exec --env PGPASSWORD="$RESTORE_DB_PASSWORD" r2-restore-test \
+            psql --username supabase_admin --dbname postgres \
+              --set ON_ERROR_STOP=1 \
               --command 'SET session_replication_role = replica' \
               --file /tmp/restore/data.sql
           echo "Restauração SQL concluída sem erros."
