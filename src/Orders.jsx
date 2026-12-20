@@ -172,7 +172,7 @@ export default function Orders({notify=()=>{}}) {
       {testOrderNsu&&<small style={{display:'block',marginTop:8,color:'#cdbce0'}}>Pedido técnico: {testOrderNsu} · Link válido por 1 hora. Não produza nem envie este item.</small>}
     </div>
     <div className="mini-stats">
-      <div><span>Pedidos registrados</span><b>{orders.length}</b></div>
+      <div><span>Pedidos registrados</span><b>{businessOrders.length}</b></div>
       <div><span>Pagamentos confirmados</span><b>{paid}</b></div>
       <div><span>Aguardando pagamento</span><b>{pending}</b></div>
       <div><span>Postagem próxima</span><b>{dueSoon}</b></div>
