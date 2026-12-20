@@ -221,7 +221,11 @@ export default function ProductImages({ variant, productName, notify }) {
           body: JSON.stringify({ key, variantId: variant.id })
         });
         const result = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(result.error || 'Falha ao excluir arquivo (HTTP ' + response.status + ').');
+        // Se o objeto já não existir no R2, a exclusão do registro no Supabase
+        // ainda deve continuar. Isso torna a operação idempotente e corrige registros órfãos.
+        if (!response.ok && response.status !== 404) {
+          throw new Error(result.error || 'Falha ao excluir arquivo (HTTP ' + response.status + ').');
+        }
       } catch (error) {
         message('Erro ao excluir arquivo do R2: ' + (error?.message || 'Erro desconhecido.'), true);
         setDeletingId(null);
