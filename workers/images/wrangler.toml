@@ -5,6 +5,7 @@ workers_dev = true
 
 [vars]
 SUPABASE_URL = "https://akkllaluuosnilsrguhf.supabase.co"
+SUPABASE_ANON_KEY = "sb_publishable_PhUDyY_vRUe7Did58_I7QA_IiePONl4"
 ALLOWED_ORIGINS = "https://bl-studio-gestao.pages.dev,https://bl-studio-vendas.studiobruno136.workers.dev"
 
 [[r2_buckets]]
