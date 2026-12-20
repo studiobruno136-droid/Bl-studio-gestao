@@ -538,6 +538,15 @@ jobs:
           CREATE INDEX IF NOT EXISTS idx_auth_code ON auth.flow_state (auth_code);
           CREATE INDEX IF NOT EXISTS idx_user_id_auth_method
             ON auth.flow_state (user_id, authentication_method);
+          -- Estrutura de auth.oauth_client_states usada pelo fluxo OAuth PKCE externo.
+          -- Criada somente no PostgreSQL descartável para receber os dados do backup.
+          CREATE TABLE IF NOT EXISTS auth.oauth_client_states (
+            id uuid NOT NULL,
+            provider_type text NOT NULL,
+            code_verifier text,
+            created_at timestamptz NOT NULL DEFAULT now(),
+            CONSTRAINT oauth_client_states_pkey PRIMARY KEY (id)
+          );
           CREATE TABLE IF NOT EXISTS auth.custom_oauth_providers (
             id uuid NOT NULL DEFAULT gen_random_uuid(),
             provider_type text NOT NULL,
