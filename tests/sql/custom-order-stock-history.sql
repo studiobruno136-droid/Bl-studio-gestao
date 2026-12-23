@@ -108,7 +108,7 @@ VALUES (
   'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
   'ENC-001-01',
   0,
-  0
+  100
 );
 
 INSERT INTO public.production_orders (id, user_id, order_number, status)
