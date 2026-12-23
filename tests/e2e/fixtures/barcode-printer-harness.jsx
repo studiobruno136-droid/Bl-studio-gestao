@@ -16,7 +16,7 @@ const variantsByProduct = {
       barcode: 'BL-TEST-001',
       finish: 'Normal',
       size: 'A4',
-      stock_quantity: 3,
+      stock_quantity: 4,
       attribute_values: [
         { attribute_name: 'Acabamento', option_name: 'Normal' },
         { attribute_name: 'Tamanho', option_name: 'A4' }
@@ -77,12 +77,17 @@ function Harness() {
     return movements;
   };
 
+  const fetchReservedConsignmentQuantities = async () => ({
+    'variant-1': 1
+  });
+
   return (
     <main>
       <BarcodeLabelPrinter
         products={products}
         variantsByProduct={variantsByProduct}
         fetchStockEntries={fetchStockEntries}
+        fetchReservedConsignmentQuantities={fetchReservedConsignmentQuantities}
         onClose={() => {
           document.getElementById('closed').textContent = 'Tela fechada';
         }}
