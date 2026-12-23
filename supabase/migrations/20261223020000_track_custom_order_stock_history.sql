@@ -14,6 +14,17 @@ where code = 'ENC-001'
   and production_type = 'proprio'
   and stock_control_enabled is distinct from true;
 
+update public.product_variants pv
+set minimum_stock = 0,
+    updated_at = now()
+from public.products p
+where p.id = pv.product_id
+  and p.user_id = pv.user_id
+  and p.code = 'ENC-001'
+  and p.name = 'Quadros Personalizados por Encomenda'
+  and p.production_type = 'proprio'
+  and pv.minimum_stock is distinct from 0;
+
 -- Backfill production entries that were skipped while stock control was off.
 insert into public.stock_movements (
   user_id,
