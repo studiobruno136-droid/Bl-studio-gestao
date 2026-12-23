@@ -36,6 +36,7 @@ const initialEquipment = {
   purchase_date: '',
   acquisition_cost: '',
   useful_life_hours: '',
+  useful_life_years: '',
   power_watts: '',
   is_operational: true,
   include_in_itp: false,
@@ -254,6 +255,7 @@ export default function Settings() {
       purchase_date: item.purchase_date || '',
       acquisition_cost: item.acquisition_cost ?? '',
       useful_life_hours: item.useful_life_hours ?? '',
+      useful_life_years: item.useful_life_years ?? '',
       power_watts: item.power_watts ?? '',
       is_operational: item.is_operational,
       include_in_itp: item.include_in_itp,
@@ -301,6 +303,9 @@ export default function Settings() {
         useful_life_hours: equipmentForm.useful_life_hours === ''
           ? null
           : Number(equipmentForm.useful_life_hours),
+        useful_life_years: equipmentForm.useful_life_years === ''
+          ? null
+          : Number(equipmentForm.useful_life_years),
         power_watts: equipmentForm.power_watts === ''
           ? null
           : Number(equipmentForm.power_watts),
@@ -313,6 +318,7 @@ export default function Settings() {
       if (
         (payload.acquisition_cost !== null && (!Number.isFinite(payload.acquisition_cost) || payload.acquisition_cost < 0)) ||
         (payload.useful_life_hours !== null && (!Number.isFinite(payload.useful_life_hours) || payload.useful_life_hours < 0)) ||
+        (payload.useful_life_years !== null && (!Number.isFinite(payload.useful_life_years) || payload.useful_life_years <= 0)) ||
         (payload.power_watts !== null && (!Number.isFinite(payload.power_watts) || payload.power_watts < 0))
       ) {
         throw new Error('Confira os valores numéricos informados.');
@@ -673,7 +679,21 @@ export default function Settings() {
                   </div>
 
                   <div className="settings-field">
-                    <label>Vida útil estimada (horas)</label>
+                    <label>Horizonte de vida útil (anos)</label>
+                    <input
+                      type="number"
+                      name="useful_life_years"
+                      value={equipmentForm.useful_life_years}
+                      onChange={handleEquipmentChange}
+                      min="0.1"
+                      step="0.1"
+                      placeholder="Ex.: 5"
+                    />
+                    <small>Referência econômica provisória. Não representa horas já utilizadas nem exige inventar um total.</small>
+                  </div>
+
+                  <div className="settings-field">
+                    <label>Vida útil calculada/observada (horas)</label>
                     <input
                       type="number"
                       name="useful_life_hours"
@@ -681,8 +701,9 @@ export default function Settings() {
                       onChange={handleEquipmentChange}
                       min="0"
                       step="0.01"
-                      placeholder="Ex.: 5000"
+                      placeholder="Deixe vazio para estimativa automática"
                     />
+                    <small>Se ficar vazio, o sistema poderá estimar as horas após 30 dias de histórico real de uso.</small>
                   </div>
 
                   <div className="settings-field">
@@ -780,7 +801,10 @@ export default function Settings() {
                         </p>
 
                         <p>
-                          Vida útil: {item.useful_life_hours ?? 'Não informada'} horas
+                          Horizonte de vida útil: {item.useful_life_years ?? 'Não informado'} anos
+                        </p>
+                        <p>
+                          Horas de vida útil: {item.useful_life_hours ?? 'Aguardando histórico real'}
                         </p>
 
                         <p>
