@@ -146,7 +146,7 @@ export default function ShippingPackages({ notify=()=>{} }) {
         <AlertTriangle size={18} style={{flexShrink:0,marginTop:1}}/><div style={{fontSize:12,lineHeight:1.55}}><b>Frete ainda não está ativo.</b> A integração com Melhor Envio e as medidas reais das caixas ainda são necessárias. Esta tela não calcula frete nem libera cobrança.</div>
       </div>
       {loading?<div className="empty-state">Carregando embalagens...</div>:packages.length===0?<div className="empty-state"><div className="empty-icon"><Package size={26}/></div><b>Nenhuma embalagem cadastrada</b><p>Cadastre o nome agora e complete as medidas quando tiver as caixas.</p><button className="primary-button" onClick={newPackage}><Plus size={16}/> Cadastrar primeira embalagem</button></div>:
-      <div className="table-wrap"><table><thead><tr><th>Embalagem</th><th>Dimensões (C × L × A)</th><th>Peso vazio</th><th>Peso máximo</th><th>Status</th><th>Ações</th></tr></thead><tbody>
+      <div className="table-wrap mobile-card-table shipping-packages-mobile-table"><table><thead><tr><th>Embalagem</th><th>Dimensões (C × L × A)</th><th>Peso vazio</th><th>Peso máximo</th><th>Status</th><th>Ações</th></tr></thead><tbody>
         {packages.map(x=>{const measured=x.length_cm!=null&&x.width_cm!=null&&x.height_cm!=null&&x.empty_weight_kg!=null;return <tr key={x.id}>
           <td><b>{x.name}</b></td><td>{measured?[x.length_cm,x.width_cm,x.height_cm].map(fmt).join(' × ')+' cm':'Medidas pendentes'}</td>
           <td>{x.empty_weight_kg==null?'—':fmt(x.empty_weight_kg)+' kg'}</td><td>{x.max_weight_kg==null?'—':fmt(x.max_weight_kg)+' kg'}</td>
@@ -159,7 +159,7 @@ export default function ShippingPackages({ notify=()=>{} }) {
     <div className="panel table-panel">
       <div className="table-toolbar"><div><h3><Truck size={17} style={{verticalAlign:'-3px',marginRight:7}}/>Pedidos da loja</h3><p>Pedidos online do Supabase. Vincule uma embalagem aos pedidos ainda aguardando pagamento.</p></div><span className="status-pill low">{orders.length} pedidos</span></div>
       {loading?<div className="empty-state">Carregando pedidos...</div>:orders.length===0?<div className="empty-state"><div className="empty-icon"><ShoppingBag size={26}/></div><b>Nenhum pedido online registrado</b><p>Quando a loja registrar pedidos no Supabase, eles aparecerão aqui.</p></div>:
-      <div className="table-wrap"><table><thead><tr><th>Pedido</th><th>Cliente</th><th>CEP destino</th><th>Status</th><th>Embalagem</th><th>Ação</th></tr></thead><tbody>
+      <div className="table-wrap mobile-card-table shipping-orders-mobile-table"><table><thead><tr><th>Pedido</th><th>Cliente</th><th>CEP destino</th><th>Status</th><th>Embalagem</th><th>Ação</th></tr></thead><tbody>
         {orders.map(o=>{const assigned=packages.find(x=>x.id===o.shipping_package_id);const canLink=o.status==='pending_payment'&&!o.shipping_package_id;return <tr key={o.id}>
           <td><b>{o.order_nsu}</b><div className="muted">{new Date(o.created_at).toLocaleDateString('pt-BR')}</div></td><td>{o.customer_name}</td><td>{cep(o.shipping_postal_code)}</td><td>{o.status==='pending_payment'?'Aguardando pagamento':o.status}</td>
           <td>{assigned?assigned.name:canLink?<select value={choices[o.id]||''} onChange={e=>setChoices(old=>({...old,[o.id]:e.target.value}))} disabled={!active.length}><option value="">Selecionar caixa</option>{active.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select>:'Não vinculada'}</td>

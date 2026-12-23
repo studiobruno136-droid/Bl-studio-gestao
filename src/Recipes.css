@@ -438,3 +438,41 @@
     grid-template-columns: 1fr;
   }
 }
+
+
+/* ITP: tabelas em cartões no celular, mantendo a tabela original no desktop */
+@media (max-width:700px) {
+  .recipes-page .recipes-mobile-table {overflow:visible!important;max-width:100%}
+  .recipes-page .recipes-mobile-table table {display:block!important;width:100%!important;min-width:0!important}
+  .recipes-page .recipes-mobile-table thead {display:none!important}
+  .recipes-page .recipes-mobile-table tbody {display:grid!important;gap:10px}
+  .recipes-page .recipes-mobile-table tbody tr {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;padding:12px;background:#1a1424;border:1px solid #49365f;border-radius:12px;min-width:0}
+  .recipes-page .recipes-mobile-table tbody td {display:flex!important;flex-direction:column;gap:4px;min-width:0;padding:4px 0!important;border:0!important;white-space:normal!important;overflow-wrap:anywhere;font-size:11px}
+  .recipes-page .recipes-mobile-table tbody td::before {color:#a994c2;font-size:9px;font-weight:700;text-transform:uppercase}
+  .recipes-page .recipes-mobile-table tbody tr td:nth-child(1)::before {content:"Matéria-prima"}
+  .recipes-page .recipes-mobile-table tbody tr td:nth-child(2)::before {content:"Quantidade"}
+  .recipes-page .recipes-mobile-table tbody tr td:nth-child(3)::before {content:"Unidade"}
+  .recipes-page .recipes-mobile-table tbody tr td:nth-child(4)::before {content:"Custo unitário"}
+  .recipes-page .recipes-mobile-table tbody tr td:nth-child(5)::before {content:"Custo utilizado"}
+  .recipes-page .recipes-mobile-table tbody tr td:nth-child(6) {grid-column:1/-1;flex-direction:row!important;justify-content:flex-end}
+  .recipes-page .recipes-mobile-table tbody tr td:nth-child(6)::before {content:""}
+}
+@media(max-width:380px) {
+  .recipes-page .recipes-mobile-table tbody tr {grid-template-columns:minmax(0,1fr)}
+  .recipes-page .recipes-mobile-table tbody tr td:nth-child(6) {grid-column:1}
+}
+
+@media(max-width:700px){
+ .recipes-page .recipes-equipment-mobile-table{overflow:visible!important}
+ .recipes-page .recipes-equipment-mobile-table table{display:block!important;min-width:0!important;width:100%!important}
+ .recipes-page .recipes-equipment-mobile-table thead{display:none!important}
+ .recipes-page .recipes-equipment-mobile-table tbody{display:grid!important;gap:9px}
+ .recipes-page .recipes-equipment-mobile-table tr{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:12px;background:#1a1424;border:1px solid #49365f;border-radius:12px}
+ .recipes-page .recipes-equipment-mobile-table td{display:flex;flex-direction:column;padding:3px!important;border:0!important;white-space:normal!important;overflow-wrap:anywhere}
+ .recipes-page .recipes-equipment-mobile-table td:nth-child(1)::before{content:"Equipamento"}
+ .recipes-page .recipes-equipment-mobile-table td:nth-child(2)::before{content:"Energia"}
+ .recipes-page .recipes-equipment-mobile-table td:nth-child(3)::before{content:"Manutenção"}
+ .recipes-page .recipes-equipment-mobile-table td:nth-child(4)::before{content:"Depreciação"}
+ .recipes-page .recipes-equipment-mobile-table td::before{font-size:9px;color:#a994c2;font-weight:700;text-transform:uppercase}
+}
+@media(max-width:380px){.recipes-page .recipes-equipment-mobile-table tr{grid-template-columns:1fr}}

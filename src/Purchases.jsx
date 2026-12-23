@@ -516,7 +516,7 @@ export default function Purchases({ notify }) {
           <p>{search ? 'Tente outro termo.' : 'Registre sua primeira compra para começar.'}</p>
           {!search && <button className="primary-button" onClick={() => setShowNew(true)}><Plus size={16}/> Nova compra</button>}
         </div> :
-        <div className="table-wrap">
+        <div className="table-wrap mobile-card-table purchases-mobile-table">
           <table>
             <thead>
               <tr>
@@ -654,7 +654,7 @@ export default function Purchases({ notify }) {
 
           <div className="panel table-panel" style={{marginBottom:16}}>
             <div className="table-toolbar"><div><h3>Itens e recebimentos</h3><p>Registre cada recebimento conforme os materiais chegarem.</p></div></div>
-            <div className="table-wrap">
+            <div className="table-wrap mobile-card-table purchase-items-mobile-table">
               <table>
                 <thead><tr><th>ITEM</th><th>QUANTIDADE</th><th>RECEBIDO</th><th>PENDENTE</th><th>STATUS</th><th></th></tr></thead>
                 <tbody>
@@ -684,7 +684,7 @@ export default function Purchases({ notify }) {
             </div>
             {getPurchasePayments(selectedPurchase.id).length === 0 ?
               <div className="empty-state">Nenhum pagamento registrado.</div> :
-              <div className="table-wrap"><table>
+              <div className="table-wrap mobile-card-table purchase-payments-mobile-table"><table>
                 <thead><tr><th>DATA</th><th>FORMA</th><th>VALOR</th><th>OBSERVAÇÃO</th></tr></thead>
                 <tbody>{getPurchasePayments(selectedPurchase.id).map(payment => <tr key={payment.id}>
                   <td>{new Date(payment.payment_date).toLocaleDateString('pt-BR')}</td>
@@ -703,7 +703,7 @@ export default function Purchases({ notify }) {
             <div className="table-toolbar"><div><h3>Histórico de recebimentos</h3><p>Registro das entradas confirmadas.</p></div></div>
             {getPurchaseReceipts(selectedPurchase.id).length === 0 ?
               <div className="empty-state">Nenhum recebimento registrado.</div> :
-              <div className="table-wrap"><table>
+              <div className="table-wrap mobile-card-table purchase-receipts-mobile-table"><table>
                 <thead><tr><th>DATA</th><th>ITEM</th><th>QUANTIDADE</th><th>OBSERVAÇÃO</th></tr></thead>
                 <tbody>{getPurchaseReceipts(selectedPurchase.id).map(receipt => {
                   const item = getPurchaseItems(selectedPurchase.id).find(i => i.id === receipt.purchase_item_id);

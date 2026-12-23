@@ -1083,7 +1083,7 @@ export default function Products({ notify }) {
             <p>Cadastre um produto para começar seu catálogo.</p>
           </div>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
+          <div className="mobile-products-table" style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ textAlign: 'left', opacity: 0.7 }}>

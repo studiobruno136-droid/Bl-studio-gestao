@@ -279,7 +279,7 @@ function Materials({ notify }) {
             )}
           </div>
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap mobile-card-table materials-mobile-table">
             <table>
               <thead>
                 <tr>

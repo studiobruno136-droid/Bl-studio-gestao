@@ -878,7 +878,7 @@ export default function Consignment({ notify = () => {} }) {
               <div>{allConsignmentItems.length ? 'Nenhum quadro corresponde à sua busca.' : 'Não há quadros atualmente em consignação.'}</div>
             </div>
           ) : (
-            <div style={{ overflowX: 'auto', border: '1px solid #352747', borderRadius: 12 }}>
+            <div className="mobile-card-table consignment-mobile-table" style={{ overflowX: 'auto', border: '1px solid #352747', borderRadius: 12 }}>
               <table style={{ width: '100%', minWidth: 850, borderCollapse: 'collapse', fontSize: 12 }}>
                 <thead>
                   <tr style={{ background: '#110d19', color: '#cdbbe2', textAlign: 'left' }}>
@@ -1104,7 +1104,7 @@ export default function Consignment({ notify = () => {} }) {
             {!monthlyFinancials.length ? (
               <div style={{ color: '#8f7da4', padding: 12 }}>Ainda não há movimentações financeiras para este lojista.</div>
             ) : (
-              <div style={{ overflowX: 'auto', border: '1px solid #352747', borderRadius: 12 }}>
+              <div className="mobile-card-table consignment-monthly-mobile-table" style={{ overflowX: 'auto', border: '1px solid #352747', borderRadius: 12 }}>
                 <table style={{ width: '100%', minWidth: 720, borderCollapse: 'collapse', fontSize: 12 }}>
                   <thead><tr style={{ background: '#110d19', color: '#cdbbe2', textAlign: 'left' }}>
                     {['Mês', 'Valor enviado', 'Devoluções', 'Recebido', 'Custo líquido', 'Saldo acumulado'].map(label => <th key={label} style={{ padding: '11px 10px', borderBottom: '1px solid #352747', whiteSpace: 'nowrap' }}>{label}</th>)}

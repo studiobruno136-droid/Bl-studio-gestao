@@ -385,7 +385,7 @@ export default function Production({ notify = () => {} }) {
               <div style={styles.muted}>Crie uma nova ordem para começar a organizar sua produção.</div>
             </div>
           ) : (
-            <div style={styles.tableWrap}>
+            <div className="table-wrap mobile-card-table production-mobile-table" style={styles.tableWrap}>
               <table style={styles.table}>
                 <thead><tr>
                   <th style={styles.th}>ORDEM</th><th style={styles.th}>DESTINO</th>
@@ -439,7 +439,7 @@ export default function Production({ notify = () => {} }) {
             {(itemsByOrder[selectedOrder.id] || []).length === 0 ? (
               <div style={{ ...styles.muted, padding: 12, background: '#17111f', borderRadius: 8 }}>Ainda não há produtos nesta ordem.</div>
             ) : (
-              <div style={styles.tableWrap}>
+              <div className="table-wrap mobile-card-table production-items-mobile-table" style={styles.tableWrap}>
                 <table style={{ ...styles.table, minWidth: 620 }}>
                   <thead><tr><th style={styles.th}>PRODUTO</th><th style={styles.th}>SOLICITADO</th><th style={styles.th}>PRODUZIDO</th><th style={styles.th}>FALTA</th><th style={styles.th}></th></tr></thead>
                   <tbody>
