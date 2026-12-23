@@ -415,7 +415,31 @@ export default function Sales() {
           'Não foi possível carregar os produtos. Verifique as permissões e a consulta ao cadastro.'
         );
       } else {
-        setProducts(data || []);
+        const variantIds = (data || []).map(variant => variant.id);
+        let imageByVariant = new Map();
+
+        if (variantIds.length > 0) {
+          const { data: imageRows, error: imageError } = await supabase
+            .from('product_images')
+            .select('variant_id, image_url, display_order')
+            .in('variant_id', variantIds)
+            .order('display_order', { ascending: true });
+
+          if (imageError) {
+            console.warn('Não foi possível carregar as miniaturas dos produtos:', imageError);
+          } else {
+            for (const image of imageRows || []) {
+              if (image.image_url && !imageByVariant.has(image.variant_id)) {
+                imageByVariant.set(image.variant_id, image.image_url);
+              }
+            }
+          }
+        }
+
+        setProducts((data || []).map(variant => ({
+          ...variant,
+          image_url: imageByVariant.get(variant.id) || null
+        })));
       }
 
       setLoadingProducts(false);
@@ -2606,19 +2630,23 @@ export default function Sales() {
                     {!cameraOpen ? (
                       <button
                         type="button"
-                        className="sales-primary-button"
+                        className="sales-camera-icon-button"
                         onClick={startCamera}
                         disabled={loadingProducts || products.length === 0}
+                        aria-label="Ler código de barras pela câmera"
+                        title="Ler código de barras pela câmera"
                       >
-                        <Camera size={18} /> Ler pela câmera
+                        <Barcode size={21} />
                       </button>
                     ) : (
                       <button
                         type="button"
-                        className="sales-primary-button"
+                        className="sales-camera-icon-button"
                         onClick={stopCamera}
+                        aria-label="Fechar câmera"
+                        title="Fechar câmera"
                       >
-                        <CameraOff size={18} /> Fechar câmera
+                        <CameraOff size={20} />
                       </button>
                     )}
                   </div>
@@ -2794,10 +2822,25 @@ export default function Sales() {
                               disabled={Number(product[currentPriceField] || 0) <= 0}
                               title={Number(product[currentPriceField] || 0) <= 0 ? `Cadastre um preço de ${currentPriceLabel.toLowerCase()} para vender` : 'Selecionar produto'}
                             >
-                              <strong>{product.products?.name || 'Produto'}</strong>
-                              <span className="sales-pdv-product-variation">Acabamento: {product.finish || 'Não informado'}{product.size ? ` · ${product.size}` : ''}{product.style ? ` · ${product.style}` : ''}</span>
-                              <span>Código: {product.sku || 'Não informado'}</span>
-                              <small>{product.products?.stock_control_enabled === false ? 'Produção sob encomenda' : `Estoque: ${Number(product.stock_quantity || 0)}`}</small>
+                              <span className="sales-pdv-product-thumb-wrap">
+                                {product.image_url ? (
+                                  <img
+                                    className="sales-pdv-product-thumb"
+                                    src={product.image_url}
+                                    alt=""
+                                    loading="lazy"
+                                    onError={event => { event.currentTarget.style.visibility = 'hidden'; }}
+                                  />
+                                ) : (
+                                  <span className="sales-pdv-product-thumb-placeholder" aria-hidden="true">📦</span>
+                                )}
+                              </span>
+                              <span className="sales-pdv-product-info">
+                                <strong>{product.products?.name || 'Produto'}</strong>
+                                <span className="sales-pdv-product-variation">Acabamento: {product.finish || 'Não informado'}{product.size ? ` · ${product.size}` : ''}{product.style ? ` · ${product.style}` : ''}</span>
+                                <span>Código: {product.sku || 'Não informado'}</span>
+                                <small>{product.products?.stock_control_enabled === false ? 'Produção sob encomenda' : `Estoque: ${Number(product.stock_quantity || 0)}`}</small>
+                              </span>
                             </button>
                             <button
                               type="button"
