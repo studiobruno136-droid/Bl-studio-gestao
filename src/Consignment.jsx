@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  AlertCircle, CheckCircle2, ChevronDown, CreditCard, DollarSign,
+  AlertCircle, CheckCircle2, ChevronDown, CreditCard, DollarSign, Printer,
   Package, Plus, RefreshCw, RotateCcw, Search, Send, Store, Trash2,
   Truck, Wallet, X, MessageCircle
 } from 'lucide-react';
@@ -939,9 +939,9 @@ export default function Consignment({ notify = () => {} }) {
       ) : (
         <>
           <section style={{ ...panelStyle, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-            <div><strong style={{ display: 'block' }}>Demonstrativo do lojista</strong><span style={{ color: '#b5a5c8', fontSize: 12 }}>Gere um PDF para imprimir ou compartilhe o resumo atualizado pelo WhatsApp.</span></div>
+            <div><strong style={{ display: 'block' }}>Comprovante de consignação</strong><span style={{ color: '#b5a5c8', fontSize: 12 }}>Gere manualmente o demonstrativo com entregas, devoluções, pagamentos e saldo devedor atualizado.</span></div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button type="button" disabled={!partnerId || loading} onClick={printPartnerReport} style={buttonBase}><Package size={16} /> Gerar relatório PDF</button>
+              <button type="button" disabled={!partnerId || loading} onClick={printPartnerReport} style={buttonBase}><Printer size={16} /> Gerar comprovante consignado</button>
               <button type="button" disabled={!partnerId || loading} onClick={sharePartnerReportWhatsApp} style={{ ...buttonBase, background: '#245b43', borderColor: '#357b5c', color: '#fff' }}><MessageCircle size={16} /> Enviar pelo WhatsApp</button>
             </div>
           </section>
