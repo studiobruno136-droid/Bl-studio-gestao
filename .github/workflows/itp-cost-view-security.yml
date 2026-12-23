@@ -1,0 +1,51 @@
+name: ITP - Testes isolados de segurança da consulta de custos
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [fix/itp-production-reconciliation-dec-2026]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  itp-cost-view-rls:
+    name: PostgreSQL 17 - permissões e isolamento por usuário
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: itp_security_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d itp_security_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+
+      - name: Instalar cliente PostgreSQL
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Executar migration real em banco descartável e validar RLS
+        env:
+          PGHOST: localhost
+          PGPORT: 5432
+          PGDATABASE: itp_security_test
+          PGUSER: postgres
+          PGPASSWORD: postgres
+        run: |
+          psql -v ON_ERROR_STOP=1 -f tests/sql/itp-cost-view-security.sql
+

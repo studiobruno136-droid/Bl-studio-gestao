@@ -75,6 +75,22 @@ test.describe('Produção — operações em ambiente isolado', () => {
     await expect(page.evaluate(() => window.__productionMockWrites)).resolves.toEqual([]);
   });
 
+  test('salva prazo somente quando o banco confirma a atualização', async ({ page }) => {
+    await page.getByRole('button', { name: 'Abrir' }).first().click();
+    await page.getByText('Prazo de entrega', { exact: true }).locator('..').locator('input').fill('2026-12-21');
+    await expect(page.evaluate(() => window.__productionMockWrites)).resolves.toEqual([
+      { table: 'production_orders', operation: 'update', payload: { due_date: '2026-12-21' }, filters: [['id', 'order-1']] }
+    ]);
+    await expect(page.evaluate(() => window.__productionLastNotice)).resolves.toContain('Prazo atualizado');
+  });
+
+  test('informa quando o banco não confirma a atualização do prazo', async ({ page }) => {
+    await page.evaluate(() => { window.__productionMockSuppressUpdates = true; });
+    await page.getByRole('button', { name: 'Abrir' }).first().click();
+    await page.getByText('Prazo de entrega', { exact: true }).locator('..').locator('input').fill('2026-12-21');
+    await expect(page.evaluate(() => window.__productionLastNotice)).resolves.toContain('O banco não confirmou a atualização do prazo');
+  });
+
   test('atualiza status da ordem', async ({ page }) => {
     await page.getByRole('button', { name: 'Abrir' }).first().click();
     await page.getByText('Status da ordem', { exact: true }).locator('..').locator('select').selectOption('in_production');
@@ -83,19 +99,62 @@ test.describe('Produção — operações em ambiente isolado', () => {
     ]);
   });
 
+  test('informa quando o banco não confirma a atualização da quantidade', async ({ page }) => {
+    await page.evaluate(() => { window.__productionMockSuppressUpdates = true; });
+    await page.getByRole('button', { name: 'Abrir' }).first().click();
+    await page.getByLabel('Quantidade produzida').fill('6');
+    await page.getByTitle('Salvar quantidades').first().click();
+    await expect(page.evaluate(() => window.__productionLastNotice)).resolves.toContain('O banco não confirmou a atualização deste item');
+    await expect(page.evaluate(() => window.__productionMockWrites)).resolves.toHaveLength(1);
+  });
+
+  test('informa quando o banco não confirma a alteração do status', async ({ page }) => {
+    await page.evaluate(() => { window.__productionMockSuppressUpdates = true; });
+    await page.getByRole('button', { name: 'Abrir' }).first().click();
+    await page.getByText('Status da ordem', { exact: true }).locator('..').locator('select').selectOption('in_production');
+    await expect(page.evaluate(() => window.__productionLastNotice)).resolves.toContain('O banco não confirmou a alteração do status');
+  });
+
+  test('salva quantidade produzida válida em ordem aberta', async ({ page }) => {
+    await page.getByRole('button', { name: 'Abrir' }).first().click();
+    const producedInput = page.getByLabel('Quantidade produzida');
+    await expect(producedInput).toHaveValue('4');
+    await producedInput.fill('6');
+    await page.getByTitle('Salvar quantidades').first().click();
+
+    await expect(page.evaluate(() => window.__productionMockWrites)).resolves.toEqual([
+      {
+        table: 'production_items',
+        operation: 'update',
+        payload: { quantity_produced: 6 },
+        filters: [['id', 'item-1']]
+      }
+    ]);
+    await expect(page.evaluate(() => window.__productionLastNotice)).resolves.toContain('Produção salva');
+    await expect(producedInput).toHaveValue('6');
+  });
+
+  test('bloqueia salvamento quando não existe ficha técnica de materiais', async ({ page }) => {
+    await page.evaluate(() => { window.__productionMockBomItems.length = 0; });
+    await page.getByRole('button', { name: 'Abrir' }).first().click();
+    await page.getByLabel('Quantidade produzida').fill('6');
+    await page.getByTitle('Salvar quantidades').first().click();
+    await expect(page.evaluate(() => window.__productionMockWrites)).resolves.toEqual([]);
+    await expect(page.evaluate(() => window.__productionLastNotice)).resolves.toContain('Ficha técnica de materiais não cadastrada');
+  });
+
   test('impede quantidade produzida maior que a solicitada', async ({ page }) => {
     await page.getByRole('button', { name: 'Abrir' }).first().click();
     await page.getByLabel('Quantidade produzida').fill('11');
-    await page.getByLabel('Quantidade produzida').press('Tab');
+    await page.getByTitle('Salvar quantidades').first().click();
     await expect(page.evaluate(() => window.__productionMockWrites)).resolves.toEqual([]);
     await expect(page.evaluate(() => window.__productionLastNotice)).resolves.toContain('não pode ser maior');
   });
 
   test('não permite excluir item com produção registrada', async ({ page }) => {
     await page.getByRole('button', { name: 'Abrir' }).first().click();
-    await page.getByTitle('Remover item').first().click();
+    await expect(page.getByTitle('Remover item').first()).toBeDisabled();
     await expect(page.evaluate(() => window.__productionMockWrites)).resolves.toEqual([]);
-    await expect(page.evaluate(() => window.__productionLastNotice)).resolves.toContain('não pode ser excluído');
   });
 
   test('não oferece produtos de revenda para produção', async ({ page }) => {
