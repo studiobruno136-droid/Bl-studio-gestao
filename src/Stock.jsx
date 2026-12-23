@@ -334,6 +334,7 @@ export default function Stock({ notify = () => {} }) {
             ? 'Altere a pesquisa ou o filtro para ver outros produtos.'
             : 'Cadastre produtos e suas variações no módulo Produtos para que apareçam aqui.'}</p>
         </div> :
+        <>
         <div className="stock-mobile-list" aria-label="Produtos em estoque">
           {filtered.map(variant => {
             const product = productById[variant.product_id];
@@ -432,6 +433,7 @@ export default function Stock({ notify = () => {} }) {
             </tbody>
           </table>
         </div>
+        </>
       }
     </div>
 
