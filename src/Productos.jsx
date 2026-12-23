@@ -1113,7 +1113,11 @@ export default function Products({ notify }) {
                         <button
                           type="button"
                           style={buttonStyle}
-                          onClick={() => setExpandedProductId(current => current === product.id ? null : product.id)}
+                          onClick={() => {
+                            setActiveVariantPage(0);
+                            if (variantsCarouselRef.current) variantsCarouselRef.current.scrollTo({ left: 0 });
+                            setExpandedProductId(current => current === product.id ? null : product.id);
+                          }}
                         >
                           <Layers size={15} />
                           {expandedProductId === product.id
@@ -1171,7 +1175,7 @@ export default function Products({ notify }) {
                                 marginTop: 12
                               }}
                             >
-                              {(variantsByProduct[product.id] || []).map((variant, variantIndex) => (
+                              {(variantsByProduct[product.id] || []).map(variant => (
                                 <div className="product-variant-slide" key={variant.id}>
                                 <div className="product-variant-card" style={{
                                   border: '1px solid var(--border, #444)',
