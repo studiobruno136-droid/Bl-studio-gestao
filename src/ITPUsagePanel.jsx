@@ -127,7 +127,7 @@ export default function ITPUsagePanel() {
       await load();
     } catch (err) {
       console.error('Erro ao registrar produção real:', err);
-      setError('Não foi possível confirmar o registro. Confira a tela Produção antes de repetir, para evitar duplicidade. Se o erro indicar estoque insuficiente, faça a entrada da matéria-prima e tente novamente: ' + (err.message || 'erro desconhecido'));
+      setError('Não foi possível confirmar o registro. Confira a tela Produção antes de repetir, para evitar duplicidade. Se indicar estoque insuficiente, registre a entrada somente depois que o material chegar fisicamente e for conferido: ' + (err.message || 'erro desconhecido'));
     } finally {
       productionRequestLock.current = false;
       setSavingProduction(false);
