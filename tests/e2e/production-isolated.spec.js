@@ -83,6 +83,25 @@ test.describe('Produção — operações em ambiente isolado', () => {
     ]);
   });
 
+  test('salva quantidade produzida válida em ordem aberta', async ({ page }) => {
+    await page.getByRole('button', { name: 'Abrir' }).first().click();
+    const producedInput = page.getByLabel('Quantidade produzida');
+    await expect(producedInput).toHaveValue('4');
+    await producedInput.fill('6');
+    await page.getByTitle('Salvar quantidades').first().click();
+
+    await expect(page.evaluate(() => window.__productionMockWrites)).resolves.toEqual([
+      {
+        table: 'production_items',
+        operation: 'update',
+        payload: { quantity_produced: 6 },
+        filters: [['id', 'item-1']]
+      }
+    ]);
+    await expect(page.evaluate(() => window.__productionLastNotice)).resolves.toContain('Produção salva');
+    await expect(producedInput).toHaveValue('6');
+  });
+
   test('impede quantidade produzida maior que a solicitada', async ({ page }) => {
     await page.getByRole('button', { name: 'Abrir' }).first().click();
     await page.getByLabel('Quantidade produzida').fill('11');
