@@ -17,6 +17,7 @@ const variants = [
   { id: 'variant-3', product_id: 'product-3', finish: 'Branca', size: 'Único', sku: 'RV-001-01', unit_cost: 4, created_at: '2026-12-03T10:00:00Z' }
 ];
 
+globalThis.__productionMockBomItems = [{ id: 'bom-1', variant_id: 'variant-1' }];
 globalThis.__productionMockWrites = [];
 globalThis.__productionLastNotice = '';
 globalThis.__productionMockAuthCalls = 0;
@@ -32,7 +33,7 @@ class MockQuery {
   single() { this.singleResult = true; return this.execute(); }
   matches(row) { return this.filters.every(([key, value]) => row[key] === value); }
   async execute() {
-    const tableData = { production_orders: orders, production_items: items, products, product_variants: variants }[this.table] || [];
+    const tableData = { production_orders: orders, production_items: items, products, product_variants: variants, product_bom_items: globalThis.__productionMockBomItems }[this.table] || [];
     let data = null;
     if (this.operation === 'select') {
       data = tableData.filter(row => this.matches(row)).map(row => ({ ...row }));
