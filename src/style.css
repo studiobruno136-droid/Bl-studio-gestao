@@ -525,3 +525,94 @@ button.investment-card:hover{border-color:#9871c6;transform:translateY(-2px)}
     overflow-wrap: anywhere;
   }
 }
+
+
+/* Layout definitivo das variações: grade no desktop e cartão integral no mobile. */
+.product-variants-cell {
+  width: 100%;
+  min-width: 0;
+  white-space: normal !important;
+  box-sizing: border-box;
+}
+.product-variants-carousel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  margin-top: 12px;
+  box-sizing: border-box;
+}
+.product-variant-slide,
+.product-variant-card {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.product-variant-card {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 700px) {
+  .product-variants-cell {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    white-space: normal !important;
+  }
+  .product-variants-carousel {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: stretch;
+    gap: 0 !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    padding: 2px 0 10px !important;
+    margin-top: 12px;
+    box-sizing: border-box;
+    scroll-snap-type: x mandatory;
+    scroll-behavior: smooth;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .product-variants-carousel::-webkit-scrollbar {
+    display: none;
+  }
+  .product-variants-carousel > .product-variant-slide {
+    display: flex !important;
+    flex: 0 0 100% !important;
+    width: 100% !important;
+    min-width: 100% !important;
+    max-width: 100% !important;
+    padding: 0 2px !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
+  .product-variants-carousel .product-variant-card {
+    display: block !important;
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    box-sizing: border-box !important;
+    white-space: normal !important;
+    text-align: left;
+  }
+  .product-variants-carousel .product-variant-card * {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .product-variants-pagination {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+}
