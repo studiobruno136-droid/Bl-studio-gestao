@@ -1259,6 +1259,7 @@ export default function Products({ notify }) {
                                 </div>
                                 </div>
                               ))}
+                            </div>
                             <div className="product-variants-pagination" aria-label="Navegação das variações">
                               {(variantsByProduct[product.id] || []).map((variant, index) => (
                                 <button
@@ -1274,7 +1275,6 @@ export default function Products({ notify }) {
                                   }}
                                 />
                               ))}
-                            </div>
                             </div>
                           )}
                         </td>
