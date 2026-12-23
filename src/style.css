@@ -488,3 +488,40 @@ button.investment-card:hover{border-color:#9871c6;transform:translateY(-2px)}
   .product-variants-pagination { display: none; }
   .product-variant-slide, .product-variant-card { min-width: 0; }
 }
+
+
+/* Garante que cada variação ocupe a largura inteira no carrossel mobile.
+   Também neutraliza o white-space: nowrap herdado da tabela de produtos. */
+@media (max-width: 700px) {
+  .product-variants-carousel {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    width: 100% !important;
+    min-width: 100% !important;
+    max-width: 100% !important;
+    gap: 0 !important;
+    white-space: normal !important;
+  }
+
+  .product-variant-slide {
+    flex: 0 0 100% !important;
+    width: 100% !important;
+    min-width: 100% !important;
+    max-width: 100% !important;
+    padding: 0 2px !important;
+  }
+
+  .product-variant-card {
+    display: block !important;
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    white-space: normal !important;
+  }
+
+  .product-variant-card * {
+    overflow-wrap: anywhere;
+  }
+}
