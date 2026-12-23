@@ -247,9 +247,16 @@ export default function Production({ notify = () => {} }) {
         }
       }
 
-      const { error } = await supabase.from('production_items')
-        .update(changes).eq('id', item.id);
+      const { data: updatedItems, error } = await supabase.from('production_items')
+        .update(changes)
+        .eq('id', item.id)
+        .select('id, quantity_requested, quantity_produced');
       if (error) throw error;
+      if (!updatedItems?.length) {
+        throw new Error(
+          'O banco não confirmou a atualização deste item. Nenhuma linha foi alterada. Verifique sua sessão e as permissões de acesso; os dados permaneceram como estavam.'
+        );
+      }
       setItemDrafts(previous => {
         const next = { ...previous };
         delete next[item.id];
@@ -270,8 +277,16 @@ export default function Production({ notify = () => {} }) {
   const updateStatus = async (order, status) => {
     setSaving(true);
     try {
-      const { error } = await supabase.from('production_orders').update({ status }).eq('id', order.id);
+      const { data: updatedOrders, error } = await supabase.from('production_orders')
+        .update({ status })
+        .eq('id', order.id)
+        .select('id, status');
       if (error) throw error;
+      if (!updatedOrders?.length) {
+        throw new Error(
+          'O banco não confirmou a alteração do status. Nenhuma linha foi alterada. Verifique sua sessão e as permissões de acesso; o status permaneceu como estava.'
+        );
+      }
       setSelectedOrder(previous => previous?.id === order.id ? { ...previous, status } : previous);
       await load();
       notify('Status da ordem atualizado!');
