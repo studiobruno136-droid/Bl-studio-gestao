@@ -1150,7 +1150,7 @@ export default function Products({ notify }) {
 
                     {expandedProductId === product.id && (
                       <tr>
-                        <td colSpan={6} style={{
+                        <td colSpan={6} className="product-variants-cell" style={{
                           padding: 14,
                           background: 'rgba(113,56,200,0.08)'
                         }}>
@@ -1169,12 +1169,7 @@ export default function Products({ notify }) {
                                 const width = event.currentTarget.clientWidth || 1;
                                 setActiveVariantPage(Math.round(event.currentTarget.scrollLeft / width));
                               }}
-                              style={{
-                                display: 'grid',
-                                gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-                                gap: 12,
-                                marginTop: 12
-                              }}
+                              
                             >
                               {(variantsByProduct[product.id] || []).map(variant => (
                                 <div className="product-variant-slide" key={variant.id}>
