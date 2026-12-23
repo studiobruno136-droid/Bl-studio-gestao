@@ -235,7 +235,7 @@ export default function Reports({ notify = () => {} }) {
       </div>}
     </section>
 
-    <nav className="reports-mobile-tabs" style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 2 }}>
+    <nav className="reports-mobile-tabs" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, overflow: 'visible', paddingBottom: 2 }}>
       {sections.map(([value, label, Icon]) => <button key={value} type="button" onClick={() => setSection(value)} style={{ ...buttonBase, display: 'inline-flex', alignItems: 'center', gap: 7, whiteSpace: 'nowrap', background: section === value ? '#bd94ff' : '#1a1424', color: section === value ? '#160f20' : '#e9def7', borderColor: section === value ? '#bd94ff' : '#352747' }}><Icon size={15} />{label}</button>)}
     </nav>
 
