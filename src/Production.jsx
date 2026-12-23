@@ -254,6 +254,7 @@ export default function Production({ notify = () => {} }) {
     try {
       const { error } = await supabase.from('production_orders').update({ status }).eq('id', order.id);
       if (error) throw error;
+      setSelectedOrder(previous => previous?.id === order.id ? { ...previous, status } : previous);
       await load();
       notify('Status da ordem atualizado!');
     } catch (error) {
