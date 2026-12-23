@@ -86,16 +86,15 @@ test.describe('Produção — operações em ambiente isolado', () => {
   test('impede quantidade produzida maior que a solicitada', async ({ page }) => {
     await page.getByRole('button', { name: 'Abrir' }).first().click();
     await page.getByLabel('Quantidade produzida').fill('11');
-    await page.getByLabel('Quantidade produzida').press('Tab');
+    await page.getByTitle('Salvar quantidades').first().click();
     await expect(page.evaluate(() => window.__productionMockWrites)).resolves.toEqual([]);
     await expect(page.evaluate(() => window.__productionLastNotice)).resolves.toContain('não pode ser maior');
   });
 
   test('não permite excluir item com produção registrada', async ({ page }) => {
     await page.getByRole('button', { name: 'Abrir' }).first().click();
-    await page.getByTitle('Remover item').first().click();
+    await expect(page.getByTitle('Remover item').first()).toBeDisabled();
     await expect(page.evaluate(() => window.__productionMockWrites)).resolves.toEqual([]);
-    await expect(page.evaluate(() => window.__productionLastNotice)).resolves.toContain('não pode ser excluído');
   });
 
   test('não oferece produtos de revenda para produção', async ({ page }) => {
