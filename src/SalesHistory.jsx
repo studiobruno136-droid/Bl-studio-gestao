@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Search, RefreshCw, Eye, X, MessageCircle, Pencil, Check, AlertCircle } from 'lucide-react';
+import { Search, RefreshCw, Eye, X, MessageCircle, Pencil, Check, AlertCircle, Printer } from 'lucide-react';
 import { supabase } from './supabase';
 
 const PAYMENT_METHODS = [
@@ -148,6 +148,37 @@ export default function SalesHistory() {
     window.open(`https://wa.me/${phone}?text=${encodeURIComponent(lines.join('\n'))}`, '_blank', 'noopener,noreferrer');
   }
 
+
+  function printSaleReceipt(sale) {
+    if (!sale?.id) return;
+    const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+    const currency = value => money(value);
+    const paymentRows = (sale.sale_payments || []).map(payment => {
+      const method = PAYMENT_METHODS.find(item => item.value === payment.payment_method)?.label || payment.payment_method || 'Não informado';
+      return '<tr><td>' + esc(method) + '</td><td>' + esc(payment.notes || '—') + '</td><td class="right">' + esc(currency(payment.amount)) + '</td></tr>';
+    }).join('');
+    const itemRows = (sale.sale_items || []).map(item =>
+      '<tr><td>' + esc(item.product_name_snapshot || 'Produto') + '<small>' + esc(item.variant_description_snapshot || 'Variação não informada') + '</small></td><td class="right">' + esc(item.quantity) + '</td><td class="right">' + esc(currency(item.unit_price)) + '</td><td class="right">' + esc(currency(Number(item.quantity || 0) * Number(item.unit_price || 0))) + '</td></tr>'
+    ).join('');
+    const isWholesale = sale.sale_mode === 'wholesale';
+    const receiptType = isWholesale ? 'COMPROVANTE DE VENDA ATACADISTA' : 'COMPROVANTE DE VENDA';
+    const paymentStatus = sale.status === 'completed' ? 'PAGAMENTO REGISTRADO / VENDA CONCLUÍDA' : (sale.status === 'cancelled' ? 'VENDA CANCELADA' : 'VENDA NÃO CONCLUÍDA');
+    const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${receiptType} - B&L Studio</title><style>
+      *{box-sizing:border-box}body{margin:0;padding:24px;background:#f4f1f8;color:#241a32;font:14px Arial,sans-serif}.receipt{max-width:780px;margin:auto;background:#fff;border:1px solid #e2d9ed;border-radius:16px;overflow:hidden}.head{background:#171020;color:#fff;padding:25px 28px}.brand{font-size:25px;font-weight:900;letter-spacing:2px;color:#d5b8ff}.tag{margin-top:5px;color:#d8cbe8}.type{margin-top:20px;font-size:12px;font-weight:800;letter-spacing:1px;color:#d5b8ff}.body{padding:25px 28px}.meta{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:22px}.meta div,.status{padding:12px;border:1px solid #e7e0ee;border-radius:9px}.meta small,.status small{display:block;color:#776889;margin-bottom:5px}.status{margin-bottom:20px;background:#f6f0ff;font-weight:800;color:#5b3588}.status.cancelled{background:#fff0f0;color:#9c3434}h2{font-size:14px;color:#68469a;margin:22px 0 9px;border-bottom:1px solid #e8e1ef;padding-bottom:8px}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid #eee8f3;vertical-align:top}th{background:#f7f4fa;color:#6c5b7d;font-size:11px;text-transform:uppercase}.right{text-align:right;white-space:nowrap}td small{display:block;color:#887b95;margin-top:4px}.totals{margin:18px 0 0 auto;max-width:300px}.totals div{display:flex;justify-content:space-between;padding:6px 0}.grand{border-top:2px solid #9b70d1;margin-top:8px;padding-top:12px!important;font-size:19px;font-weight:900;color:#5b3588}.foot{border-top:1px solid #e7e0ee;margin-top:25px;padding-top:15px;color:#776889;font-size:11px;line-height:1.6;text-align:center}@media(max-width:560px){body{padding:8px}.head,.body{padding:18px}.meta{grid-template-columns:1fr}th,td{padding:8px 5px;font-size:11px}}@media print{body{padding:0;background:#fff}.receipt{border:0;border-radius:0}.head,.status{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+    </style></head><body><main class="receipt"><header class="head"><div class="brand">B&L STUDIO</div><div class="tag">De fã para fãs 💜</div><div class="type">${receiptType}</div></header><section class="body">
+      <div class="meta"><div><small>Número da venda</small><strong>#${esc(sale.sale_number || sale.id)}</strong></div><div><small>Data e hora</small><strong>${esc(dateTime(sale.created_at))}</strong></div><div><small>Cliente / revendedor</small><strong>${esc(sale.customers?.name || 'Venda sem cliente vinculado')}</strong></div><div><small>Modalidade</small><strong>${isWholesale ? 'Atacado / Revendedor' : 'Varejo'}</strong></div></div>
+      <div class="status ${sale.status === 'cancelled' ? 'cancelled' : ''}">${esc(paymentStatus)}</div>
+      <h2>Produtos</h2><table><thead><tr><th>Produto / variação</th><th class="right">Qtd.</th><th class="right">Unitário</th><th class="right">Total</th></tr></thead><tbody>${itemRows || '<tr><td colspan="4">Nenhum produto registrado.</td></tr>'}</tbody></table>
+      <div class="totals"><div><span>Subtotal</span><strong>${esc(currency(sale.subtotal))}</strong></div><div><span>Desconto</span><strong>${esc(currency(sale.discount))}</strong></div><div class="grand"><span>Total</span><strong>${esc(currency(sale.total_amount))}</strong></div></div>
+      <h2>Formas de pagamento registradas</h2><table><thead><tr><th>Forma</th><th>Observação</th><th class="right">Valor</th></tr></thead><tbody>${paymentRows || '<tr><td colspan="3">Nenhum pagamento registrado.</td></tr>'}</tbody></table>
+      ${sale.notes ? '<h2>Observações</h2><p>' + esc(sale.notes) + '</p>' : ''}
+      <footer class="foot">Comprovante gerado manualmente em ${esc(new Date().toLocaleString('pt-BR'))}. A geração deste documento não altera o estoque nem os lançamentos financeiros.<br><strong>B&L Studio — De fã para fãs.</strong></footer>
+    </section></main><script>window.onload=()=>window.print();</script></body></html>`;
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) { setError('O navegador bloqueou a janela do comprovante. Permita pop-ups para este site e tente novamente.'); return; }
+    printWindow.document.open(); printWindow.document.write(html); printWindow.document.close();
+  }
+
   async function savePaymentMethod(payment) {
     if (!selected || !payment?.id || !nextMethod) return;
     const previousLabel = PAYMENT_METHODS.find(method => method.value === payment.payment_method)?.label || payment.payment_method;
@@ -285,7 +316,8 @@ export default function SalesHistory() {
             {selected.status === 'completed' && (
               <p className="sales-history-muted">O cancelamento de uma venda concluída ainda não está liberado: exige estorno controlado do estoque e do financeiro para evitar divergências.</p>
             )}
-            <h4>Produtos</h4>
+<div className="sales-history-status-actions"><strong>Comprovante da operação</strong><button type="button" onClick={() => printSaleReceipt(selected)}><Printer size={16} /> Gerar comprovante</button></div>
+                        <h4>Produtos</h4>
             <div className="sales-history-items">
               {(selected.sale_items || []).map(item => (
                 <div key={item.id}><div><strong>{item.product_name_snapshot}</strong><small>{item.variant_description_snapshot || 'Variação'}</small><small>{item.quantity} × {money(item.unit_price)}</small></div><strong>{money(Number(item.quantity || 0) * Number(item.unit_price || 0))}</strong></div>
