@@ -516,7 +516,7 @@ export default function Purchases({ notify }) {
           <p>{search ? 'Tente outro termo.' : 'Registre sua primeira compra para começar.'}</p>
           {!search && <button className="primary-button" onClick={() => setShowNew(true)}><Plus size={16}/> Nova compra</button>}
         </div> :
-        <div className="table-wrap">
+        <div className="table-wrap mobile-card-table purchases-mobile-table">
           <table>
             <thead>
               <tr>
