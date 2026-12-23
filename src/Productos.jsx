@@ -1,5 +1,5 @@
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from './supabase';
 import ProductImages from './ProductImages';
 import BarcodeLabelPrinter from './BarcodeLabelPrinter';
@@ -14,6 +14,8 @@ export default function Products({ notify }) {
   const [products, setProducts] = useState([]);
   const [variantsByProduct, setVariantsByProduct] = useState({});
   const [expandedProductId, setExpandedProductId] = useState(null);
+  const [activeVariantPage, setActiveVariantPage] = useState(0);
+  const variantsCarouselRef = useRef(null);
   const [categories, setCategories] = useState([]);
   const [attributes, setAttributes] = useState([]);
   const [options, setOptions] = useState([]);
@@ -1155,14 +1157,23 @@ export default function Products({ notify }) {
                               Nenhuma variação encontrada para este produto.
                             </p>
                           ) : (
-                            <div style={{
-                              display: 'grid',
-                              gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-                              gap: 12,
-                              marginTop: 12
-                            }}>
-                              {(variantsByProduct[product.id] || []).map(variant => (
-                                <div key={variant.id} style={{
+                            <div
+                              className="product-variants-carousel"
+                              ref={variantsCarouselRef}
+                              onScroll={event => {
+                                const width = event.currentTarget.clientWidth || 1;
+                                setActiveVariantPage(Math.round(event.currentTarget.scrollLeft / width));
+                              }}
+                              style={{
+                                display: 'grid',
+                                gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+                                gap: 12,
+                                marginTop: 12
+                              }}
+                            >
+                              {(variantsByProduct[product.id] || []).map((variant, variantIndex) => (
+                                <div className="product-variant-slide" key={variant.id}>
+                                <div className="product-variant-card" style={{
                                   border: '1px solid var(--border, #444)',
                                   borderRadius: 9,
                                   padding: 12,
@@ -1242,7 +1253,24 @@ export default function Products({ notify }) {
                                     notify={notify}
                                   />
                                 </div>
+                                </div>
                               ))}
+                            <div className="product-variants-pagination" aria-label="Navegação das variações">
+                              {(variantsByProduct[product.id] || []).map((variant, index) => (
+                                <button
+                                  key={variant.id}
+                                  type="button"
+                                  className={activeVariantPage === index ? 'active' : ''}
+                                  aria-label={`Ver variação ${index + 1} de ${(variantsByProduct[product.id] || []).length}`}
+                                  aria-current={activeVariantPage === index ? 'true' : undefined}
+                                  onClick={() => {
+                                    const carousel = variantsCarouselRef.current;
+                                    if (carousel) carousel.scrollTo({ left: index * carousel.clientWidth, behavior: 'smooth' });
+                                    setActiveVariantPage(index);
+                                  }}
+                                />
+                              ))}
+                            </div>
                             </div>
                           )}
                         </td>
