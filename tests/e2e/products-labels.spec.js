@@ -9,8 +9,8 @@ test.describe('Produtos — impressão de etiquetas por estoque disponível', ()
   test('estoque atual gera uma etiqueta por unidade vendável', async ({ page }) => {
     await expect(page.getByText('Etiquetas na prévia')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Imprimir 5 etiqueta(s)' })).toBeEnabled();
-    await expect(page.getByTestId('label-preview-variant-1').getByText('3', { exact: true })).toBeVisible();
-    await expect(page.getByTestId('label-preview-variant-4').getByText('2', { exact: true })).toBeVisible();
+    await expect(page.getByTestId('label-quantity-variant-1')).toHaveValue('3');
+    await expect(page.getByTestId('label-quantity-variant-4')).toHaveValue('2');
     await expect(page.getByText('BL-TEST-002')).toHaveCount(0);
     await expect(page.getByText('BL-CUSTOM-001')).toHaveCount(0);
     await expect(page.getByText(/1 variação\(ões\).*não possuem código de barras/)).toBeVisible();
@@ -26,8 +26,8 @@ test.describe('Produtos — impressão de etiquetas por estoque disponível', ()
     await expect(page.locator('#query-range')).toContainText('2026-12-01T');
     await expect(page.locator('#query-range')).toContainText('2026-12-11T');
     await expect(page.getByRole('button', { name: 'Imprimir 5 etiqueta(s)' })).toBeEnabled();
-    await expect(page.getByTestId('label-preview-variant-1').getByText('3', { exact: true })).toBeVisible();
-    await expect(page.getByTestId('label-preview-variant-1').getByText('5', { exact: true })).toHaveCount(0);
+    await expect(page.getByTestId('label-quantity-variant-1')).toHaveValue('3');
+    await expect(page.getByTestId('label-quantity-variant-1')).not.toHaveValue('5');
     await expect(page.getByText('BL-TEST-002')).toHaveCount(0);
     await expect(page.getByText('BL-CUSTOM-001')).toHaveCount(0);
   });
