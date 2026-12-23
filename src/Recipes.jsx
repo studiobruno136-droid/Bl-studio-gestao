@@ -1251,7 +1251,7 @@ const styles = {
                 Nenhum equipamento incluído nesta ficha técnica.
               </div>
             ) : (
-              <div style={styles.tableWrap}>
+              <div className="recipes-equipment-mobile-table" style={styles.tableWrap}>
                 <table style={styles.table}>
                   <thead>
                     <tr>
