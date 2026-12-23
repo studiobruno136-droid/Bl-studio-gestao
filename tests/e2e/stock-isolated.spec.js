@@ -8,7 +8,7 @@ test.describe('Estoque — operações em ambiente isolado', () => {
   });
 
   test('carrega variações, saldos e indicadores', async ({ page }) => {
-    await expect(page.getByText('Quadro Levi').first()).toBeVisible();
+    await expect(page.getByRole('table').getByText('Quadro Levi')).toBeVisible();
     await expect(page.getByRole('table').getByText('Quadro Naruto')).toBeVisible();
     await expect(page.getByRole('table').getByText('Quadro One Piece')).toBeVisible();
     await expect(page.locator('.mini-stats').getByText('Variações com controle de estoque').locator('..').locator('b')).toHaveText('4');
@@ -21,15 +21,15 @@ test.describe('Estoque — operações em ambiente isolado', () => {
   test('pesquisa por produto, código, SKU e acabamento', async ({ page }) => {
     const search = page.getByPlaceholder('Buscar produto, código ou acabamento...');
     await search.fill('Naruto');
-    await expect(page.getByText('Quadro Naruto')).toBeVisible();
+    await expect(page.getByRole('table').getByText('Quadro Naruto')).toBeVisible();
     await expect(page.getByRole('table').getByText('Quadro One Piece')).toHaveCount(0);
 
     await search.fill('QD-006-02');
-    await expect(page.getByText('Holográfico')).toBeVisible();
-    await expect(page.getByText('Quadro Naruto')).toHaveCount(0);
+    await expect(page.getByRole('table').getByText('Holográfico')).toBeVisible();
+    await expect(page.getByRole('table').getByText('Quadro Naruto')).toHaveCount(0);
 
     await search.fill('BL-OP-01');
-    await expect(page.getByText('Quadro One Piece')).toBeVisible();
+    await expect(page.getByRole('table').getByText('Quadro One Piece')).toBeVisible();
 
     await search.fill('Holográfico');
     await expect(page.getByRole('table').getByText('QD-006-02')).toBeVisible();
@@ -48,7 +48,7 @@ test.describe('Estoque — operações em ambiente isolado', () => {
     await expect(page.getByRole('table').getByText('QD-015-01')).toBeVisible();
 
     await page.getByRole('button', { name: /Negativos/ }).click();
-    await expect(page.getByText('QD-006-02')).toBeVisible();
+    await expect(page.getByRole('table').getByText('QD-006-02')).toBeVisible();
     await expect(page.getByRole('table').getByText('QD-015-01')).toHaveCount(0);
   });
 
