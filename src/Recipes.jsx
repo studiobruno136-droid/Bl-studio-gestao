@@ -953,7 +953,7 @@ const styles = {
                 </div>
               </div>
             ) : (
-              <div style={styles.tableWrap}>
+              <div className="recipes-table-wrapper recipes-mobile-table" style={styles.tableWrap}>
                 <table style={styles.table}>
                   <thead>
                     <tr>
