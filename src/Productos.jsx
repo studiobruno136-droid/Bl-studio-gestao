@@ -1161,6 +1161,7 @@ export default function Products({ notify }) {
                               Nenhuma variação encontrada para este produto.
                             </p>
                           ) : (
+                             <>
                             <div
                               className="product-variants-carousel"
                               ref={variantsCarouselRef}
@@ -1276,6 +1277,7 @@ export default function Products({ notify }) {
                                 />
                               ))}
                             </div>
+                             </>
                           )}
                         </td>
                       </tr>
