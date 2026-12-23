@@ -2641,10 +2641,12 @@ export default function Sales() {
                     ) : (
                       <button
                         type="button"
-                        className="sales-primary-button"
+                        className="sales-camera-icon-button"
                         onClick={stopCamera}
+                        aria-label="Fechar câmera"
+                        title="Fechar câmera"
                       >
-                        <CameraOff size={18} /> Fechar câmera
+                        <CameraOff size={20} />
                       </button>
                     )}
                   </div>
