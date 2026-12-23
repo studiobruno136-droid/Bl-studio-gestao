@@ -119,4 +119,24 @@ test.describe('Estoque — operações em ambiente isolado', () => {
       }}
     ]);
   });
+
+  test('exibe cartões sem rolagem horizontal e mantém a movimentação acessível no celular', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const cards = page.locator('.stock-mobile-card');
+    await expect(cards).toHaveCount(4);
+    await expect(cards.first()).toContainText('Quadro Levi');
+    await expect(cards.first()).toContainText('Código / SKU');
+    await expect(cards.first()).toContainText('Saldo atual');
+    await expect(cards.first()).toContainText('Saldo mínimo');
+    await expect(page.locator('.stock-control-panel > .table-wrap')).toBeHidden();
+
+    const dimensions = await page.evaluate(() => ({
+      client: document.documentElement.clientWidth,
+      scroll: document.documentElement.scrollWidth
+    }));
+    expect(dimensions.scroll).toBeLessThanOrEqual(dimensions.client + 1);
+
+    await cards.first().getByRole('button', { name: 'Movimentar estoque' }).click();
+    await expect(page.getByRole('heading', { name: 'Movimentar estoque' })).toBeVisible();
+  });
 });
