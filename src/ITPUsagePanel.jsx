@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from './supabase';
 import { RefreshCw, Printer, AlertCircle, Factory, PlusCircle } from 'lucide-react';
 
@@ -30,6 +30,7 @@ export default function ITPUsagePanel() {
   const [productionQuantity, setProductionQuantity] = useState('1');
   const [productionNotes, setProductionNotes] = useState('');
   const [savingProduction, setSavingProduction] = useState(false);
+  const productionRequestLock = useRef(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -106,6 +107,8 @@ export default function ITPUsagePanel() {
       return setError('Selecione um quadro de fabricação própria com ficha de materiais cadastrada.');
     }
     if (!Number.isInteger(amount) || amount <= 0) return setError('Informe uma quantidade inteira maior que zero.');
+    if (productionRequestLock.current) return;
+    productionRequestLock.current = true;
     setSavingProduction(true);
     setError('');
     try {
@@ -126,6 +129,7 @@ export default function ITPUsagePanel() {
       console.error('Erro ao registrar produção real:', err);
       setError('Não foi possível confirmar o registro. Confira a tela Produção antes de repetir, para evitar duplicidade. Se o erro indicar estoque insuficiente, faça a entrada da matéria-prima e tente novamente: ' + (err.message || 'erro desconhecido'));
     } finally {
+      productionRequestLock.current = false;
       setSavingProduction(false);
     }
   };
