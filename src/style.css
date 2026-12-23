@@ -325,3 +325,20 @@ button.investment-card:hover{border-color:#9871c6;transform:translateY(-2px)}
  .production-items-mobile-table tbody tr,.purchase-items-mobile-table tbody tr,.purchase-payments-mobile-table tbody tr,.purchase-receipts-mobile-table tbody tr,.shipping-orders-mobile-table tbody tr {grid-template-columns:minmax(0,1fr)!important}
  .production-items-mobile-table tbody td:nth-child(5),.purchase-items-mobile-table tbody td:nth-child(6),.shipping-orders-mobile-table tbody td:nth-child(6) {grid-column:1!important}
 }
+
+@media(max-width:700px){
+ .consignment-monthly-mobile-table{overflow:visible!important;border:0!important}
+ .consignment-monthly-mobile-table table{display:block!important;width:100%!important;min-width:0!important}
+ .consignment-monthly-mobile-table thead{display:none!important}
+ .consignment-monthly-mobile-table tbody{display:grid!important;gap:10px}
+ .consignment-monthly-mobile-table tbody tr{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;padding:12px;background:#1a1424;border:1px solid #3b2d50;border-radius:12px}
+ .consignment-monthly-mobile-table tbody td{display:flex!important;flex-direction:column;gap:4px;padding:3px 0!important;border:0!important;white-space:normal!important;overflow-wrap:anywhere;font-size:11px}
+ .consignment-monthly-mobile-table tbody td:before{font-size:9px;color:#a994c2;font-weight:700;text-transform:uppercase}
+ .consignment-monthly-mobile-table tbody td:nth-child(1):before{content:"Mês"}
+ .consignment-monthly-mobile-table tbody td:nth-child(2):before{content:"Valor enviado"}
+ .consignment-monthly-mobile-table tbody td:nth-child(3):before{content:"Devoluções"}
+ .consignment-monthly-mobile-table tbody td:nth-child(4):before{content:"Recebido"}
+ .consignment-monthly-mobile-table tbody td:nth-child(5):before{content:"Custo líquido"}
+ .consignment-monthly-mobile-table tbody td:nth-child(6):before{content:"Saldo acumulado"}
+}
+@media(max-width:380px){.consignment-monthly-mobile-table tbody tr{grid-template-columns:1fr}}
