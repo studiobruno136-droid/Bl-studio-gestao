@@ -630,7 +630,7 @@ const updateFeeSetting = async (setting, changes) => {
         @media(max-width:950px){.finance-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.finance-grid{grid-template-columns:1fr}}
         @media(max-width:600px){.finance-cards{grid-template-columns:1fr 1fr;gap:8px}.finance-card{padding:12px}.finance-card strong{font-size:17px}.finance-form-grid{grid-template-columns:1fr}.finance-span-2{grid-column:auto}.finance-head h1{font-size:24px}.finance-actions{width:100%}.finance-actions .finance-btn{flex:1;justify-content:center}}
       `}
-        @media(max-width:600px){
+       `}        @media(max-width:600px){
           .finance-table-wrap.finance-mobile-cards{overflow:visible}
           .finance-mobile-cards .finance-table{display:block;min-width:0;width:100%}
           .finance-mobile-cards .finance-table thead{display:none}
