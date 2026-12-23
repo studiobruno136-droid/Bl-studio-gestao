@@ -80,8 +80,9 @@ RESET ROLE;
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', false);
 DO $$
-DECLARE visible_count integer;
-DECLARE visible_variant text;
+DECLARE
+  visible_count integer;
+  visible_variant text;
 BEGIN
   SELECT count(*), min(variant)
     INTO visible_count, visible_variant
