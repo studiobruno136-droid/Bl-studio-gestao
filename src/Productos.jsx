@@ -8,7 +8,58 @@ import {
   Trash2, Layers, Pencil, Printer, Eye, EyeOff
 } from 'lucide-react';
 
+
 const BUCKET = 'product-images';
+
+async function fetchDraftConsignmentQuantities() {
+  const pageSize = 1000;
+  const shipmentIds = [];
+  let start = 0;
+
+  while (true) {
+    const { data, error } = await supabase
+      .from('consignment_shipments')
+      .select('id')
+      .eq('status', 'draft')
+      .is('stock_posted_at', null)
+      .order('created_at', { ascending: true })
+      .range(start, start + pageSize - 1);
+
+    if (error) {
+      throw new Error('Não foi possível conferir as remessas de consignação em rascunho: ' + error.message);
+    }
+
+    shipmentIds.push(...(data || []).map(row => row.id));
+    if (!data || data.length < pageSize) break;
+    start += pageSize;
+  }
+
+  if (!shipmentIds.length) return {};
+
+  const quantities = {};
+  start = 0;
+
+  while (true) {
+    const { data, error } = await supabase
+      .from('consignment_items')
+      .select('variant_id, quantity_sent')
+      .in('shipment_id', shipmentIds)
+      .range(start, start + pageSize - 1);
+
+    if (error) {
+      throw new Error('Não foi possível conferir os itens separados para consignação: ' + error.message);
+    }
+
+    (data || []).forEach(item => {
+      quantities[item.variant_id] = (quantities[item.variant_id] || 0) + Number(item.quantity_sent || 0);
+    });
+
+    if (!data || data.length < pageSize) break;
+    start += pageSize;
+  }
+
+  return quantities;
+}
 
 export default function Products({ notify }) {
   const [products, setProducts] = useState([]);
@@ -2105,6 +2156,7 @@ export default function Products({ notify }) {
           products={products}
           variantsByProduct={variantsByProduct}
           fetchStockEntries={fetchStockEntries}
+          fetchReservedConsignmentQuantities={fetchDraftConsignmentQuantities}
           onClose={() => setShowBarcodePrinter(false)}
         />
       )}
