@@ -199,6 +199,34 @@ export default function Products({ notify }) {
   useEffect(() => {
     loadData();
   }, []);
+  
+  async function fetchStockEntries(startIso, endExclusiveIso) {
+    const pageSize = 1000;
+    const entries = [];
+    let start = 0;
+
+    while (true) {
+      const { data, error } = await supabase
+        .from('stock_movements')
+        .select('variant_id, movement_type, quantity, created_at')
+        .in('movement_type', ['entry', 'production', 'return', 'consignment_return', 'adjustment'])
+        .gt('quantity', 0)
+        .gte('created_at', startIso)
+        .lt('created_at', endExclusiveIso)
+        .order('created_at', { ascending: true })
+        .range(start, start + pageSize - 1);
+
+      if (error) {
+        throw new Error('Não foi possível consultar o histórico de entradas: ' + error.message);
+      }
+
+      entries.push(...(data || []));
+      if (!data || data.length < pageSize) break;
+      start += pageSize;
+    }
+
+    return entries;
+  }
 
   function resetForm() {
     setForm({
@@ -2076,6 +2104,7 @@ export default function Products({ notify }) {
         <BarcodeLabelPrinter
           products={products}
           variantsByProduct={variantsByProduct}
+          fetchStockEntries={fetchStockEntries}
           onClose={() => setShowBarcodePrinter(false)}
         />
       )}
