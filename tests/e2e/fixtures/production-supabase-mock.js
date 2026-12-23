@@ -21,6 +21,7 @@ globalThis.__productionMockBomItems = [{ id: 'bom-1', variant_id: 'variant-1' }]
 globalThis.__productionMockWrites = [];
 globalThis.__productionLastNotice = '';
 globalThis.__productionMockAuthCalls = 0;
+globalThis.__productionMockSuppressUpdates = false;
 
 class MockQuery {
   constructor(table) { this.table = table; this.operation = 'select'; this.payload = null; this.filters = []; this.sort = null; this.singleResult = false; }
@@ -52,7 +53,9 @@ class MockQuery {
       globalThis.__productionMockWrites.push({ table: this.table, operation: this.operation, payload: this.payload });
       data = inserted;
     } else if (this.operation === 'update') {
-      const changed = tableData.filter(row => this.matches(row));
+      const changed = globalThis.__productionMockSuppressUpdates
+        ? []
+        : tableData.filter(row => this.matches(row));
       changed.forEach(row => Object.assign(row, this.payload));
       globalThis.__productionMockWrites.push({ table: this.table, operation: this.operation, payload: this.payload, filters: this.filters });
       data = changed;
