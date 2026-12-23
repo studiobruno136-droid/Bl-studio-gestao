@@ -399,3 +399,55 @@ button.investment-card:hover{border-color:#9871c6;transform:translateY(-2px)}
     overflow-wrap: anywhere;
   }
 }
+
+
+/* Ajustes específicos solicitados: nomes completos em Produtos e contas no Financeiro */
+@media (max-width: 700px) {
+  .mobile-products-table tbody td:nth-child(2) {
+    grid-column: 1 / -1 !important;
+    display: block !important;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word;
+    line-height: 1.45;
+  }
+
+  .mobile-products-table tbody td:nth-child(2)::before {
+    display: block;
+    margin-bottom: 4px;
+  }
+
+  .finance-account {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 7px;
+    min-width: 0;
+  }
+
+  .finance-account > div {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .finance-account b,
+  .finance-account small,
+  .finance-account strong {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    max-width: 100%;
+  }
+
+  .finance-account strong {
+    display: block;
+    width: 100%;
+    font-size: 16px;
+    line-height: 1.35;
+  }
+}
