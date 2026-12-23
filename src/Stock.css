@@ -1,0 +1,126 @@
+/* Cartões compactos de estoque: usados apenas em telas estreitas. */
+.stock-mobile-list { display: none; }
+
+@media (max-width: 700px) {
+  .stock-mobile-list {
+    display: grid;
+    gap: 10px;
+    padding: 0 12px 14px;
+  }
+
+  .stock-mobile-card {
+    min-width: 0;
+    padding: 13px;
+    border: 1px solid #3b2d50;
+    border-radius: 12px;
+    background: linear-gradient(145deg, #21182d, #191321);
+    display: grid;
+    gap: 12px;
+  }
+
+  .stock-mobile-card.is-negative {
+    border-color: #8c454b;
+    background: linear-gradient(145deg, #30202a, #1d1520);
+  }
+
+  .stock-mobile-card-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 9px;
+    min-width: 0;
+  }
+
+  .stock-mobile-product {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .stock-mobile-product strong {
+    color: #f4edf9;
+    font-size: 13px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  .stock-mobile-product span {
+    color: #b9a9c9;
+    font-size: 11px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  .stock-mobile-status {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    border-radius: 20px;
+    padding: 5px 8px;
+    font-size: 10px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .stock-mobile-status.ok { background: #203b31; color: #8cdbb4; }
+  .stock-mobile-status.low { background: #4a3423; color: #f0bf82; }
+  .stock-mobile-status.negative { background: #5a252d; color: #ffb5ba; }
+
+  .stock-mobile-details {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr) minmax(0, .8fr);
+    gap: 7px;
+    padding: 10px 0;
+    border-top: 1px solid #382a49;
+    border-bottom: 1px solid #382a49;
+  }
+
+  .stock-mobile-details > div {
+    display: grid;
+    align-content: start;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  .stock-mobile-details span {
+    color: #a99bb8;
+    font-size: 9px;
+    line-height: 1.3;
+  }
+
+  .stock-mobile-details b {
+    color: #eee6f5;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  .stock-mobile-details .negative-value { color: #ff9da5; }
+
+  .stock-mobile-action {
+    width: 100%;
+    min-height: 43px;
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    border: 1px solid #76549a;
+    border-radius: 9px;
+    background: #342345;
+    color: #eadbff;
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .stock-mobile-action:active { background: #49305f; }
+
+  .table-panel > .table-wrap { display: none; }
+}
+
+@media (max-width: 360px) {
+  .stock-mobile-details { grid-template-columns: minmax(0, 1fr) minmax(0, .8fr) minmax(0, .8fr); gap: 5px; }
+  .stock-mobile-details span { font-size: 8px; }
+  .stock-mobile-details b { font-size: 11px; }
+  .stock-mobile-card { padding: 11px; }
+}
