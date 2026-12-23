@@ -81,6 +81,7 @@ export default function Production({ notify = () => {} }) {
   const [variants, setVariants] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [itemDrafts, setItemDrafts] = useState({});
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [showCreate, setShowCreate] = useState(false);
@@ -210,24 +211,39 @@ export default function Production({ notify = () => {} }) {
     }
   };
 
-  const updateItem = async (item, field, value) => {
-    const parsed = Number(value);
-    if (!Number.isFinite(parsed) || parsed < 0) return notify('Informe uma quantidade válida.');
-    if (field === 'quantity_produced' && parsed > Number(item.quantity_requested)) {
-      return notify('A quantidade produzida não pode ser maior que a solicitada.');
+  const updateItem = async (item) => {
+    const draft = itemDrafts[item.id] || {};
+    const requested = Number(draft.quantity_requested ?? item.quantity_requested);
+    const produced = Number(draft.quantity_produced ?? item.quantity_produced);
+    const order = orders.find(row => row.id === item.production_order_id);
+    if (['delivered', 'cancelled'].includes(order?.status)) {
+      return notify('Esta ordem está encerrada. Reabra-a antes de alterar quantidades.');
     }
+    if (!Number.isFinite(requested) || requested <= 0 || !Number.isFinite(produced) || produced < 0) {
+      return notify('Informe quantidades válidas. A quantidade solicitada deve ser maior que zero.');
+    }
+    if (produced > requested) return notify('A quantidade produzida não pode ser maior que a solicitada.');
+    const changes = {};
+    if (requested !== Number(item.quantity_requested)) changes.quantity_requested = requested;
+    if (produced !== Number(item.quantity_produced)) changes.quantity_produced = produced;
+    if (Object.keys(changes).length === 0) return notify('Nenhuma alteração para salvar.');
     setSaving(true);
     try {
       const { error } = await supabase.from('production_items')
-        .update({ [field]: parsed }).eq('id', item.id);
+        .update(changes).eq('id', item.id);
       if (error) throw error;
+      setItemDrafts(previous => {
+        const next = { ...previous };
+        delete next[item.id];
+        return next;
+      });
       await load();
-      notify(field === 'quantity_produced'
-        ? 'Produção atualizada. O banco fará a integração automática com materiais e estoque.'
-        : 'Quantidade solicitada atualizada!');
+      notify(changes.quantity_produced !== undefined
+        ? 'Produção salva. O banco integrou materiais, estoque e histórico automaticamente.'
+        : 'Quantidade solicitada salva!');
     } catch (error) {
       console.error(error);
-      notify(`Não foi possível atualizar: ${error.message}`);
+      notify(`Não foi possível salvar: ${error.message}`);
     } finally {
       setSaving(false);
     }
@@ -383,17 +399,33 @@ export default function Production({ notify = () => {} }) {
                           <div style={styles.muted}>{[variant.finish, variant.size, variant.sku].filter(Boolean).join(' · ') || 'Acabamento padrão'}</div>
                         </td>
                         <td style={styles.td}>
-                          <input aria-label="Quantidade solicitada" type="number" min="0.01" step="0.01" defaultValue={item.quantity_requested} onBlur={e => {
-                            if (Number(e.target.value) !== Number(item.quantity_requested)) updateItem(item, 'quantity_requested', e.target.value);
-                          }} style={{ ...styles.input, width: 85, padding: 7 }} />
+                          <input aria-label="Quantidade solicitada" type="number" min="0.01" step="0.01"
+                            value={itemDrafts[item.id]?.quantity_requested ?? item.quantity_requested}
+                            onChange={e => setItemDrafts(previous => ({ ...previous, [item.id]: { ...previous[item.id], quantity_requested: e.target.value } }))}
+                            disabled={saving || ['delivered', 'cancelled'].includes(selectedOrder.status)}
+                            style={{ ...styles.input, width: 85, padding: 7 }} />
                         </td>
                         <td style={styles.td}>
-                          <input aria-label="Quantidade produzida" type="number" min="0" step="0.01" max={item.quantity_requested} defaultValue={item.quantity_produced} onBlur={e => {
-                            if (Number(e.target.value) !== Number(item.quantity_produced)) updateItem(item, 'quantity_produced', e.target.value);
-                          }} style={{ ...styles.input, width: 85, padding: 7 }} />
+                          <input aria-label="Quantidade produzida" type="number" min="0" step="0.01"
+                            max={itemDrafts[item.id]?.quantity_requested ?? item.quantity_requested}
+                            value={itemDrafts[item.id]?.quantity_produced ?? item.quantity_produced}
+                            onChange={e => setItemDrafts(previous => ({ ...previous, [item.id]: { ...previous[item.id], quantity_produced: e.target.value } }))}
+                            disabled={saving || ['delivered', 'cancelled'].includes(selectedOrder.status)}
+                            style={{ ...styles.input, width: 85, padding: 7 }} />
                         </td>
                         <td style={styles.td}><strong>{quantity(Math.max(0, Number(item.quantity_requested) - Number(item.quantity_produced)))}</strong></td>
-                        <td style={styles.td}><button title="Remover item" style={{ ...styles.secondary, padding: 7 }} onClick={() => removeItem(item)}><Trash2 size={14} /></button></td>
+                        <td style={styles.td}>
+                          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                            <button type="button" title="Salvar quantidades" style={{ ...styles.secondary, padding: 7 }}
+                              onClick={() => updateItem(item)} disabled={saving || ['delivered', 'cancelled'].includes(selectedOrder.status)}>
+                              <Save size={14} /> Salvar
+                            </button>
+                            <button type="button" title="Remover item" style={{ ...styles.secondary, padding: 7 }}
+                              onClick={() => removeItem(item)} disabled={saving || Number(item.quantity_produced || 0) > 0}>
+                              <Trash2 size={14} />
+                            </button>
+                          </div>
+                        </td>
                       </tr>;
                     })}
                   </tbody>
