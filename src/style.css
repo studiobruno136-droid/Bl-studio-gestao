@@ -170,3 +170,15 @@ button.investment-card:hover{border-color:#9871c6;transform:translateY(-2px)}
 @keyframes dashboard-spin{to{transform:rotate(360deg)}}
 @media(max-width:900px){.investment-grid{grid-template-columns:1fr 1fr}.investment-total{grid-column:span 2}}
 @media(max-width:700px){.investment-section{padding:15px}.investment-heading{flex-direction:column;gap:10px}.investment-heading h2{font-size:16px}.investment-live{font-size:9px}.investment-grid{grid-template-columns:1fr 1fr;gap:9px}.investment-card{padding:12px}.investment-card strong{font-size:19px}.investment-card small{font-size:8px}.investment-total{grid-column:span 2}}
+
+
+/* B&L Studio — navegação mobile sem rolagem lateral */
+@media (max-width:700px) {
+.finance-tabs,.recipes-tabs,.reports-mobile-tabs { display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important; width:100%; gap:7px !important; overflow:visible !important; padding:0 0 8px !important; }
+.finance-tabs>*,.recipes-tabs>*,.reports-mobile-tabs>* { min-width:0 !important; max-width:100%; white-space:normal !important; overflow-wrap:anywhere; justify-content:center; text-align:center; line-height:1.3; }
+.page-content>*,.panel,.panel>*,.finance-page>*,.recipes-page>* { min-width:0; max-width:100%; }
+.welcome-row>*,.table-toolbar>* { min-width:0; max-width:100%; }
+.finance-form-grid,.recipes-form { min-width:0; }
+.reports-mobile-tabs button { min-height:43px; padding:9px 7px !important; }
+}
+@media (max-width:380px) { .finance-tabs,.recipes-tabs,.reports-mobile-tabs { grid-template-columns:minmax(0,1fr) !important; } }
