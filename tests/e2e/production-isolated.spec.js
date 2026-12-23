@@ -83,6 +83,22 @@ test.describe('Produção — operações em ambiente isolado', () => {
     ]);
   });
 
+  test('informa quando o banco não confirma a atualização da quantidade', async ({ page }) => {
+    await page.evaluate(() => { window.__productionMockSuppressUpdates = true; });
+    await page.getByRole('button', { name: 'Abrir' }).first().click();
+    await page.getByLabel('Quantidade produzida').fill('6');
+    await page.getByTitle('Salvar quantidades').first().click();
+    await expect(page.evaluate(() => window.__productionLastNotice)).resolves.toContain('O banco não confirmou a atualização deste item');
+    await expect(page.evaluate(() => window.__productionMockWrites)).resolves.toHaveLength(1);
+  });
+
+  test('informa quando o banco não confirma a alteração do status', async ({ page }) => {
+    await page.evaluate(() => { window.__productionMockSuppressUpdates = true; });
+    await page.getByRole('button', { name: 'Abrir' }).first().click();
+    await page.getByText('Status da ordem', { exact: true }).locator('..').locator('select').selectOption('in_production');
+    await expect(page.evaluate(() => window.__productionLastNotice)).resolves.toContain('O banco não confirmou a alteração do status');
+  });
+
   test('salva quantidade produzida válida em ordem aberta', async ({ page }) => {
     await page.getByRole('button', { name: 'Abrir' }).first().click();
     const producedInput = page.getByLabel('Quantidade produzida');
