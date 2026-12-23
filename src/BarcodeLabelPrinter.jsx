@@ -36,6 +36,7 @@ export default function BarcodeLabelPrinter({
   const [reservationError, setReservationError] = useState('');
   const [periodError, setPeriodError] = useState('');
   const [search, setSearch] = useState('');
+  const [labelQuantities, setLabelQuantities] = useState({});
   const [offsetX, setOffsetX] = useState('0');
   const [offsetY, setOffsetY] = useState('0');
 
@@ -121,6 +122,18 @@ export default function BarcodeLabelPrinter({
     String(variant.barcode || '').trim()
   );
 
+  useEffect(() => {
+    setLabelQuantities(current => {
+      const next = { ...current };
+      printableVariants.forEach(variant => {
+        if (!Object.prototype.hasOwnProperty.call(next, variant.id)) {
+          next[variant.id] = variant.stock_quantity;
+        }
+      });
+      return next;
+    });
+  }, [printableVariants]);
+
   const filteredVariants = printableVariants.filter(variant => {
     const term = search.trim().toLocaleLowerCase('pt-BR');
     if (!term) return true;
@@ -133,7 +146,7 @@ export default function BarcodeLabelPrinter({
   });
 
   const totalLabels = printableVariants.reduce(
-    (total, variant) => total + variant.stock_quantity, 0
+    (total, variant) => total + Math.max(0, Math.floor(Number(labelQuantities[variant.id] ?? variant.stock_quantity) || 0)), 0
   );
   const totalSheets = Math.ceil(totalLabels / 33);
   const missingBarcodeCount = activeStockVariants.length - printableVariants.length;
@@ -176,9 +189,10 @@ export default function BarcodeLabelPrinter({
   }
 
   function printLabels() {
-    const selected = printableVariants.flatMap(variant =>
-      Array.from({ length: variant.stock_quantity }, () => variant)
-    );
+    const selected = printableVariants.flatMap(variant => {
+      const quantity = Math.max(0, Math.floor(Number(labelQuantities[variant.id] ?? variant.stock_quantity) || 0));
+      return Array.from({ length: quantity }, () => variant);
+    });
 
     if (selected.length === 0) {
       alert('Não há unidades disponíveis com código de barras para imprimir.');
@@ -470,11 +484,30 @@ export default function BarcodeLabelPrinter({
                     <div style={{ fontSize: 11, opacity: 0.6, overflowWrap: 'anywhere' }}>
                       Código: {variant.barcode}
                     </div>
+                    <div style={{ fontSize: 11, opacity: 0.65, marginTop: 4 }}>
+                      Disponível no estoque: {variant.stock_quantity}
+                    </div>
                   </div>
-                  <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontSize: 11, opacity: 0.7 }}>Etiquetas</div>
-                    <strong style={{ fontSize: 19 }}>{variant.stock_quantity}</strong>
-                  </div>
+                  <label style={{ textAlign: 'right', display: 'grid', gap: 5, fontSize: 11 }}>
+                    Quantidade para imprimir
+                    <input
+                      aria-label={`Quantidade de etiquetas para ${variant.product_name} - ${variant.variant_name}`}
+                      data-testid={`label-quantity-${variant.id}`}
+                      type="number"
+                      min="0"
+                      step="1"
+                      inputMode="numeric"
+                      style={{ ...inputStyle, width: 90, textAlign: 'center', justifySelf: 'end', fontSize: 17, fontWeight: 700 }}
+                      value={labelQuantities[variant.id] ?? variant.stock_quantity}
+                      onChange={event => {
+                        const raw = event.target.value;
+                        setLabelQuantities(current => ({
+                          ...current,
+                          [variant.id]: raw === '' ? 0 : Math.max(0, Math.floor(Number(raw) || 0))
+                        }));
+                      }}
+                    />
+                  </label>
                 </div>
               ))}
             </div>
@@ -484,6 +517,9 @@ export default function BarcodeLabelPrinter({
         <div style={{
           borderTop: '1px solid var(--border, #444)', marginTop: 18, paddingTop: 16
         }}>
+          <p style={{ fontSize: 12, opacity: 0.7, marginTop: -6, marginBottom: 14 }}>
+            Você pode imprimir mais ou menos etiquetas do que o saldo atual. Isso serve para reimpressões e não altera o estoque.
+          </p>
           <h3 style={{ marginTop: 0 }}>Ajuste de alinhamento</h3>
           <p style={{ fontSize: 12, opacity: 0.7 }}>
             Use estes ajustes para corrigir a posição da impressão no papel.
