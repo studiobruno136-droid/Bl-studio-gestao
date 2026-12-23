@@ -3,7 +3,7 @@ name: B&L Studio - Verificação de qualidade
 
 on:
   push:
-    branches: [main, test/sales-isolated, test/playwright-smoke, test/products-readonly, test/products-catalog-readonly, test/suppliers-isolated, test/customers-isolated, test/stock-isolated, test/materials-isolated, test/production-isolated, test/itp-isolated, test/purchases-isolated, test/finance-isolated, test/consignment-isolated, test/reports-isolated, test/dashboard-attributes-isolated, test/settings-isolated]
+    branches: [main, 'feat/**', test/sales-isolated, test/playwright-smoke, test/products-readonly, test/products-catalog-readonly, test/suppliers-isolated, test/customers-isolated, test/stock-isolated, test/materials-isolated, test/production-isolated, test/itp-isolated, test/purchases-isolated, test/finance-isolated, test/consignment-isolated, test/reports-isolated, test/dashboard-attributes-isolated, test/settings-isolated]
   pull_request:
     branches: [main]
   workflow_dispatch:
