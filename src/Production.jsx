@@ -274,6 +274,30 @@ export default function Production({ notify = () => {} }) {
     }
   };
 
+  const updateDueDate = async (order, value) => {
+    setSaving(true);
+    try {
+      const { data: updatedOrders, error } = await supabase.from('production_orders')
+        .update({ due_date: value })
+        .eq('id', order.id)
+        .select('id, due_date');
+      if (error) throw error;
+      if (!updatedOrders?.length) {
+        throw new Error(
+          'O banco não confirmou a atualização do prazo. Nenhuma linha foi alterada. Verifique sua sessão e as permissões de acesso; o prazo permaneceu como estava.'
+        );
+      }
+      setSelectedOrder(previous => previous?.id === order.id ? { ...previous, due_date: value } : previous);
+      await load();
+      notify('Prazo atualizado!');
+    } catch (error) {
+      console.error(error);
+      notify(`Não foi possível atualizar o prazo: ${error.message}`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const updateStatus = async (order, status) => {
     setSaving(true);
     try {
@@ -407,12 +431,7 @@ export default function Production({ notify = () => {} }) {
               </div>
               <div>
                 <label style={styles.label}>Prazo de entrega</label>
-                <input style={styles.input} type="date" value={selectedOrder.due_date || ''} onChange={async e => {
-                  const value = e.target.value || null;
-                  const { error } = await supabase.from('production_orders').update({ due_date: value }).eq('id', selectedOrder.id);
-                  if (error) notify(`Erro ao salvar prazo: ${error.message}`);
-                  else { setSelectedOrder({ ...selectedOrder, due_date: value }); await load(); notify('Prazo atualizado!'); }
-                }} />
+                <input style={styles.input} type="date" value={selectedOrder.due_date || ''} onChange={e => updateDueDate(selectedOrder, e.target.value || null)} disabled={saving} />
               </div>
             </div>
 
