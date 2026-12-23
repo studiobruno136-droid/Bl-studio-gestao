@@ -77,7 +77,7 @@ test.describe('Produção — operações em ambiente isolado', () => {
 
   test('salva prazo somente quando o banco confirma a atualização', async ({ page }) => {
     await page.getByRole('button', { name: 'Abrir' }).first().click();
-    await page.getByLabel('Prazo de entrega').fill('2026-12-20');
+    await page.getByText('Prazo de entrega', { exact: true }).locator('..').locator('input').fill('2026-12-20');
     await expect(page.evaluate(() => window.__productionMockWrites)).resolves.toEqual([
       { table: 'production_orders', operation: 'update', payload: { due_date: '2026-12-20' }, filters: [['id', 'order-1']] }
     ]);
@@ -87,7 +87,7 @@ test.describe('Produção — operações em ambiente isolado', () => {
   test('informa quando o banco não confirma a atualização do prazo', async ({ page }) => {
     await page.evaluate(() => { window.__productionMockSuppressUpdates = true; });
     await page.getByRole('button', { name: 'Abrir' }).first().click();
-    await page.getByLabel('Prazo de entrega').fill('2026-12-20');
+    await page.getByText('Prazo de entrega', { exact: true }).locator('..').locator('input').fill('2026-12-20');
     await expect(page.evaluate(() => window.__productionLastNotice)).resolves.toContain('O banco não confirmou a atualização do prazo');
   });
 
