@@ -8,9 +8,9 @@ test.describe('Estoque — operações em ambiente isolado', () => {
   });
 
   test('carrega variações, saldos e indicadores', async ({ page }) => {
-    await expect(page.getByText('Quadro Levi').first()).toBeVisible();
-    await expect(page.getByText('Quadro Naruto')).toBeVisible();
-    await expect(page.getByText('Quadro One Piece')).toBeVisible();
+    await expect(page.getByRole('table').getByText('Quadro Levi').first()).toBeVisible();
+    await expect(page.getByRole('table').getByText('Quadro Naruto')).toBeVisible();
+    await expect(page.getByRole('table').getByText('Quadro One Piece')).toBeVisible();
     await expect(page.locator('.mini-stats').getByText('Variações com controle de estoque').locator('..').locator('b')).toHaveText('4');
     await expect(page.locator('.mini-stats').getByText('Unidades em estoque').locator('..').locator('b')).toHaveText('12');
     await expect(page.locator('.mini-stats').getByText('Estoque negativo').locator('..').locator('b')).toHaveText('1');
@@ -21,35 +21,35 @@ test.describe('Estoque — operações em ambiente isolado', () => {
   test('pesquisa por produto, código, SKU e acabamento', async ({ page }) => {
     const search = page.getByPlaceholder('Buscar produto, código ou acabamento...');
     await search.fill('Naruto');
-    await expect(page.getByText('Quadro Naruto')).toBeVisible();
-    await expect(page.getByText('Quadro One Piece')).toHaveCount(0);
+    await expect(page.getByRole('table').getByText('Quadro Naruto')).toBeVisible();
+    await expect(page.getByRole('table').getByText('Quadro One Piece')).toHaveCount(0);
 
     await search.fill('QD-006-02');
-    await expect(page.getByText('Holográfico')).toBeVisible();
-    await expect(page.getByText('Quadro Naruto')).toHaveCount(0);
+    await expect(page.getByRole('table').getByText('Holográfico')).toBeVisible();
+    await expect(page.getByRole('table').getByText('Quadro Naruto')).toHaveCount(0);
 
     await search.fill('BL-OP-01');
-    await expect(page.getByText('Quadro One Piece')).toBeVisible();
+    await expect(page.getByRole('table').getByText('Quadro One Piece')).toBeVisible();
 
     await search.fill('Holográfico');
-    await expect(page.getByText('QD-006-02')).toBeVisible();
+    await expect(page.getByRole('table').getByText('QD-006-02')).toBeVisible();
   });
 
   test('filtra disponíveis, estoque baixo, zerados e negativos', async ({ page }) => {
     await page.getByRole('button', { name: 'Disponíveis' }).click();
-    await expect(page.getByText('QD-006-01')).toBeVisible();
-    await expect(page.getByText('QD-010-01')).toHaveCount(0);
+    await expect(page.getByRole('table').getByText('QD-006-01')).toBeVisible();
+    await expect(page.getByRole('table').getByText('QD-010-01')).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Estoque baixo' }).click();
-    await expect(page.getByText('QD-010-01')).toBeVisible();
-    await expect(page.getByText('QD-006-01')).toHaveCount(0);
+    await expect(page.getByRole('table').getByText('QD-010-01')).toBeVisible();
+    await expect(page.getByRole('table').getByText('QD-006-01')).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Zerados' }).click();
-    await expect(page.getByText('QD-015-01')).toBeVisible();
+    await expect(page.getByRole('table').getByText('QD-015-01')).toBeVisible();
 
     await page.getByRole('button', { name: /Negativos/ }).click();
-    await expect(page.getByText('QD-006-02')).toBeVisible();
-    await expect(page.getByText('QD-015-01')).toHaveCount(0);
+    await expect(page.getByRole('table').getByText('QD-006-02')).toBeVisible();
+    await expect(page.getByRole('table').getByText('QD-015-01')).toHaveCount(0);
   });
 
   test('abre e fecha histórico e apresenta movimentações existentes', async ({ page }) => {
@@ -118,5 +118,25 @@ test.describe('Estoque — operações em ambiente isolado', () => {
         user_id: 'test-user', variant_id: 'variant-4', movement_type: 'adjustment', quantity: -4, description: null
       }}
     ]);
+  });
+
+  test('exibe cartões sem rolagem horizontal e mantém a movimentação acessível no celular', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const cards = page.locator('.stock-mobile-card');
+    await expect(cards).toHaveCount(4);
+    await expect(cards.first()).toContainText('Quadro Levi');
+    await expect(cards.first()).toContainText('Código / SKU');
+    await expect(cards.first()).toContainText('Saldo atual');
+    await expect(cards.first()).toContainText('Saldo mínimo');
+    await expect(page.locator('.stock-control-panel > .table-wrap')).toBeHidden();
+
+    const dimensions = await page.evaluate(() => ({
+      client: document.documentElement.clientWidth,
+      scroll: document.documentElement.scrollWidth
+    }));
+    expect(dimensions.scroll).toBeLessThanOrEqual(dimensions.client + 1);
+
+    await cards.first().getByRole('button', { name: 'Movimentar estoque' }).click();
+    await expect(page.getByRole('heading', { name: 'Movimentar estoque' })).toBeVisible();
   });
 });
