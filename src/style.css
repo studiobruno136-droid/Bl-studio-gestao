@@ -252,3 +252,25 @@ button.investment-card:hover{border-color:#9871c6;transform:translateY(-2px)}
 @media(max-width:380px) {
  .production-mobile-table tbody tr,.consignment-mobile-table tbody tr,.shipping-packages-mobile-table tbody tr {grid-template-columns:minmax(0,1fr) !important}
 }
+
+@media(max-width:700px) {
+ .mobile-products-table { width:100%; max-width:100%; overflow:visible !important; }
+ .mobile-products-table table { display:block !important; width:100% !important; min-width:0 !important; }
+ .mobile-products-table thead {display:none !important}
+ .mobile-products-table tbody {display:grid !important;gap:11px}
+ .mobile-products-table tbody tr {display:grid !important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;padding:13px;background:#1a1424;border:1px solid #3b2d50;border-radius:12px;min-width:0}
+ .mobile-products-table tbody td {display:flex;flex-direction:column;gap:4px;min-width:0;padding:3px 0 !important;overflow-wrap:anywhere;font-size:12px}
+ .mobile-products-table tbody td::before {color:#a994c2;font-size:9px;font-weight:700;text-transform:uppercase}
+ .mobile-products-table tbody td:nth-child(1)::before {content:"Código"}
+ .mobile-products-table tbody td:nth-child(2)::before {content:"Produto"}
+ .mobile-products-table tbody td:nth-child(3)::before {content:"Categoria"}
+ .mobile-products-table tbody td:nth-child(4)::before {content:"Produção"}
+ .mobile-products-table tbody td:nth-child(5)::before {content:"Variações"}
+ .mobile-products-table tbody td:nth-child(6) {grid-column:1/-1;flex-direction:row;justify-content:flex-end;gap:7px}
+ .mobile-products-table tbody td:nth-child(6)::before {content:""}
+ .mobile-products-table button {min-height:38px}
+}
+@media(max-width:380px) {
+ .mobile-products-table tbody tr {grid-template-columns:minmax(0,1fr)}
+ .mobile-products-table tbody td:nth-child(6) {grid-column:1}
+}
