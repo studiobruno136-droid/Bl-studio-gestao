@@ -342,3 +342,60 @@ button.investment-card:hover{border-color:#9871c6;transform:translateY(-2px)}
  .consignment-monthly-mobile-table tbody td:nth-child(6):before{content:"Saldo acumulado"}
 }
 @media(max-width:380px){.consignment-monthly-mobile-table tbody tr{grid-template-columns:1fr}}
+
+
+/* Correção global de textos que ultrapassam os cartões no celular */
+@media (max-width: 700px) {
+  .page-content,
+  .page-content > *,
+  .page-content .panel,
+  .page-content .panel > *,
+  .page-content .modal,
+  .page-content .modal-form,
+  .page-content .table-panel,
+  .page-content .welcome-row,
+  .page-content .recipes-page,
+  .page-content .finance-page {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .page-content :where(h1,h2,h3,h4,p,span,strong,b,small,label,a,button,li,td,th),
+  .modal :where(h1,h2,h3,h4,p,span,strong,b,small,label,a,button,li,td,th),
+  .recipes-page :where(h1,h2,h3,h4,p,span,strong,b,small,label,a,button,li,td,th),
+  .finance-page :where(h1,h2,h3,h4,p,span,strong,b,small,label,a,button,li,td,th) {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: normal;
+  }
+
+  .page-content :where(.panel,.card,.stat-card,.recipes-card,.recipes-panel,.investment-card,.investment-section),
+  .page-content :where(.panel-heading,.table-toolbar,.welcome-row,.recipes-header,.investment-heading) {
+    min-width: 0;
+  }
+
+  .page-content :where(.panel-heading,.table-toolbar,.recipes-header,.investment-heading) > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .page-content :where(button,a,.primary-button,.secondary-button,.small-action) {
+    white-space: normal;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  .page-content :where(input,select,textarea) {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .page-content :where(img,svg) {
+    max-width: 100%;
+  }
+
+  .page-content :where(.stat-value,.recipes-stat strong,.recipes-metric strong,.investment-card strong) {
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+}
