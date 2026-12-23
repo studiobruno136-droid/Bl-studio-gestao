@@ -4,6 +4,7 @@ import {
   Boxes, History, Package, RefreshCw, Search, X, CheckCircle2
 } from 'lucide-react';
 import { supabase } from './supabase';
+import './Stock.css';
 
 const money = (value) => Number(value || 0).toLocaleString('pt-BR', {
   style: 'currency', currency: 'BRL'
@@ -333,6 +334,39 @@ export default function Stock({ notify = () => {} }) {
             ? 'Altere a pesquisa ou o filtro para ver outros produtos.'
             : 'Cadastre produtos e suas variações no módulo Produtos para que apareçam aqui.'}</p>
         </div> :
+        <div className="stock-mobile-list" aria-label="Produtos em estoque">
+          {filtered.map(variant => {
+            const product = productById[variant.product_id];
+            const stock = Number(variant.stock_quantity || 0);
+            const negative = stock < 0;
+            const zero = stock === 0;
+            const low = stock > 0 && stock <= Number(variant.minimum_stock || 0);
+
+            return <article className={`stock-mobile-card ${negative ? 'is-negative' : ''}`} key={variant.id}>
+              <div className="stock-mobile-card-heading">
+                <div className="stock-mobile-product">
+                  <strong>{productLabel(product)}</strong>
+                  <span>{variantLabel(variant)}</span>
+                </div>
+                {negative ? (
+                  <span className="stock-mobile-status negative"><AlertTriangle size={13}/> Negativo</span>
+                ) : (
+                  <span className={`stock-mobile-status ${zero || low ? 'low' : 'ok'}`}>
+                    {zero ? 'Zerado' : low ? 'Estoque baixo' : 'Disponível'}
+                  </span>
+                )}
+              </div>
+              <div className="stock-mobile-details">
+                <div><span>Código / SKU</span><b>{variant.sku || variant.barcode || '—'}</b></div>
+                <div><span>Saldo atual</span><b className={negative ? 'negative-value' : ''}>{quantity(stock)}</b></div>
+                <div><span>Saldo mínimo</span><b>{quantity(variant.minimum_stock)}</b></div>
+              </div>
+              <button type="button" className="stock-mobile-action" onClick={() => openMovement(variant)}>
+                <ArrowLeftRight size={16}/> Movimentar estoque
+              </button>
+            </article>;
+          })}
+        </div>
         <div className="table-wrap">
           <table>
             <thead>
