@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import JsBarcode from 'jsbarcode';
 import { X, Printer, Search, CalendarDays, RefreshCw, AlertCircle } from 'lucide-react';
 
@@ -23,6 +23,7 @@ export default function BarcodeLabelPrinter({
   products,
   variantsByProduct,
   fetchStockEntries,
+  fetchReservedConsignmentQuantities,
   onClose
 }) {
   const today = localDateValue();
@@ -31,10 +32,35 @@ export default function BarcodeLabelPrinter({
   const [dateTo, setDateTo] = useState(today);
   const [periodVariantIds, setPeriodVariantIds] = useState(null);
   const [periodLoading, setPeriodLoading] = useState(false);
+  const [reservedQuantities, setReservedQuantities] = useState(null);
+  const [reservationError, setReservationError] = useState('');
   const [periodError, setPeriodError] = useState('');
   const [search, setSearch] = useState('');
   const [offsetX, setOffsetX] = useState('0');
   const [offsetY, setOffsetY] = useState('0');
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadReservations() {
+      if (typeof fetchReservedConsignmentQuantities !== 'function') {
+        setReservedQuantities({});
+        return;
+      }
+
+      try {
+        const reserved = await fetchReservedConsignmentQuantities();
+        if (active) setReservedQuantities(reserved || {});
+      } catch (error) {
+        if (active) {
+          setReservationError(error?.message || 'Não foi possível conferir as remessas em rascunho.');
+        }
+      }
+    }
+
+    loadReservations();
+    return () => { active = false; };
+  }, [fetchReservedConsignmentQuantities]);
 
   const inputStyle = {
     width: '100%',
@@ -67,13 +93,14 @@ export default function BarcodeLabelPrinter({
   };
 
   const allStockVariants = useMemo(() => {
+    if (reservedQuantities === null) return [];
     return products.flatMap(product =>
       (variantsByProduct[product.id] || []).map(variant => ({
         ...variant,
         product_id: product.id,
         product_name: product.name || 'Produto sem nome',
         stock_control_enabled: product.stock_control_enabled !== false,
-        stock_quantity: Math.max(0, Math.floor(Number(variant.stock_quantity || 0))),
+        stock_quantity: Math.max(0, Math.floor(Number(variant.stock_quantity || 0) - Number(reservedQuantities[variant.id] || 0))),
         variant_name: (variant.attribute_values || [])
           .map(value => `${value.attribute_name}: ${value.option_name}`)
           .join(' / ') || variant.finish || variant.size || 'Variação'
@@ -81,7 +108,7 @@ export default function BarcodeLabelPrinter({
     ).filter(variant =>
       variant.stock_control_enabled && variant.stock_quantity > 0
     );
-  }, [products, variantsByProduct]);
+  }, [products, variantsByProduct, reservedQuantities]);
 
   const activeStockVariants = useMemo(() => {
     if (mode === 'stock') return allStockVariants;
@@ -360,6 +387,17 @@ export default function BarcodeLabelPrinter({
           </section>
         )}
 
+        {reservedQuantities === null && !reservationError && (
+          <p role="status" style={{ fontSize: 12, opacity: 0.75 }}>
+            Conferindo unidades separadas para consignação...
+          </p>
+        )}
+        {reservationError && (
+          <p role="alert" style={{ color: '#f0a0a0', fontSize: 13 }}>
+            {reservationError} A impressão foi bloqueada para evitar etiquetas incorretas.
+          </p>
+        )}
+
         <div style={{
           display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
           gap: 10, margin: '14px 0'
@@ -476,7 +514,7 @@ export default function BarcodeLabelPrinter({
           <button
             type="button"
             style={{ ...primaryButton, opacity: totalLabels === 0 ? 0.5 : 1 }}
-            disabled={totalLabels === 0 || (mode === 'period' && !periodVariantIds)}
+            disabled={totalLabels === 0 || reservedQuantities === null || !!reservationError || (mode === 'period' && !periodVariantIds)}
             onClick={printLabels}
           >
             <Printer size={17} /> Imprimir {totalLabels} etiqueta(s)
