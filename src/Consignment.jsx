@@ -878,7 +878,7 @@ export default function Consignment({ notify = () => {} }) {
               <div>{allConsignmentItems.length ? 'Nenhum quadro corresponde à sua busca.' : 'Não há quadros atualmente em consignação.'}</div>
             </div>
           ) : (
-            <div style={{ overflowX: 'auto', border: '1px solid #352747', borderRadius: 12 }}>
+            <div className="mobile-card-table consignment-mobile-table" style={{ overflowX: 'auto', border: '1px solid #352747', borderRadius: 12 }}>
               <table style={{ width: '100%', minWidth: 850, borderCollapse: 'collapse', fontSize: 12 }}>
                 <thead>
                   <tr style={{ background: '#110d19', color: '#cdbbe2', textAlign: 'left' }}>
