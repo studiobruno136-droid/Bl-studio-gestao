@@ -1835,3 +1835,85 @@
     padding-top: max(14px, env(safe-area-inset-top)) !important;
   }
 }
+
+
+/* Ajustes compactos da busca e identificação visual dos produtos no PDV. */
+.sales-camera-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  min-width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 1px solid var(--sales-border);
+  border-radius: 10px;
+  background: var(--sales-accent, #8958c7);
+  color: #fff;
+  cursor: pointer;
+  transition: transform .15s ease, opacity .15s ease;
+}
+.sales-camera-icon-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+.sales-camera-icon-button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+.sales-pdv-product-suggestion > .sales-pdv-product-select {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.sales-pdv-product-thumb-wrap {
+  display: flex;
+  flex: 0 0 54px;
+  width: 54px;
+  height: 54px;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 8px;
+  background: rgba(137, 88, 199, .12);
+}
+.sales-pdv-product-thumb {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.sales-pdv-product-thumb-placeholder {
+  font-size: 22px;
+}
+.sales-pdv-product-info {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 5px;
+}
+.sales-pdv-product-info strong {
+  color: var(--sales-text);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.sales-pdv-product-info > span,
+.sales-pdv-product-info small {
+  color: var(--sales-muted);
+  font-size: 12px;
+}
+@media (max-width: 600px) {
+  .sales-camera-icon-button {
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+  }
+  .sales-pdv-product-thumb-wrap {
+    flex-basis: 48px;
+    width: 48px;
+    height: 48px;
+  }
+  .sales-pdv-product-info strong {
+    font-size: 14px;
+  }
+}
