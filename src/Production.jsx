@@ -385,7 +385,7 @@ export default function Production({ notify = () => {} }) {
               <div style={styles.muted}>Crie uma nova ordem para começar a organizar sua produção.</div>
             </div>
           ) : (
-            <div style={styles.tableWrap}>
+            <div className="table-wrap mobile-card-table production-mobile-table" style={styles.tableWrap}>
               <table style={styles.table}>
                 <thead><tr>
                   <th style={styles.th}>ORDEM</th><th style={styles.th}>DESTINO</th>
