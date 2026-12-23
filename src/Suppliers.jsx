@@ -330,7 +330,7 @@ const payload = {
             )}
           </div>
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap mobile-card-table suppliers-mobile-table">
             <table>
               <thead>
                 <tr>
