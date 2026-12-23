@@ -419,7 +419,7 @@ export default function BarcodeLabelPrinter({
           ) : (
             <div>
               {filteredVariants.map(variant => (
-                <div key={variant.id} style={{
+                <div key={variant.id} data-testid={`label-preview-${variant.id}`} style={{
                   display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 90px',
                   gap: 12, alignItems: 'center', padding: 12,
                   borderBottom: '1px solid var(--border, #333)'
