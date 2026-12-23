@@ -229,6 +229,24 @@ export default function Production({ notify = () => {} }) {
     if (Object.keys(changes).length === 0) return notify('Nenhuma alteração para salvar.');
     setSaving(true);
     try {
+      // Confere a ficha antes de acionar os gatilhos de consumo do banco.
+      // Sem BOM, o Postgres rejeita o aumento da quantidade produzida.
+      if (
+        changes.quantity_produced !== undefined &&
+        produced > Number(item.quantity_produced || 0)
+      ) {
+        const { data: bomItems, error: bomError } = await supabase
+          .from('product_bom_items')
+          .select('id')
+          .eq('variant_id', item.variant_id);
+        if (bomError) throw bomError;
+        if (!bomItems?.length) {
+          throw new Error(
+            'Ficha técnica de materiais não cadastrada para este produto. Cadastre e confira os materiais antes de registrar a produção. Nenhuma quantidade foi alterada.'
+          );
+        }
+      }
+
       const { error } = await supabase.from('production_items')
         .update(changes).eq('id', item.id);
       if (error) throw error;
