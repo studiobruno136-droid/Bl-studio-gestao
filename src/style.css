@@ -451,3 +451,40 @@ button.investment-card:hover{border-color:#9871c6;transform:translateY(-2px)}
     line-height: 1.35;
   }
 }
+
+
+/* Carrossel de variações no mobile — cartões centralizados com indicadores */
+@media (max-width: 700px) {
+  .product-variants-carousel {
+    display: flex !important; flex-wrap: nowrap !important; gap: 0 !important;
+    width: 100% !important; max-width: 100% !important; overflow-x: auto !important;
+    overflow-y: hidden !important; scroll-snap-type: x mandatory; scroll-behavior: smooth;
+    overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch;
+    scrollbar-width: none; padding: 2px 0 10px;
+  }
+  .product-variants-carousel::-webkit-scrollbar { display: none; }
+  .product-variant-slide {
+    flex: 0 0 100%; min-width: 0; max-width: 100%; display: flex;
+    justify-content: center; align-items: stretch; scroll-snap-align: center;
+    scroll-snap-stop: always; box-sizing: border-box; padding: 0 4px;
+  }
+  .product-variant-card {
+    width: 100%; max-width: 440px; min-width: 0; box-sizing: border-box;
+    text-align: left; overflow-wrap: anywhere;
+  }
+  .product-variants-pagination {
+    display: flex; justify-content: center; align-items: center; flex-wrap: wrap;
+    gap: 7px; padding: 5px 0 2px;
+  }
+  .product-variants-pagination button {
+    width: 8px; height: 8px; min-width: 8px; min-height: 8px; padding: 0;
+    border: 0; border-radius: 50%; background: #74628d; opacity: .65; cursor: pointer;
+  }
+  .product-variants-pagination button.active {
+    width: 19px; border-radius: 8px; background: #bd94ff; opacity: 1;
+  }
+}
+@media (min-width: 701px) {
+  .product-variants-pagination { display: none; }
+  .product-variant-slide, .product-variant-card { min-width: 0; }
+}
