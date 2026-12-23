@@ -274,3 +274,54 @@ button.investment-card:hover{border-color:#9871c6;transform:translateY(-2px)}
  .mobile-products-table tbody tr {grid-template-columns:minmax(0,1fr)}
  .mobile-products-table tbody td:nth-child(6) {grid-column:1}
 }
+
+
+/* Complemento responsivo: tabelas internas e detalhes */
+@media(max-width:700px) {
+ .production-items-mobile-table,.purchase-items-mobile-table,.purchase-payments-mobile-table,.purchase-receipts-mobile-table,.shipping-orders-mobile-table {overflow:visible!important;border:0!important}
+ .production-items-mobile-table table,.purchase-items-mobile-table table,.purchase-payments-mobile-table table,.purchase-receipts-mobile-table table,.shipping-orders-mobile-table table {display:block!important;width:100%!important;min-width:0!important}
+ .production-items-mobile-table thead,.purchase-items-mobile-table thead,.purchase-payments-mobile-table thead,.purchase-receipts-mobile-table thead,.shipping-orders-mobile-table thead {display:none!important}
+ .production-items-mobile-table tbody,.purchase-items-mobile-table tbody,.purchase-payments-mobile-table tbody,.purchase-receipts-mobile-table tbody,.shipping-orders-mobile-table tbody {display:grid!important;gap:10px!important}
+ .production-items-mobile-table tbody tr,.purchase-items-mobile-table tbody tr,.purchase-payments-mobile-table tbody tr,.purchase-receipts-mobile-table tbody tr,.shipping-orders-mobile-table tbody tr {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px 12px!important;padding:12px!important;background:#1a1424!important;border:1px solid #3b2d50!important;border-radius:12px!important;min-width:0!important}
+ .production-items-mobile-table tbody td,.purchase-items-mobile-table tbody td,.purchase-payments-mobile-table tbody td,.purchase-receipts-mobile-table tbody td,.shipping-orders-mobile-table tbody td {display:flex!important;flex-direction:column!important;gap:4px!important;min-width:0!important;padding:3px 0!important;border:0!important;white-space:normal!important;overflow-wrap:anywhere!important;font-size:11px!important}
+ .production-items-mobile-table tbody td::before,.purchase-items-mobile-table tbody td::before,.purchase-payments-mobile-table tbody td::before,.purchase-receipts-mobile-table tbody td::before,.shipping-orders-mobile-table tbody td::before {color:#a994c2;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+ .production-items-mobile-table tbody td:nth-child(1)::before {content:"Produto"}
+ .production-items-mobile-table tbody td:nth-child(2)::before {content:"Solicitado"}
+ .production-items-mobile-table tbody td:nth-child(3)::before {content:"Produzido"}
+ .production-items-mobile-table tbody td:nth-child(4)::before {content:"Falta"}
+ .production-items-mobile-table tbody td:nth-child(5) {grid-column:1/-1;flex-direction:row!important;justify-content:flex-end}
+ .production-items-mobile-table tbody td:nth-child(5)::before {content:""}
+ .purchase-items-mobile-table tbody td:nth-child(1)::before {content:"Item"}
+ .purchase-items-mobile-table tbody td:nth-child(2)::before {content:"Quantidade"}
+ .purchase-items-mobile-table tbody td:nth-child(3)::before {content:"Recebido"}
+ .purchase-items-mobile-table tbody td:nth-child(4)::before {content:"Pendente"}
+ .purchase-items-mobile-table tbody td:nth-child(5)::before {content:"Status"}
+ .purchase-items-mobile-table tbody td:nth-child(6) {grid-column:1/-1;flex-direction:row!important;justify-content:flex-end}
+ .purchase-items-mobile-table tbody td:nth-child(6)::before {content:""}
+ .purchase-payments-mobile-table tbody td:nth-child(1)::before,.purchase-receipts-mobile-table tbody td:nth-child(1)::before {content:"Data"}
+ .purchase-payments-mobile-table tbody td:nth-child(2)::before {content:"Forma"}
+ .purchase-payments-mobile-table tbody td:nth-child(3)::before {content:"Valor"}
+ .purchase-payments-mobile-table tbody td:nth-child(4)::before {content:"Observação"}
+ .purchase-receipts-mobile-table tbody td:nth-child(2)::before {content:"Item"}
+ .purchase-receipts-mobile-table tbody td:nth-child(3)::before {content:"Quantidade"}
+ .purchase-receipts-mobile-table tbody td:nth-child(4)::before {content:"Observação"}
+ .shipping-orders-mobile-table tbody td:nth-child(1)::before {content:"Pedido"}
+ .shipping-orders-mobile-table tbody td:nth-child(2)::before {content:"Cliente"}
+ .shipping-orders-mobile-table tbody td:nth-child(3)::before {content:"CEP destino"}
+ .shipping-orders-mobile-table tbody td:nth-child(4)::before {content:"Status"}
+ .shipping-orders-mobile-table tbody td:nth-child(5)::before {content:"Embalagem"}
+ .shipping-orders-mobile-table tbody td:nth-child(6) {grid-column:1/-1;flex-direction:row!important;justify-content:flex-end}
+ .shipping-orders-mobile-table tbody td:nth-child(6)::before {content:""}
+ .consignment-mobile-table tbody td:nth-child(1)::before {content:"Quadro / variação"}
+ .consignment-mobile-table tbody td:nth-child(2)::before {content:"Loja parceira"}
+ .consignment-mobile-table tbody td:nth-child(3)::before {content:"Remessa"}
+ .consignment-mobile-table tbody td:nth-child(4)::before {content:"Enviado"}
+ .consignment-mobile-table tbody td:nth-child(5)::before {content:"Venda informada"}
+ .consignment-mobile-table tbody td:nth-child(6)::before {content:"Devolvido"}
+ .consignment-mobile-table tbody td:nth-child(7)::before {content:"Enviado não devolvido"}
+ .consignment-mobile-table tbody td:nth-child(8)::before {content:"Reentrada no estoque"}
+}
+@media(max-width:380px) {
+ .production-items-mobile-table tbody tr,.purchase-items-mobile-table tbody tr,.purchase-payments-mobile-table tbody tr,.purchase-receipts-mobile-table tbody tr,.shipping-orders-mobile-table tbody tr {grid-template-columns:minmax(0,1fr)!important}
+ .production-items-mobile-table tbody td:nth-child(5),.purchase-items-mobile-table tbody td:nth-child(6),.shipping-orders-mobile-table tbody td:nth-child(6) {grid-column:1!important}
+}
