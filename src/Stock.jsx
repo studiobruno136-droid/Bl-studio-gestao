@@ -293,7 +293,7 @@ export default function Stock({ notify = () => {} }) {
       </div>
     )}
 
-    <div className="panel table-panel">
+    <div className="panel table-panel stock-control-panel">
       <div className="table-toolbar">
         <div>
           <h3>Controle de estoque</h3>
