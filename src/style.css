@@ -182,3 +182,43 @@ button.investment-card:hover{border-color:#9871c6;transform:translateY(-2px)}
 .reports-mobile-tabs button { min-height:43px; padding:9px 7px !important; }
 }
 @media (max-width:380px) { .finance-tabs,.recipes-tabs,.reports-mobile-tabs { grid-template-columns:minmax(0,1fr) !important; } }
+
+
+/* B&L Studio — cartões responsivos para tabelas operacionais */
+@media (max-width:700px) {
+  .mobile-card-table { overflow:visible !important; border:0 !important; background:transparent !important; }
+  .mobile-card-table table { display:block !important; width:100% !important; min-width:0 !important; border:0 !important; }
+  .mobile-card-table thead { display:none !important; }
+  .mobile-card-table tbody { display:grid !important; gap:11px !important; }
+  .mobile-card-table tbody tr { display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:8px 12px !important; padding:13px !important; border:1px solid #3b2d50 !important; border-radius:12px !important; background:#1a1424 !important; min-width:0 !important; }
+  .mobile-card-table tbody td { display:flex !important; flex-direction:column !important; gap:4px !important; min-width:0 !important; padding:2px 0 !important; border:0 !important; white-space:normal !important; overflow-wrap:anywhere !important; font-size:12px !important; line-height:1.4 !important; }
+  .mobile-card-table tbody td::before { color:#a994c2; font-size:9px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; }
+  .materials-mobile-table tbody td:nth-child(1)::before { content:"Material"; }
+  .materials-mobile-table tbody td:nth-child(2)::before { content:"Categoria"; }
+  .materials-mobile-table tbody td:nth-child(3)::before { content:"Saldo"; }
+  .materials-mobile-table tbody td:nth-child(4)::before { content:"Estoque mínimo"; }
+  .materials-mobile-table tbody td:nth-child(5)::before { content:"Custo unitário"; }
+  .materials-mobile-table tbody td:nth-child(6)::before { content:"Status"; }
+  .materials-mobile-table tbody td:nth-child(7) { grid-column:1 / -1; flex-direction:row !important; flex-wrap:wrap; justify-content:flex-end; gap:7px; }
+  .materials-mobile-table tbody td:nth-child(7)::before { content:""; }
+  .suppliers-mobile-table tbody td:nth-child(1)::before { content:"Fornecedor"; }
+  .suppliers-mobile-table tbody td:nth-child(2)::before { content:"Documento"; }
+  .suppliers-mobile-table tbody td:nth-child(3)::before { content:"Contato"; }
+  .suppliers-mobile-table tbody td:nth-child(4)::before { content:"Cidade"; }
+  .suppliers-mobile-table tbody td:nth-child(5)::before { content:"Cadastro"; }
+  .suppliers-mobile-table tbody td:nth-child(6) { grid-column:1 / -1; flex-direction:row !important; justify-content:flex-end; gap:7px; }
+  .suppliers-mobile-table tbody td:nth-child(6)::before { content:""; }
+  .purchases-mobile-table tbody td:nth-child(1)::before { content:"Compra"; }
+  .purchases-mobile-table tbody td:nth-child(2)::before { content:"Fornecedor"; }
+  .purchases-mobile-table tbody td:nth-child(3)::before { content:"Data"; }
+  .purchases-mobile-table tbody td:nth-child(4)::before { content:"Status"; }
+  .purchases-mobile-table tbody td:nth-child(5)::before { content:"Total"; }
+  .purchases-mobile-table tbody td:nth-child(6)::before { content:"A pagar"; }
+  .purchases-mobile-table tbody td:nth-child(7) { grid-column:1 / -1; }
+  .purchases-mobile-table tbody td:nth-child(7)::before { content:"Detalhes"; }
+  .mobile-card-table button { min-height:36px; }
+}
+@media(max-width:380px) {
+  .mobile-card-table tbody tr { grid-template-columns:minmax(0,1fr) !important; }
+  .materials-mobile-table tbody td:nth-child(7),.suppliers-mobile-table tbody td:nth-child(6),.purchases-mobile-table tbody td:nth-child(7) { grid-column:1 !important; }
+}
