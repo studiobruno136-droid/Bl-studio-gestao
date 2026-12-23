@@ -8,7 +8,7 @@ test.describe('Estoque — operações em ambiente isolado', () => {
   });
 
   test('carrega variações, saldos e indicadores', async ({ page }) => {
-    await expect(page.getByRole('table').getByText('Quadro Levi')).toBeVisible();
+    await expect(page.getByRole('table').getByText('Quadro Levi').first()).toBeVisible();
     await expect(page.getByRole('table').getByText('Quadro Naruto')).toBeVisible();
     await expect(page.getByRole('table').getByText('Quadro One Piece')).toBeVisible();
     await expect(page.locator('.mini-stats').getByText('Variações com controle de estoque').locator('..').locator('b')).toHaveText('4');
