@@ -189,6 +189,8 @@ declare
   v_items_snapshot jsonb := '[]'::jsonb;
   v_returns_snapshot jsonb := '[]'::jsonb;
   v_previous_balance numeric(14,2) := 0;
+  v_previous_sent numeric(14,2) := 0;
+  v_previous_returned numeric(14,2) := 0;
   v_sent_total numeric(14,2) := 0;
   v_returned_total numeric(14,2) := 0;
   v_payment_total numeric(14,2) := coalesce(p_payment_amount, 0);
@@ -221,21 +223,21 @@ begin
   if not found then raise exception 'Loja parceira não encontrada ou sem autorização'; end if;
 
   select coalesce(sum(ci.quantity_sent * ci.agreed_unit_price), 0)
-  into v_sent_total
+  into v_previous_sent
   from public.consignment_shipments cs
   join public.consignment_items ci on ci.shipment_id = cs.id and ci.user_id = v_user
   where cs.customer_id = p_customer_id and cs.user_id = v_user
     and cs.stock_posted_at is not null and cs.status <> 'cancelled';
 
   select coalesce(sum(cr.quantity_returned * ci.agreed_unit_price), 0)
-  into v_returned_total
+  into v_previous_returned
   from public.consignment_returns cr
   join public.consignment_items ci on ci.id = cr.consignment_item_id and ci.user_id = v_user
   join public.consignment_shipments cs on cs.id = ci.shipment_id and cs.user_id = v_user
   where cs.customer_id = p_customer_id and cs.stock_posted_at is not null
     and cs.status <> 'cancelled';
 
-  select v_sent_total - v_returned_total - coalesce(sum(cp.amount), 0)
+  select v_previous_sent - v_previous_returned - coalesce(sum(cp.amount), 0)
   into v_previous_balance
   from public.consignment_payments cp
   where cp.customer_id = p_customer_id and cp.user_id = v_user;
@@ -415,5 +417,5 @@ begin
 end;
 $function$;
 
-revoke all on function public.register_consignment_settlement(uuid,jsonb,jsonb,numeric,text,date,date,text) from public, anon;
-grant execute on function public.register_consignment_settlement(uuid,jsonb,jsonb,numeric,text,date,date,text) to authenticated;
+revoke all on function public.register_consignment_settlement(uuid,jsonb,jsonb,numeric,text,date,text,date,text) from public, anon;
+grant execute on function public.register_consignment_settlement(uuid,jsonb,jsonb,numeric,text,date,text,date,text) to authenticated;
