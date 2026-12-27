@@ -94,7 +94,7 @@ create table public.stock_movements (
 );
 
 create or replace function public.apply_stock_movement()
-returns trigger language plpgsql as $ begin return new; end $;
+returns trigger language plpgsql as $mock$ begin return new; end $mock$;
 create trigger trg_apply_stock_movement after insert on public.stock_movements
 for each row execute function public.apply_stock_movement();
 
