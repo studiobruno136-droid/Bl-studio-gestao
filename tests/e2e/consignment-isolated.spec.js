@@ -52,7 +52,7 @@ test.describe('Consignação — operações em ambiente isolado', () => {
     await page.getByTestId('settlement-variant').selectOption('variant-1');
     await page.getByTestId('settlement-item-quantity').fill('2');
     await page.getByTestId('settlement-item-price').fill('12');
-    await page.getByRole('button', { name: 'Adicionar', exact: true }).click();
+    await page.getByRole('button', { name: 'Adicionar ao acerto', exact: true }).click();
     await page.getByTestId('settlement-return-item-1').fill('1');
     await page.getByTestId('settlement-payment').fill('10');
     await expect(page.getByTestId('settlement-final-balance')).toContainText('R$ 110,00');
