@@ -43,12 +43,21 @@ export async function shareReceiptPng({title,subtitle,meta=[],sections=[],totals
     y+=12;line(y);y+=28;
   }
   if(totals.length){
-    for(let i=0;i<totals.length;i++){
-      const t=totals[i],isLast=i===totals.length-1;
-      if(isLast) rect(450,y-30,392,68,'#332044','#8958c7');
-      text(470,y+12,t.label,isLast?21:18,isLast?'#e5ceff':'#bda5d8',isLast?700:400,'start',{x:465,y:y-17,width:235,height:36});
-      text(822,y+12,t.value,isLast?24:18,'#fff',700,'end',{x:700,y:y-17,width:142,height:36});
-      y+=isLast?82:38;
+    const regularTotals=totals.slice(0,-1);
+    const finalTotal=totals[totals.length-1];
+    // Give every ordinary total its own row, with generous separation.
+    for(const t of regularTotals){
+      text(470,y+20,t.label,18,'#bda5d8',400,'start',{x:465,y:y-4,width:235,height:32});
+      text(822,y+20,t.value,18,'#fff',700,'end',{x:700,y:y-4,width:142,height:32});
+      y+=48;
+    }
+    // The highlighted balance is a separate block, never overlapping "Total pago".
+    if(finalTotal){
+      y+=12;
+      rect(450,y,392,72,'#332044','#8958c7');
+      text(470,y+44,finalTotal.label,21,'#e5ceff',700,'start',{x:465,y:y+10,width:235,height:48});
+      text(822,y+44,finalTotal.value,24,'#fff',700,'end',{x:700,y:y+10,width:142,height:48});
+      y+=96;
     }
   }
   y+=65;
