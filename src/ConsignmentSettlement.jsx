@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Plus, Printer, Trash2, Wallet } from 'lucide-react';
 import { supabase } from './supabase';
+import { shareReceiptPng } from './receiptImage';
 
 const PAYMENT_METHODS = [
   { value: 'cash', label: 'Dinheiro' },
@@ -57,6 +58,17 @@ function printSettlementReceipt(settlement, partnerName) {
   popup.document.write(html);
   popup.document.close();
   return true;
+}
+
+
+async function shareSettlementReceiptImage(settlement, partnerName) {
+  const items=Array.isArray(settlement.items_snapshot)?settlement.items_snapshot:[];
+  const returns=Array.isArray(settlement.returns_snapshot)?settlement.returns_snapshot:[];
+  const signed=value=>Number(value||0)<0?`Crédito de ${money(Math.abs(Number(value||0)))}`:money(value);
+  const itemRows=items.map(item=>({left:item.product_name||'Produto',right:money(item.line_total),detail:`${[item.sku,item.finish,item.size].filter(Boolean).join(' · ')} · ${quantity(item.quantity)} × ${money(item.unit_price)}`}));
+  const returnRows=returns.map(item=>({left:item.product_name||'Produto devolvido',right:money(item.line_total),detail:`Origem #${item.shipment_number} · ${quantity(item.quantity)} × ${money(item.unit_price)}`}));
+  const method=PAYMENT_METHODS.find(row=>row.value===settlement.payment_method)?.label||settlement.payment_method||'Não houve pagamento';
+  return shareReceiptPng({title:'Comprovante de acerto consignado',subtitle:`Acerto #${settlement.settlement_number||settlement.id}`,filename:`bl-studio-acerto-${settlement.settlement_number||settlement.id}`,meta:[{label:'Número do acerto',value:'#'+(settlement.settlement_number||settlement.id)},{label:'Data',value:settlement.created_at?new Date(settlement.created_at).toLocaleString('pt-BR'):'—'},{label:'Loja parceira',value:partnerName||'Não informado'},{label:'Pagamento',value:method}],sections:[{title:'Novos quadros enviados',rows:itemRows.length?itemRows:[{left:'Nenhum quadro enviado',right:'—'}]},{title:'Quadros devolvidos',rows:returnRows.length?returnRows:[{left:'Nenhuma devolução',right:'—'}]}],totals:[{label:'Saldo anterior',value:signed(settlement.previous_balance)},{label:'Novos envios',value:'+ '+money(settlement.sent_total)},{label:'Devoluções',value:'− '+money(settlement.returned_total)},{label:'Pagamento recebido',value:'− '+money(settlement.payment_total)},{label:'Saldo final',value:signed(settlement.final_balance)}]});
 }
 
 export default function ConsignmentSettlement({
@@ -290,7 +302,7 @@ export default function ConsignmentSettlement({
         {!history.length ? <p style={{ color: '#8f7da4', fontSize: 12, margin: 0 }}>Nenhum acerto integrado registrado ainda.</p> : history.map(row => (
           <div key={row.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, padding: 10, border: '1px solid #352747', borderRadius: 9 }}>
             <span style={{ color: '#cdbbe2', fontSize: 12 }}>Acerto #{row.settlement_number} · {row.created_at ? new Date(row.created_at).toLocaleString('pt-BR') : '—'}<small style={{ display: 'block', color: '#8f7da4' }}>Saldo final: {balanceText(row.final_balance)}</small></span>
-            <button type="button" onClick={() => printSettlementReceipt(row, partner?.name)} style={{ ...{ border: '1px solid #49365f', borderRadius: 9, background: '#241a32', color: '#f4eaff', padding: '8px 11px', cursor: 'pointer' } }}><Printer size={14} style={{ verticalAlign: 'middle', marginRight: 5 }} /> Imprimir comprovante</button>
+            <button type="button" onClick={() => printSettlementReceipt(row, partner?.name)} style={{ ...{ border: '1px solid #49365f', borderRadius: 9, background: '#241a32', color: '#f4eaff', padding: '8px 11px', cursor: 'pointer' } }}><Printer size={14} style={{ verticalAlign: 'middle', marginRight: 5 }} /> Imprimir comprovante</button><button type="button" onClick={() => shareSettlementReceiptImage(row, partner?.name)} style={{ border: '1px solid #8958c7', borderRadius: 9, background: '#332044', color: '#f4eaff', padding: '8px 11px', cursor: 'pointer', marginLeft: 6 }}><Printer size={14} style={{ verticalAlign: 'middle', marginRight: 5 }} /> Imagem / WhatsApp</button>
           </div>
         ))}
       </div>
