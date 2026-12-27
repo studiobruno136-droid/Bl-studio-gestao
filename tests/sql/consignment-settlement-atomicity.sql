@@ -238,8 +238,25 @@ begin
   if v_count <> 1 then raise exception 'Falha parcial: o acerto foi gravado apesar do erro'; end if;
 end $$;
 
+-- A proteção de estoque também deve bloquear uma saída direta de qualquer módulo.
+do $
+declare v_stock numeric; v_count integer;
+begin
+  begin
+    insert into public.stock_movements(user_id,variant_id,movement_type,quantity,description)
+    values ('11111111-1111-4111-8111-111111111111','44444444-4444-4444-8444-444444444444','sale',1,'Saída que não pode ocorrer');
+    raise exception 'A saída deveria ter falhado por falta de estoque';
+  exception when others then
+    if sqlerrm = 'A saída deveria ter falhado por falta de estoque' then raise; end if;
+    if sqlerrm not like 'Estoque insuficiente%' then raise; end if;
+  end;
+  select stock_quantity into v_stock from public.product_variants where id='44444444-4444-4444-8444-444444444444';
+  select count(*) into v_count from public.stock_movements;
+  if v_stock <> 0 or v_count <> 2 then raise exception 'A saída inválida alterou o estoque ou o histórico'; end if;
+end $;
+
 -- Devolução acima do saldo físico também precisa falhar sem gravar parcialmente.
-do $$
+do $
 declare v_count integer;
 begin
   begin
