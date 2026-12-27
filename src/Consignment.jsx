@@ -5,6 +5,7 @@ import {
   Truck, Wallet, X, MessageCircle
 } from 'lucide-react';
 import { supabase } from './supabase';
+import ConsignmentSettlement from './ConsignmentSettlement';
 
 const PAYMENT_METHODS = [
   { value: 'cash', label: 'Dinheiro' },
@@ -939,9 +940,9 @@ export default function Consignment({ notify = () => {} }) {
       ) : (
         <>
           <section style={{ ...panelStyle, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-            <div><strong style={{ display: 'block' }}>Comprovante de consignação</strong><span style={{ color: '#b5a5c8', fontSize: 12 }}>Gere manualmente o demonstrativo com entregas, devoluções, pagamentos e saldo devedor atualizado.</span></div>
+            <div><strong style={{ display: 'block' }}>Demonstrativo geral de consignação</strong><span style={{ color: '#b5a5c8', fontSize: 12 }}>Resumo acumulado do estoque nas lojas, entregas, devoluções, pagamentos e saldo.</span></div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button type="button" disabled={!partnerId || loading} onClick={printPartnerReport} style={buttonBase}><Printer size={16} /> Gerar comprovante consignado</button>
+              <button type="button" disabled={!partnerId || loading} onClick={printPartnerReport} style={buttonBase}><Printer size={16} /> Gerar demonstrativo geral</button>
               <button type="button" disabled={!partnerId || loading} onClick={sharePartnerReportWhatsApp} style={{ ...buttonBase, background: '#245b43', borderColor: '#357b5c', color: '#fff' }}><MessageCircle size={16} /> Enviar pelo WhatsApp</button>
             </div>
           </section>
@@ -954,11 +955,20 @@ export default function Consignment({ notify = () => {} }) {
             {metricCard('Quadros não devolvidos', quantity(totalAtPartner), Package, 'Remessas abertas menos vendas informadas e devoluções')}
           </section>
 
+          <ConsignmentSettlement
+            partnerId={partnerId}
+            partner={selectedPartner}
+            variants={variants}
+            partnerShipments={partnerShipments}
+            previousBalance={totalCharged - totalReceived}
+            loadData={loadData}
+            notify={notify}
+          />
           <section style={{ ...panelStyle, display: 'grid', gap: 14 }}>
             <div>
-              <h2 style={{ margin: 0, fontSize: 19 }}>Acerto e registro de pagamentos</h2>
+              <h2 style={{ margin: 0, fontSize: 19 }}>Registro avulso de pagamentos</h2>
               <p style={{ margin: '4px 0 0', color: '#b5a5c8', fontSize: 13 }}>
-                Registre valores recebidos de {selectedPartner?.name || 'este lojista'}. O pagamento será abatido do saldo geral, independentemente da remessa.
+                Use este formulário para registrar somente um pagamento. Para combinar novos envios, devoluções e pagamento, utilize o acerto integrado acima.
               </p>
             </div>
             <form onSubmit={registerPayment} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))', gap: 11, alignItems: 'end' }}>
