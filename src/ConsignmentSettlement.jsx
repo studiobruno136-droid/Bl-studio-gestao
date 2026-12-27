@@ -235,7 +235,7 @@ export default function ConsignmentSettlement({
                 {variants.map(variant => <option key={variant.id} value={variant.id}>{variantName(variant)} · estoque {quantity(variant.stock_quantity)}</option>)}
               </select>
             </label>
-            <label style={{ display: 'grid', gap: 5, color: '#cdbbe2', fontSize: 12 }}>Quantidade do novo envio
+            <label style={{ display: 'grid', gap: 5, color: '#cdbbe2', fontSize: 12 }}>Unidades do novo envio
               <input data-testid="settlement-item-quantity" type="number" min="1" step="1" value={itemQuantity} onChange={event => setItemQuantity(event.target.value)} style={{ width: '100%', boxSizing: 'border-box', background: '#110d19', border: '1px solid #49365f', borderRadius: 9, color: '#f4eaff', padding: 10 }} />
             </label>
             <label style={{ display: 'grid', gap: 5, color: '#cdbbe2', fontSize: 12 }}>Preço unitário
@@ -255,8 +255,8 @@ export default function ConsignmentSettlement({
           <strong style={{ color: '#f4eaff' }}>Devoluções recebidas</strong>
           {returnOptions.length ? returnOptions.map(item => (
             <label key={item.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 95px', gap: 10, alignItems: 'center', color: '#cdbbe2', fontSize: 12 }}>
-              <span><strong style={{ color: '#f4eaff' }}>{variantName(item.variant)}</strong><small style={{ display: 'block', color: '#8f7da4' }}>Remessa #{item.shipment_number} · disponíveis {quantity(item.quantity_available)} · {money(item.agreed_unit_price)}/un.</small></span>
-              <input data-testid={`settlement-return-${item.id}`} aria-label={`Quantidade devolvida de ${variantName(item.variant)}`} type="number" min="0" max={item.quantity_available} step="1" value={returnQuantities[item.id] || ''} onChange={event => setReturnQuantities(current => ({ ...current, [item.id]: event.target.value }))} style={{ width: '100%', boxSizing: 'border-box', background: '#110d19', border: '1px solid #49365f', borderRadius: 9, color: '#f4eaff', padding: 9 }} />
+              <span><strong style={{ color: '#f4eaff' }}>{variantName(item.variant)}</strong><small style={{ display: 'block', color: '#8f7da4' }}>Origem nº {item.shipment_number} · disponíveis {quantity(item.quantity_available)} · {money(item.agreed_unit_price)}/un.</small></span>
+              <input data-testid={`settlement-return-${item.id}`} aria-label={`Devolver de ${variantName(item.variant)}`} type="number" min="0" max={item.quantity_available} step="1" value={returnQuantities[item.id] || ''} onChange={event => setReturnQuantities(current => ({ ...current, [item.id]: event.target.value }))} style={{ width: '100%', boxSizing: 'border-box', background: '#110d19', border: '1px solid #49365f', borderRadius: 9, color: '#f4eaff', padding: 9 }} />
             </label>
           )) : <p style={{ color: '#8f7da4', fontSize: 12, margin: 0 }}>Não há quadros disponíveis para devolução neste momento.</p>}
         </div>
