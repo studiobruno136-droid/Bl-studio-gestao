@@ -229,19 +229,19 @@ export default function ConsignmentSettlement({
         <div style={{ border: '1px solid #352747', borderRadius: 12, padding: 12, display: 'grid', gap: 10 }}>
           <strong style={{ color: '#f4eaff' }}>Novos quadros para enviar</strong>
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(180px,2fr) repeat(2,minmax(90px,1fr)) auto', gap: 8, alignItems: 'end' }}>
-            <label style={{ display: 'grid', gap: 5, color: '#cdbbe2', fontSize: 12 }}>Produto / variação
+            <label style={{ display: 'grid', gap: 5, color: '#cdbbe2', fontSize: 12 }}>Variação do novo envio
               <select data-testid="settlement-variant" value={variantId} onChange={event => setVariantId(event.target.value)} style={{ width: '100%', minWidth: 0, background: '#110d19', border: '1px solid #49365f', borderRadius: 9, color: '#f4eaff', padding: 10 }}>
                 <option value="">Selecione</option>
                 {variants.map(variant => <option key={variant.id} value={variant.id}>{variantName(variant)} · estoque {quantity(variant.stock_quantity)}</option>)}
               </select>
             </label>
-            <label style={{ display: 'grid', gap: 5, color: '#cdbbe2', fontSize: 12 }}>Quantidade
+            <label style={{ display: 'grid', gap: 5, color: '#cdbbe2', fontSize: 12 }}>Quantidade do novo envio
               <input data-testid="settlement-item-quantity" type="number" min="1" step="1" value={itemQuantity} onChange={event => setItemQuantity(event.target.value)} style={{ width: '100%', boxSizing: 'border-box', background: '#110d19', border: '1px solid #49365f', borderRadius: 9, color: '#f4eaff', padding: 10 }} />
             </label>
             <label style={{ display: 'grid', gap: 5, color: '#cdbbe2', fontSize: 12 }}>Preço unitário
               <input data-testid="settlement-item-price" type="number" min="0" step="0.01" value={itemPrice} onChange={event => setItemPrice(event.target.value)} style={{ width: '100%', boxSizing: 'border-box', background: '#110d19', border: '1px solid #49365f', borderRadius: 9, color: '#f4eaff', padding: 10 }} />
             </label>
-            <button type="button" onClick={addItem} style={{ border: '1px solid #8958c7', borderRadius: 9, background: '#8958c7', color: '#fff', padding: '10px 12px', fontWeight: 750, cursor: 'pointer' }}><Plus size={15} /> Adicionar</button>
+            <button type="button" onClick={addItem} style={{ border: '1px solid #8958c7', borderRadius: 9, background: '#8958c7', color: '#fff', padding: '10px 12px', fontWeight: 750, cursor: 'pointer' }}><Plus size={15} /> Adicionar ao acerto</button>
           </div>
           {draftItems.length ? draftItems.map(item => (
             <div key={item.variant_id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: 9, borderRadius: 9, background: '#110d19' }}>
