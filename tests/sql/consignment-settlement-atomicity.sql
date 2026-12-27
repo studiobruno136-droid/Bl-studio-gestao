@@ -239,7 +239,7 @@ begin
 end $$;
 
 -- A proteção de estoque também deve bloquear uma saída direta de qualquer módulo.
-do $
+do $block$
 declare v_stock numeric; v_count integer;
 begin
   begin
@@ -253,10 +253,10 @@ begin
   select stock_quantity into v_stock from public.product_variants where id='44444444-4444-4444-8444-444444444444';
   select count(*) into v_count from public.stock_movements;
   if v_stock <> 0 or v_count <> 2 then raise exception 'A saída inválida alterou o estoque ou o histórico'; end if;
-end $;
+end $block$;
 
 -- Devolução acima do saldo físico também precisa falhar sem gravar parcialmente.
-do $
+do $block$
 declare v_count integer;
 begin
   begin
@@ -292,11 +292,11 @@ reset role;
 insert into auth.users(id) values ('99999999-9999-4999-8999-999999999999');
 set request.jwt.claim.sub = '99999999-9999-4999-8999-999999999999';
 set role authenticated;
-do $
+do $block$
 declare v_count integer;
 begin
   select count(*) into v_count from public.consignment_settlements;
   if v_count <> 0 then raise exception 'RLS permitiu visualizar acertos de outro usuário'; end if;
-end $;
+end $block$;
 reset role;
 select 'Consignment settlement SQL tests passed' as result;
