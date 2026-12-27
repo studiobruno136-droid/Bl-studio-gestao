@@ -1,12 +1,17 @@
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 export async function shareReceiptPng({title,subtitle,meta=[],sections=[],totals=[],status='',filename='comprovante-bl-studio'}) {
   const width=900, pad=58;
-  let y=260, clipIndex=0;
-  const parts=[], clips=[];
-  const text=(x,yy,value,size=24,color='#f5edff',weight=400,anchor='start',clip=null)=>{
-    let clipAttr='';
-    if(clip){const id='clip'+(++clipIndex);clips.push(`<clipPath id="${id}"><rect x="${clip.x}" y="${clip.y}" width="${clip.width}" height="${clip.height}"/></clipPath>`);clipAttr=` clip-path="url(#${id})"`;}
-    parts.push(`<text x="${x}" y="${yy}" text-anchor="${anchor}" font-family="Arial,sans-serif" font-size="${size}" fill="${color}" font-weight="${weight}"${clipAttr}>${esc(value)}</text>`);
+  let y=260;
+  const parts=[];
+  // Fit long strings to their allotted width instead of clipping their ends.
+  const text=(x,yy,value,size=24,color='#f5edff',weight=400,anchor='start',area=null)=>{
+    const raw=String(value ?? '');
+    const maxWidth=area?.width;
+    const estimatedWidth=raw.length*size*0.58;
+    const fitAttr=maxWidth && estimatedWidth>maxWidth
+      ? ` textLength="${maxWidth}" lengthAdjust="spacingAndGlyphs"`
+      : '';
+    parts.push(`<text x="${x}" y="${yy}" text-anchor="${anchor}" font-family="Arial,sans-serif" font-size="${size}" fill="${color}" font-weight="${weight}"${fitAttr}>${esc(raw)}</text>`);
   };
   const line=(yy)=>parts.push(`<path d="M${pad} ${yy} H${width-pad}" stroke="#49365f" stroke-width="2"/>`);
   const rect=(x,yy,w,h,fill,stroke='#49365f')=>parts.push(`<rect x="${x}" y="${yy}" width="${w}" height="${h}" rx="14" fill="${fill}" stroke="${stroke}"/>`);
@@ -50,7 +55,7 @@ export async function shareReceiptPng({title,subtitle,meta=[],sections=[],totals
   text(pad,y,'B&L STUDIO  •  De fã para fãs 💜',20,'#bda5d8',700);
   y+=55;
   const height=y+35;
-  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0d0a14"/><stop offset="1" stop-color="#241a32"/></linearGradient><linearGradient id="top" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#241a32"/><stop offset="1" stop-color="#110d19"/></linearGradient>${clips.join('')}</defs><rect width="100%" height="100%" fill="url(#bg)"/><rect x="18" y="18" width="864" height="${height-36}" rx="24" fill="#110d19" stroke="#8958c7" stroke-width="3"/><path d="M20 42 Q20 20 42 20 H858 Q880 20 880 42 V205 H20Z" fill="url(#top)"/><text x="58" y="88" font-family="Arial" font-size="40" font-weight="900" letter-spacing="3" fill="#d5b8ff">B&amp;L STUDIO</text><text x="58" y="126" font-family="Arial" font-size="20" fill="#cdbbe2">De fã para fãs 💜</text><text x="58" y="180" font-family="Arial" font-size="24" font-weight="800" fill="#d5b8ff">${esc(title.toUpperCase())}</text><text x="842" y="126" text-anchor="end" font-family="Arial" font-size="15" fill="#a995bd">${esc(subtitle||'')}</text>${parts.join('')}</svg>`;
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0d0a14"/><stop offset="1" stop-color="#241a32"/></linearGradient><linearGradient id="top" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#241a32"/><stop offset="1" stop-color="#110d19"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#bg)"/><rect x="18" y="18" width="864" height="${height-36}" rx="24" fill="#110d19" stroke="#8958c7" stroke-width="3"/><path d="M20 42 Q20 20 42 20 H858 Q880 20 880 42 V205 H20Z" fill="url(#top)"/><text x="58" y="88" font-family="Arial" font-size="40" font-weight="900" letter-spacing="3" fill="#d5b8ff">B&amp;L STUDIO</text><text x="58" y="126" font-family="Arial" font-size="20" fill="#cdbbe2">De fã para fãs 💜</text><text x="58" y="180" font-family="Arial" font-size="24" font-weight="800" fill="#d5b8ff">${esc(title.toUpperCase())}</text><text x="842" y="126" text-anchor="end" font-family="Arial" font-size="15" fill="#a995bd">${esc(subtitle||'')}</text>${parts.join('')}</svg>`;
   const blob=new Blob([svg],{type:'image/svg+xml;charset=utf-8'}), url=URL.createObjectURL(blob);
   try {
     const img=new Image(); img.src=url; await img.decode();
