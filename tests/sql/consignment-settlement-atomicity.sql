@@ -275,7 +275,7 @@ begin
   if v_count <> 1 then raise exception 'Devolução inválida foi gravada'; end if;
   select count(*) into v_count from public.consignment_settlements;
   if v_count <> 1 then raise exception 'Acerto inválido foi gravado'; end if;
-end $$;
+end $block$;
 
 -- A sobra de pagamento vira crédito para o próximo acerto.
 do $$
