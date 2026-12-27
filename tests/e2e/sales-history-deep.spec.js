@@ -81,4 +81,38 @@ test.describe('Auditoria aprofundada — Histórico de vendas', () => {
     expect(decodeURIComponent(url)).toContain('Comprovante da venda nº 1001');
     expect(decodeURIComponent(url)).toContain('Troco: R$ 5,00');
   });
+  test('gera comprovante manual de varejo sem alterar a venda', async ({ page }) => {
+    await page.evaluate(() => {
+      window.__printedReceipt = '';
+      window.open = () => ({ document: {
+        open() {},
+        write(html) { window.__printedReceipt = html; },
+        close() {}
+      }});
+    });
+    await page.getByRole('button', { name: 'Abrir histórico' }).click();
+    await page.getByRole('button', { name: 'Exibir' }).first().click();
+    await page.getByRole('button', { name: 'Gerar comprovante' }).click();
+    await expect.poll(() => page.evaluate(() => window.__printedReceipt)).toContain('COMPROVANTE DE VENDA');
+    await expect.poll(() => page.evaluate(() => window.__printedReceipt)).toContain('Quadro Teste');
+    const state = await page.evaluate(() => window.__salesHistoryState);
+    expect(state.sales[0].status).toBe('completed');
+  });
+
+  test('gera comprovante manual de atacado com identificação de revendedor', async ({ page }) => {
+    await page.evaluate(() => {
+      window.__printedReceipt = '';
+      window.open = () => ({ document: {
+        open() {},
+        write(html) { window.__printedReceipt = html; },
+        close() {}
+      }});
+    });
+    await page.getByRole('button', { name: 'Abrir histórico' }).click();
+    await page.getByRole('button', { name: 'Exibir' }).nth(1).click();
+    await page.getByRole('button', { name: 'Gerar comprovante' }).click();
+    await expect.poll(() => page.evaluate(() => window.__printedReceipt)).toContain('COMPROVANTE DE VENDA ATACADISTA');
+    await expect.poll(() => page.evaluate(() => window.__printedReceipt)).toContain('Atacado / Revendedor');
+  });
+
 });
