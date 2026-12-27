@@ -336,7 +336,7 @@ export default function SalesHistory() {
             {selected.status === 'completed' && (
               <p className="sales-history-muted">O cancelamento de uma venda concluída ainda não está liberado: exige estorno controlado do estoque e do financeiro para evitar divergências.</p>
             )}
-<div className="sales-history-status-actions"><strong>Comprovante da operação</strong><button type="button" onClick={() => printSaleReceipt(selected)}><Printer size={16} /> Imprimir</button><button type="button" onClick={() => shareSaleReceiptImage(selected)}><MessageCircle size={16} /> Imagem / WhatsApp</button></div>
+<div className="sales-history-status-actions"><strong>Comprovante da operação</strong><button type="button" onClick={() => printSaleReceipt(selected)}><Printer size={16} /> Gerar comprovante</button><button type="button" onClick={() => shareSaleReceiptImage(selected)}><MessageCircle size={16} /> Imagem / WhatsApp</button></div>
                         <h4>Produtos</h4>
             <div className="sales-history-items">
               {(selected.sale_items || []).map(item => (
