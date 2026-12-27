@@ -59,7 +59,7 @@ function registerSettlement(args){
  if(paymentTotal>0){paymentId='payment-'+(payments.length+1);payments.push({id:paymentId,customer_id:args.p_customer_id,amount:paymentTotal,payment_method:args.p_payment_method,payment_date:args.p_payment_date,notes:args.p_payment_notes||null});}
  const sentTotal=itemSnapshots.reduce((sum,row)=>sum+row.line_total,0);
  const returnedTotal=returnSnapshots.reduce((sum,row)=>sum+row.line_total,0);
- const settlement={id:'settlement-'+(settlements.length+1),settlement_number:settlements.length+1,shipment_id:shipmentId,payment_id:paymentId,return_ids:returnIds,previous_balance,sent_total:sentTotal,returned_total:returnedTotal,payment_total:paymentTotal,final_balance:previous_balance+sentTotal-returnedTotal-paymentTotal,items_snapshot:itemSnapshots,returns_snapshot:returnSnapshots,payment_method:paymentTotal>0?args.p_payment_method:null,payment_date:paymentTotal>0?args.p_payment_date:null,payment_notes:args.p_payment_notes||null,notes:args.p_notes||null,created_at:new Date().toISOString()};
+ const settlement={id:'settlement-'+(settlements.length+1),settlement_number:settlements.length+1,customer_id:args.p_customer_id,shipment_id:shipmentId,payment_id:paymentId,return_ids:returnIds,previous_balance,sent_total:sentTotal,returned_total:returnedTotal,payment_total:paymentTotal,final_balance:previous_balance+sentTotal-returnedTotal-paymentTotal,items_snapshot:itemSnapshots,returns_snapshot:returnSnapshots,payment_method:paymentTotal>0?args.p_payment_method:null,payment_date:paymentTotal>0?args.p_payment_date:null,payment_notes:args.p_payment_notes||null,notes:args.p_notes||null,created_at:new Date().toISOString()};
  settlements.unshift(settlement);
  return settlement;
 }
