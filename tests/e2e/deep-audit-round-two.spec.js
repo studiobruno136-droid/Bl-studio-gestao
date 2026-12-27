@@ -61,9 +61,13 @@ test.describe('Auditoria aprofundada — Consignação', () => {
     await page.locator('input[type="number"]').last().fill('3');
     await page.getByRole('button', { name: 'Registrar devolvidos' }).click();
     await expect(page.getByRole('status')).toContainText('Devolução registrada');
-    const write = await page.evaluate(() => window.__consignmentWrites.find(row => row.table === 'consignment_returns'));
-    expect(write.operation).toBe('insert');
-    expect(write.payload[0]).toMatchObject({ user_id: 'test-user', consignment_item_id: 'item-1', quantity_returned: 3 });
+    const write = await page.evaluate(() => window.__consignmentWrites.find(row => row.rpc === 'register_consignment_settlement'));
+    expect(write.args).toMatchObject({
+      p_customer_id: 'partner-1',
+      p_items: [],
+      p_returns: [{ consignment_item_id: 'item-1', quantity: 3 }],
+      p_payment_amount: 0
+    });
   });
 
   test('rejeita devolução acima do saldo disponível sem gravar', async ({ page }) => {
