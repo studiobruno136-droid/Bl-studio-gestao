@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Search, RefreshCw, Eye, X, MessageCircle, Pencil, Check, AlertCircle, Printer } from 'lucide-react';
 import { supabase } from './supabase';
+import { shareReceiptPng } from './receiptImage';
 
 const PAYMENT_METHODS = [
   { value: 'cash', label: 'Dinheiro' },
@@ -188,6 +189,16 @@ export default function SalesHistory() {
     printWindow.document.open(); printWindow.document.write(html); printWindow.document.close();
   }
 
+  async function shareSaleReceiptImage(sale) {
+    try {
+      const paid=(sale.sale_payments||[]).reduce((sum,p)=>sum+Number(p.amount||0),0);
+      const payments=(sale.sale_payments||[]).map(p=>({left:PAYMENT_METHODS.find(m=>m.value===p.payment_method)?.label||p.payment_method,right:money(p.amount),detail:p.notes||''}));
+      const items=(sale.sale_items||[]).map(item=>({left:item.product_name_snapshot||'Produto',right:money(Number(item.quantity||0)*Number(item.unit_price||0)),detail:`${item.variant_description_snapshot||'Variação'} · ${item.quantity} × ${money(item.unit_price)}`}));
+      const result=await shareReceiptPng({title:sale.sale_mode==='wholesale'?'Comprovante de venda atacadista':'Comprovante de venda',subtitle:`Venda #${sale.sale_number||sale.id}`,filename:`bl-studio-venda-${sale.sale_number||sale.id}`,meta:[{label:'Venda',value:'#'+(sale.sale_number||sale.id)},{label:'Data',value:dateTime(sale.created_at)},{label:'Cliente',value:sale.customers?.name||'Não vinculado'},{label:'Modalidade',value:modeLabel(sale.sale_mode)}],status:sale.status==='cancelled'?'VENDA CANCELADA':paid>=Number(sale.total_amount||0)?'PAGAMENTO INTEGRAL REGISTRADO':paid>0?'PAGAMENTO PARCIAL REGISTRADO':'PAGAMENTO NÃO REGISTRADO',sections:[{title:'Produtos',rows:items},{title:'Pagamentos',rows:payments}],totals:[{label:'Subtotal',value:money(sale.subtotal)},{label:'Desconto',value:money(sale.discount)},{label:'Total da venda',value:money(sale.total_amount)},{label:'Total pago',value:money(paid)},{label:'Saldo restante',value:money(Math.max(0,Number(sale.total_amount||0)-paid))}]});
+      if(result==='downloaded') setNotice('Imagem PNG gerada e baixada. Você pode anexá-la no WhatsApp.');
+    } catch(err) { if(err?.name!=='AbortError') setError(err.message||'Não foi possível gerar/compartilhar a imagem.'); }
+  }
+
   async function savePaymentMethod(payment) {
     if (!selected || !payment?.id || !nextMethod) return;
     const previousLabel = PAYMENT_METHODS.find(method => method.value === payment.payment_method)?.label || payment.payment_method;
@@ -325,7 +336,7 @@ export default function SalesHistory() {
             {selected.status === 'completed' && (
               <p className="sales-history-muted">O cancelamento de uma venda concluída ainda não está liberado: exige estorno controlado do estoque e do financeiro para evitar divergências.</p>
             )}
-<div className="sales-history-status-actions"><strong>Comprovante da operação</strong><button type="button" onClick={() => printSaleReceipt(selected)}><Printer size={16} /> Gerar comprovante</button></div>
+<div className="sales-history-status-actions"><strong>Comprovante da operação</strong><button type="button" onClick={() => printSaleReceipt(selected)}><Printer size={16} /> Imprimir</button><button type="button" onClick={() => shareSaleReceiptImage(selected)}><MessageCircle size={16} /> Imagem / WhatsApp</button></div>
                         <h4>Produtos</h4>
             <div className="sales-history-items">
               {(selected.sale_items || []).map(item => (
