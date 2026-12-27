@@ -173,9 +173,12 @@ insert into public.product_variants(id,user_id,product_id,sku,finish,size,stock_
 values ('44444444-4444-4444-8444-444444444444','11111111-1111-4111-8111-111111111111','33333333-3333-4333-8333-333333333333','QD-TEST-01','Normal','A4',10,5,5);
 
 insert into public.consignment_shipments(id,user_id,customer_id,status,shipment_date,stock_posted_at)
-values ('55555555-5555-4555-8555-555555555555','11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222','open',current_date,now());
+values ('55555555-5555-4555-8555-555555555555','11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222','draft',current_date,null);
 insert into public.consignment_items(id,user_id,shipment_id,variant_id,quantity_sent,agreed_unit_price,unit_cost_snapshot)
 values ('66666666-6666-4666-8666-666666666666','11111111-1111-4111-8111-111111111111','55555555-5555-4555-8555-555555555555','44444444-4444-4444-8444-444444444444',10,12,5);
+select set_config('app.confirming_consignment','on',false);
+update public.consignment_shipments set status='open',stock_posted_at=now()
+where id='55555555-5555-4555-8555-555555555555';
 insert into public.consignment_sales(user_id,consignment_item_id,quantity_sold,unit_price_snapshot)
 values ('11111111-1111-4111-8111-111111111111','66666666-6666-4666-8666-666666666666',2,12);
 insert into public.consignment_payments(user_id,customer_id,amount,payment_method)
