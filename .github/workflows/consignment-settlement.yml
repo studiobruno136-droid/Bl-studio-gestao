@@ -1,0 +1,49 @@
+name: Consignação - acerto integrado e proteção de estoque
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: ['feat/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  consignment-settlement:
+    name: PostgreSQL 17 - acerto atômico, saldo e estoque
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: consignment_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d consignment_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+
+      - name: Instalar cliente PostgreSQL
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Testar acerto integrado em banco descartável
+        env:
+          PGHOST: localhost
+          PGPORT: 5432
+          PGDATABASE: consignment_test
+          PGUSER: postgres
+          PGPASSWORD: postgres
+        run: psql -v ON_ERROR_STOP=1 -f tests/sql/consignment-settlement-atomicity.sql
