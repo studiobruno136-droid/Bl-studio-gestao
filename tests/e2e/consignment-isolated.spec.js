@@ -38,7 +38,7 @@ test.describe('Consignação — operações em ambiente isolado', () => {
     await page.getByLabel('Valor recebido (R$)').fill('999');
     await page.getByRole('button', { name: 'Registrar pagamento' }).click();
     await expect(page.getByRole('status')).toContainText('Pagamento de R$ 999,00 registrado');
-    await expect(page.evaluate(() => window.__consignmentWrites.some(x => x.table === 'consignment_payments' && x.operation === 'insert' && Number(x.payload.amount) === 999))).resolves.toBe(true);
+    await expect(page.evaluate(() => window.__consignmentWrites.some(x => x.rpc === 'register_consignment_settlement' && Number(x.args.p_payment_amount) === 999))).resolves.toBe(true);
     await expect(page.getByText('Saldo em haver', { exact: true })).toBeVisible();
   });
 
@@ -46,7 +46,7 @@ test.describe('Consignação — operações em ambiente isolado', () => {
     await page.getByLabel('Valor recebido (R$)').fill('10');
     await page.getByRole('button', { name: 'Registrar pagamento' }).click();
     await expect(page.getByRole('status')).toContainText('Pagamento de R$ 10,00 registrado');
-    await expect(page.evaluate(() => window.__consignmentWrites.some(x => x.table === 'consignment_payments' && x.operation === 'insert'))).resolves.toBe(true);
+    await expect(page.evaluate(() => window.__consignmentWrites.some(x => x.rpc === 'register_consignment_settlement' && Number(x.args.p_payment_amount) === 10))).resolves.toBe(true);
   });
   test('registra envio, devolução e pagamento no mesmo acerto e permite imprimir comprovante', async ({ page }) => {
     await page.getByTestId('settlement-variant').selectOption('variant-1');
