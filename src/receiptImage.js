@@ -1,23 +1,56 @@
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-const money = value => Number(value || 0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 export async function shareReceiptPng({title,subtitle,meta=[],sections=[],totals=[],status='',filename='comprovante-bl-studio'}) {
-  const width=900, pad=58; let y=260;
-  const parts=[];
-  const text=(x,yy,value,size=24,color='#f5edff',weight=400)=>parts.push(`<text x="${x}" y="${yy}" font-family="Arial,sans-serif" font-size="${size}" fill="${color}" font-weight="${weight}">${esc(value)}</text>`);
+  const width=900, pad=58;
+  let y=260, clipIndex=0;
+  const parts=[], clips=[];
+  const text=(x,yy,value,size=24,color='#f5edff',weight=400,anchor='start',clip=null)=>{
+    let clipAttr='';
+    if(clip){const id='clip'+(++clipIndex);clips.push(`<clipPath id="${id}"><rect x="${clip.x}" y="${clip.y}" width="${clip.width}" height="${clip.height}"/></clipPath>`);clipAttr=` clip-path="url(#${id})"`;}
+    parts.push(`<text x="${x}" y="${yy}" text-anchor="${anchor}" font-family="Arial,sans-serif" font-size="${size}" fill="${color}" font-weight="${weight}"${clipAttr}>${esc(value)}</text>`);
+  };
   const line=(yy)=>parts.push(`<path d="M${pad} ${yy} H${width-pad}" stroke="#49365f" stroke-width="2"/>`);
   const rect=(x,yy,w,h,fill,stroke='#49365f')=>parts.push(`<rect x="${x}" y="${yy}" width="${w}" height="${h}" rx="14" fill="${fill}" stroke="${stroke}"/>`);
-  meta.forEach((m,i)=>{const col=i%2,row=Math.floor(i/2),x=pad+col*400,yy=y+row*100;rect(x,yy,380,78,'#1a1424');text(x+18,yy+29,m.label.toUpperCase(),15,'#bda5d8',700);text(x+18,yy+59,m.value,23,'#fff',700);});
+
+  meta.forEach((m,i)=>{
+    const col=i%2,row=Math.floor(i/2),x=pad+col*400,yy=y+row*100;
+    rect(x,yy,380,78,'#1a1424');
+    text(x+18,yy+29,m.label.toUpperCase(),15,'#bda5d8',700,'start',{x:x+12,y:yy+8,width:356,height:22});
+    text(x+18,yy+59,m.value,23,'#fff',700,'start',{x:x+12,y:yy+34,width:356,height:34});
+  });
   y+=Math.ceil(meta.length/2)*100+25;
-  if(status){rect(pad,y,width-pad*2,62,'#332044','#8958c7');text(pad+20,y+40,status,20,'#e5ceff',700);y+=90;}
+  if(status){
+    rect(pad,y,width-pad*2,62,'#332044','#8958c7');
+    text(pad+20,y+40,status,20,'#e5ceff',700,'start',{x:pad+12,y:y+8,width:width-pad*2-24,height:48});
+    y+=90;
+  }
   for(const section of sections){
-    text(pad,y,section.title.toUpperCase(),19,'#d5b8ff',700);y+=42;
-    for(const row of section.rows||[]){text(pad,y,row.left,18,'#f5edff',600);text(width-pad,y,row.right,18,'#d9c8eb',600);y+=32;if(row.detail){text(pad+10,y,row.detail,14,'#a995bd');y+=26;}}
+    text(pad,y,section.title.toUpperCase(),19,'#d5b8ff',700);
+    y+=42;
+    for(const row of section.rows||[]){
+      text(pad,y,row.left,18,'#f5edff',600,'start',{x:pad,y:y-23,width:570,height:29});
+      text(width-pad,y,row.right,18,'#d9c8eb',600,'end',{x:650,y:y-23,width:width-pad-650,height:29});
+      y+=32;
+      if(row.detail){
+        text(pad+10,y,row.detail,14,'#a995bd',400,'start',{x:pad+8,y:y-18,width:width-pad*2-16,height:23});
+        y+=26;
+      }
+    }
     y+=12;line(y);y+=28;
   }
-  if(totals.length){const start=y;for(let i=0;i<totals.length;i++){const t=totals[i];const isLast=i===totals.length-1;if(isLast){rect(450,y-30,392,68,'#332044','#8958c7');}text(470,y+12,t.label,isLast?21:18,isLast?'#e5ceff':'#bda5d8',isLast?700:400);text(820,y+12,t.value,isLast?24:18,'#fff',700);y+=isLast?82:38;}y=Math.max(y,start+40);}
-  y+=65;text(pad,y,'B&L STUDIO  •  De fã para fãs 💜',20,'#bda5d8',700);y+=55;
+  if(totals.length){
+    for(let i=0;i<totals.length;i++){
+      const t=totals[i],isLast=i===totals.length-1;
+      if(isLast) rect(450,y-30,392,68,'#332044','#8958c7');
+      text(470,y+12,t.label,isLast?21:18,isLast?'#e5ceff':'#bda5d8',isLast?700:400,'start',{x:465,y:y-17,width:235,height:36});
+      text(822,y+12,t.value,isLast?24:18,'#fff',700,'end',{x:700,y:y-17,width:142,height:36});
+      y+=isLast?82:38;
+    }
+  }
+  y+=65;
+  text(pad,y,'B&L STUDIO  •  De fã para fãs 💜',20,'#bda5d8',700);
+  y+=55;
   const height=y+35;
-  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0d0a14"/><stop offset="1" stop-color="#241a32"/></linearGradient><linearGradient id="top" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#241a32"/><stop offset="1" stop-color="#110d19"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#bg)"/><rect x="18" y="18" width="864" height="${height-36}" rx="24" fill="#110d19" stroke="#8958c7" stroke-width="3"/><path d="M20 42 Q20 20 42 20 H858 Q880 20 880 42 V205 H20Z" fill="url(#top)"/><text x="58" y="88" font-family="Arial" font-size="40" font-weight="900" letter-spacing="3" fill="#d5b8ff">B&amp;L STUDIO</text><text x="58" y="126" font-family="Arial" font-size="20" fill="#cdbbe2">De fã para fãs 💜</text><text x="58" y="180" font-family="Arial" font-size="24" font-weight="800" fill="#d5b8ff">${esc(title.toUpperCase())}</text><text x="842" y="126" text-anchor="end" font-family="Arial" font-size="15" fill="#a995bd">${esc(subtitle||'')}</text>${parts.join('')}</svg>`;
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0d0a14"/><stop offset="1" stop-color="#241a32"/></linearGradient><linearGradient id="top" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#241a32"/><stop offset="1" stop-color="#110d19"/></linearGradient>${clips.join('')}</defs><rect width="100%" height="100%" fill="url(#bg)"/><rect x="18" y="18" width="864" height="${height-36}" rx="24" fill="#110d19" stroke="#8958c7" stroke-width="3"/><path d="M20 42 Q20 20 42 20 H858 Q880 20 880 42 V205 H20Z" fill="url(#top)"/><text x="58" y="88" font-family="Arial" font-size="40" font-weight="900" letter-spacing="3" fill="#d5b8ff">B&amp;L STUDIO</text><text x="58" y="126" font-family="Arial" font-size="20" fill="#cdbbe2">De fã para fãs 💜</text><text x="58" y="180" font-family="Arial" font-size="24" font-weight="800" fill="#d5b8ff">${esc(title.toUpperCase())}</text><text x="842" y="126" text-anchor="end" font-family="Arial" font-size="15" fill="#a995bd">${esc(subtitle||'')}</text>${parts.join('')}</svg>`;
   const blob=new Blob([svg],{type:'image/svg+xml;charset=utf-8'}), url=URL.createObjectURL(blob);
   try {
     const img=new Image(); img.src=url; await img.decode();
