@@ -269,4 +269,14 @@ begin
 end $$;
 
 reset role;
+insert into auth.users(id) values ('99999999-9999-4999-8999-999999999999');
+set request.jwt.claim.sub = '99999999-9999-4999-8999-999999999999';
+set role authenticated;
+do $
+declare v_count integer;
+begin
+  select count(*) into v_count from public.consignment_settlements;
+  if v_count <> 0 then raise exception 'RLS permitiu visualizar acertos de outro usuário'; end if;
+end $;
+reset role;
 select 'Consignment settlement SQL tests passed' as result;
