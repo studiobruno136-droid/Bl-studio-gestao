@@ -68,7 +68,7 @@ test.describe('Consignação — operações em ambiente isolado', () => {
       p_payment_amount: 10,
       p_payment_method: 'pix'
     });
-    await expect(page.getByText('Acerto #1', { exact: false })).toBeVisible();
+    await expect(page.getByText(/Acerto #1 ·/)).toBeVisible();
 
     await page.evaluate(() => {
       window.__printedReceipt = '';
