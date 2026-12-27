@@ -1048,17 +1048,17 @@ export default function Sales() {
     setConsignmentError('');
     setConsignmentMessage('');
     try {
-      const { data: authData, error: authError } = await supabase.auth.getUser();
-      if (authError) throw authError;
-      const userId = authData?.user?.id;
-      if (!userId) throw new Error('Sua sessão expirou. Entre novamente no sistema.');
-      const { error } = await supabase.from('consignment_payments').insert({
-        user_id: userId,
-        customer_id: selectedWholesalePartner.id,
-        amount,
-        payment_method: consignmentPaymentMethod,
-        payment_date: getLocalDateString(),
-        notes: 'Pagamento referente às vendas de produtos em consignação'
+      const paymentDate = getLocalDateString();
+      const { error } = await supabase.rpc('register_consignment_settlement', {
+        p_customer_id: selectedWholesalePartner.id,
+        p_items: [],
+        p_returns: [],
+        p_payment_amount: amount,
+        p_payment_method: consignmentPaymentMethod,
+        p_payment_date: paymentDate,
+        p_payment_notes: 'Pagamento referente às vendas de produtos em consignação',
+        p_shipment_date: paymentDate,
+        p_notes: 'Pagamento avulso registrado no PDV'
       });
       if (error) throw error;
       setConsignmentMessage(`Pagamento de ${formatCurrency(amount)} registrado para ${selectedWholesalePartner.name}.`);

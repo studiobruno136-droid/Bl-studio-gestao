@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  AlertCircle, CheckCircle2, ChevronDown, CreditCard, DollarSign,
+  AlertCircle, CheckCircle2, ChevronDown, CreditCard, DollarSign, Printer,
   Package, Plus, RefreshCw, RotateCcw, Search, Send, Store, Trash2,
   Truck, Wallet, X, MessageCircle
 } from 'lucide-react';
 import { supabase } from './supabase';
+import ConsignmentSettlement from './ConsignmentSettlement';
 
 const PAYMENT_METHODS = [
   { value: 'cash', label: 'Dinheiro' },
@@ -527,33 +528,39 @@ export default function Consignment({ notify = () => {} }) {
     setError('');
     setMessage('');
     try {
-      const { data: authData, error: authError } = await supabase.auth.getUser();
-      if (authError) throw authError;
-      if (!authData?.user?.id) throw new Error('Sua sessão expirou. Entre novamente no sistema.');
       const today = localDate();
-      const rows = selectedRows.map(row => action === 'sold'
-        ? {
-            user_id: authData.user.id,
-            consignment_item_id: row.item.id,
-            quantity_sold: row.qty,
-            sale_date: today,
-            notes: 'Venda informada pela loja parceira'
-          }
-        : {
-            user_id: authData.user.id,
-            consignment_item_id: row.item.id,
-            quantity_returned: row.qty,
-            return_date: today,
-            notes: 'Devolução recebida da loja parceira'
-          });
-      const table = action === 'sold' ? 'consignment_sales' : 'consignment_returns';
-      const { error: insertError } = await supabase.from(table).insert(rows);
-      if (insertError) throw insertError;
+      if (action === 'sold') {
+        const { data: authData, error: authError } = await supabase.auth.getUser();
+        if (authError) throw authError;
+        if (!authData?.user?.id) throw new Error('Sua sessão expirou. Entre novamente no sistema.');
+        const rows = selectedRows.map(row => ({
+          user_id: authData.user.id,
+          consignment_item_id: row.item.id,
+          quantity_sold: row.qty,
+          sale_date: today,
+          notes: 'Venda informada pela loja parceira'
+        }));
+        const { error: insertError } = await supabase.from('consignment_sales').insert(rows);
+        if (insertError) throw insertError;
+      } else {
+        const { error: settlementError } = await supabase.rpc('register_consignment_settlement', {
+          p_customer_id: partnerId,
+          p_items: [],
+          p_returns: selectedRows.map(row => ({ consignment_item_id: row.item.id, quantity: row.qty })),
+          p_payment_amount: 0,
+          p_payment_method: null,
+          p_payment_date: today,
+          p_payment_notes: null,
+          p_shipment_date: today,
+          p_notes: 'Devolução avulsa registrada pelo controle da remessa'
+        });
+        if (settlementError) throw settlementError;
+      }
 
       setAdjustments({});
       setMessage(action === 'sold'
         ? 'Venda informada registrada apenas no controle de quantidades. O acerto financeiro é lançado separadamente.'
-        : 'Devolução registrada. O estoque disponível foi atualizado automaticamente.');
+        : 'Devolução registrada em um acerto atômico. O estoque e o saldo foram atualizados juntos.');
       await loadData(true);
     } catch (saveError) {
       console.error('Erro ao registrar movimentação da consignação:', saveError);
@@ -576,18 +583,18 @@ export default function Consignment({ notify = () => {} }) {
     setError('');
     setMessage('');
     try {
-      const { data: authData, error: authError } = await supabase.auth.getUser();
-      if (authError) throw authError;
-      if (!authData?.user?.id) throw new Error('Sua sessão expirou. Entre novamente no sistema.');
-
-      const { error: insertError } = await supabase.from('consignment_returns').insert({
-        user_id: authData.user.id,
-        consignment_item_id: item.id,
-        quantity_returned: qty,
-        return_date: localDate(),
-        notes: `Reentrada registrada pela visão geral (${quantity(qty)} unidade(s))`
+      const { error: settlementError } = await supabase.rpc('register_consignment_settlement', {
+        p_customer_id: item.partnerId,
+        p_items: [],
+        p_returns: [{ consignment_item_id: item.id, quantity: qty }],
+        p_payment_amount: 0,
+        p_payment_method: null,
+        p_payment_date: localDate(),
+        p_payment_notes: null,
+        p_shipment_date: localDate(),
+        p_notes: `Reentrada registrada pela visão geral (${quantity(qty)} unidade(s))`
       });
-      if (insertError) throw insertError;
+      if (settlementError) throw settlementError;
 
       setMessage(`Reentrada de ${quantity(qty)} unidade(s) de ${item.productName} — ${item.partnerName} registrada. O estoque foi atualizado automaticamente.`);
       setShowReturnModal(false);
@@ -615,18 +622,18 @@ export default function Consignment({ notify = () => {} }) {
     setError('');
     setMessage('');
     try {
-      const { data: authData, error: authError } = await supabase.auth.getUser();
-      if (authError) throw authError;
-      if (!authData?.user?.id) throw new Error('Sua sessão expirou. Entre novamente no sistema.');
-      const { error: insertError } = await supabase.from('consignment_payments').insert({
-        user_id: authData.user.id,
-        customer_id: partnerId,
-        amount,
-        payment_method: paymentMethod,
-        payment_date: paymentDate,
-        notes: paymentNotes.trim() || null
+      const { error: settlementError } = await supabase.rpc('register_consignment_settlement', {
+        p_customer_id: partnerId,
+        p_items: [],
+        p_returns: [],
+        p_payment_amount: amount,
+        p_payment_method: paymentMethod,
+        p_payment_date: paymentDate,
+        p_payment_notes: paymentNotes.trim() || null,
+        p_shipment_date: paymentDate,
+        p_notes: 'Pagamento avulso registrado pelo formulário financeiro'
       });
-      if (insertError) throw insertError;
+      if (settlementError) throw settlementError;
 
       setPaymentAmount('');
       setPaymentDate(localDate());
@@ -939,9 +946,9 @@ export default function Consignment({ notify = () => {} }) {
       ) : (
         <>
           <section style={{ ...panelStyle, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-            <div><strong style={{ display: 'block' }}>Demonstrativo do lojista</strong><span style={{ color: '#b5a5c8', fontSize: 12 }}>Gere um PDF para imprimir ou compartilhe o resumo atualizado pelo WhatsApp.</span></div>
+            <div><strong style={{ display: 'block' }}>Demonstrativo geral de consignação</strong><span style={{ color: '#b5a5c8', fontSize: 12 }}>Resumo acumulado do estoque nas lojas, entregas, devoluções, pagamentos e saldo.</span></div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button type="button" disabled={!partnerId || loading} onClick={printPartnerReport} style={buttonBase}><Package size={16} /> Gerar relatório PDF</button>
+              <button type="button" disabled={!partnerId || loading} onClick={printPartnerReport} style={buttonBase}><Printer size={16} /> Gerar demonstrativo geral</button>
               <button type="button" disabled={!partnerId || loading} onClick={sharePartnerReportWhatsApp} style={{ ...buttonBase, background: '#245b43', borderColor: '#357b5c', color: '#fff' }}><MessageCircle size={16} /> Enviar pelo WhatsApp</button>
             </div>
           </section>
@@ -954,11 +961,20 @@ export default function Consignment({ notify = () => {} }) {
             {metricCard('Quadros não devolvidos', quantity(totalAtPartner), Package, 'Remessas abertas menos vendas informadas e devoluções')}
           </section>
 
+          <ConsignmentSettlement
+            partnerId={partnerId}
+            partner={selectedPartner}
+            variants={variants}
+            partnerShipments={partnerShipments}
+            previousBalance={totalCharged - totalReceived}
+            loadData={loadData}
+            notify={notify}
+          />
           <section style={{ ...panelStyle, display: 'grid', gap: 14 }}>
             <div>
-              <h2 style={{ margin: 0, fontSize: 19 }}>Acerto e registro de pagamentos</h2>
+              <h2 style={{ margin: 0, fontSize: 19 }}>Registro avulso de pagamentos</h2>
               <p style={{ margin: '4px 0 0', color: '#b5a5c8', fontSize: 13 }}>
-                Registre valores recebidos de {selectedPartner?.name || 'este lojista'}. O pagamento será abatido do saldo geral, independentemente da remessa.
+                Use este formulário para registrar somente um pagamento. Para combinar novos envios, devoluções e pagamento, utilize o acerto integrado acima.
               </p>
             </div>
             <form onSubmit={registerPayment} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))', gap: 11, alignItems: 'end' }}>
