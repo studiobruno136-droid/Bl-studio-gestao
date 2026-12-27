@@ -33,6 +33,7 @@ create table public.product_variants (
   finish text,
   size text,
   stock_quantity numeric not null default 0,
+  updated_at timestamptz not null default now(),
   unit_cost numeric not null default 0,
   itp_unit_cost numeric
 );
@@ -91,6 +92,11 @@ create table public.stock_movements (
   reference_id uuid,
   created_at timestamptz not null default now()
 );
+
+create or replace function public.apply_stock_movement()
+returns trigger language plpgsql as $ begin return new; end $;
+create trigger trg_apply_stock_movement after insert on public.stock_movements
+for each row execute function public.apply_stock_movement();
 
 create or replace function public.guard_consignment_item_draft()
 returns trigger language plpgsql as $$
