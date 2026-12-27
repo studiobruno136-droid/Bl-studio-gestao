@@ -109,8 +109,11 @@ export default function ConsignmentSettlement({
     setPaymentAmount('');
     setMessage('');
     setError('');
-    loadHistory();
   }, [partnerId]);
+
+  useEffect(() => {
+    loadHistory();
+  }, [partnerId, previousBalance, partnerShipments]);
 
   useEffect(() => {
     setItemPrice(selectedVariant ? String(Number(selectedVariant.wholesale_price || 0).toFixed(2)) : '');
