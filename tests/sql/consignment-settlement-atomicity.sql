@@ -79,7 +79,7 @@ create table public.consignment_payments (
   customer_id uuid not null references public.customers(id),
   amount numeric not null check (amount > 0),
   payment_method text not null,
-  payment_date date not null default current_date,
+  payment_date timestamptz not null default now(),
   notes text
 );
 create table public.stock_movements (
