@@ -528,33 +528,39 @@ export default function Consignment({ notify = () => {} }) {
     setError('');
     setMessage('');
     try {
-      const { data: authData, error: authError } = await supabase.auth.getUser();
-      if (authError) throw authError;
-      if (!authData?.user?.id) throw new Error('Sua sessão expirou. Entre novamente no sistema.');
       const today = localDate();
-      const rows = selectedRows.map(row => action === 'sold'
-        ? {
-            user_id: authData.user.id,
-            consignment_item_id: row.item.id,
-            quantity_sold: row.qty,
-            sale_date: today,
-            notes: 'Venda informada pela loja parceira'
-          }
-        : {
-            user_id: authData.user.id,
-            consignment_item_id: row.item.id,
-            quantity_returned: row.qty,
-            return_date: today,
-            notes: 'Devolução recebida da loja parceira'
-          });
-      const table = action === 'sold' ? 'consignment_sales' : 'consignment_returns';
-      const { error: insertError } = await supabase.from(table).insert(rows);
-      if (insertError) throw insertError;
+      if (action === 'sold') {
+        const { data: authData, error: authError } = await supabase.auth.getUser();
+        if (authError) throw authError;
+        if (!authData?.user?.id) throw new Error('Sua sessão expirou. Entre novamente no sistema.');
+        const rows = selectedRows.map(row => ({
+          user_id: authData.user.id,
+          consignment_item_id: row.item.id,
+          quantity_sold: row.qty,
+          sale_date: today,
+          notes: 'Venda informada pela loja parceira'
+        }));
+        const { error: insertError } = await supabase.from('consignment_sales').insert(rows);
+        if (insertError) throw insertError;
+      } else {
+        const { error: settlementError } = await supabase.rpc('register_consignment_settlement', {
+          p_customer_id: partnerId,
+          p_items: [],
+          p_returns: selectedRows.map(row => ({ consignment_item_id: row.item.id, quantity: row.qty })),
+          p_payment_amount: 0,
+          p_payment_method: null,
+          p_payment_date: today,
+          p_payment_notes: null,
+          p_shipment_date: today,
+          p_notes: 'Devolução avulsa registrada pelo controle da remessa'
+        });
+        if (settlementError) throw settlementError;
+      }
 
       setAdjustments({});
       setMessage(action === 'sold'
         ? 'Venda informada registrada apenas no controle de quantidades. O acerto financeiro é lançado separadamente.'
-        : 'Devolução registrada. O estoque disponível foi atualizado automaticamente.');
+        : 'Devolução registrada em um acerto atômico. O estoque e o saldo foram atualizados juntos.');
       await loadData(true);
     } catch (saveError) {
       console.error('Erro ao registrar movimentação da consignação:', saveError);
@@ -577,18 +583,18 @@ export default function Consignment({ notify = () => {} }) {
     setError('');
     setMessage('');
     try {
-      const { data: authData, error: authError } = await supabase.auth.getUser();
-      if (authError) throw authError;
-      if (!authData?.user?.id) throw new Error('Sua sessão expirou. Entre novamente no sistema.');
-
-      const { error: insertError } = await supabase.from('consignment_returns').insert({
-        user_id: authData.user.id,
-        consignment_item_id: item.id,
-        quantity_returned: qty,
-        return_date: localDate(),
-        notes: `Reentrada registrada pela visão geral (${quantity(qty)} unidade(s))`
+      const { error: settlementError } = await supabase.rpc('register_consignment_settlement', {
+        p_customer_id: item.partnerId,
+        p_items: [],
+        p_returns: [{ consignment_item_id: item.id, quantity: qty }],
+        p_payment_amount: 0,
+        p_payment_method: null,
+        p_payment_date: localDate(),
+        p_payment_notes: null,
+        p_shipment_date: localDate(),
+        p_notes: `Reentrada registrada pela visão geral (${quantity(qty)} unidade(s))`
       });
-      if (insertError) throw insertError;
+      if (settlementError) throw settlementError;
 
       setMessage(`Reentrada de ${quantity(qty)} unidade(s) de ${item.productName} — ${item.partnerName} registrada. O estoque foi atualizado automaticamente.`);
       setShowReturnModal(false);
@@ -616,18 +622,18 @@ export default function Consignment({ notify = () => {} }) {
     setError('');
     setMessage('');
     try {
-      const { data: authData, error: authError } = await supabase.auth.getUser();
-      if (authError) throw authError;
-      if (!authData?.user?.id) throw new Error('Sua sessão expirou. Entre novamente no sistema.');
-      const { error: insertError } = await supabase.from('consignment_payments').insert({
-        user_id: authData.user.id,
-        customer_id: partnerId,
-        amount,
-        payment_method: paymentMethod,
-        payment_date: paymentDate,
-        notes: paymentNotes.trim() || null
+      const { error: settlementError } = await supabase.rpc('register_consignment_settlement', {
+        p_customer_id: partnerId,
+        p_items: [],
+        p_returns: [],
+        p_payment_amount: amount,
+        p_payment_method: paymentMethod,
+        p_payment_date: paymentDate,
+        p_payment_notes: paymentNotes.trim() || null,
+        p_shipment_date: paymentDate,
+        p_notes: 'Pagamento avulso registrado pelo formulário financeiro'
       });
-      if (insertError) throw insertError;
+      if (settlementError) throw settlementError;
 
       setPaymentAmount('');
       setPaymentDate(localDate());
