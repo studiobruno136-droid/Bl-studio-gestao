@@ -113,6 +113,12 @@ begin
     raise exception 'Esta remessa já foi confirmada ou não está em rascunho';
   end if;
 
+  -- Serialize shipment confirmations with settlements for the same partner.
+  perform 1 from public.customers
+  where id = v_shipment.customer_id and user_id = v_user
+  for update;
+  if not found then raise exception 'Loja parceira não encontrada'; end if;
+
   -- Lock variants in a deterministic order before checking the aggregate quantity.
   perform pv.id
   from public.product_variants pv
