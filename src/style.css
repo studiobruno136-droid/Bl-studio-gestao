@@ -616,3 +616,53 @@ button.investment-card:hover{border-color:#9871c6;transform:translateY(-2px)}
     box-sizing: border-box;
   }
 }
+
+/* Produtos: cartões de variação com largura confortável em telas estreitas.
+   A tabela externa pode ficar mais larga que a viewport; por isso o carrossel
+   usa a largura visível do celular, e não a largura mínima da coluna da tabela. */
+@media (max-width: 700px) {
+  .product-variants-cell {
+    width: calc(100vw - 30px) !important;
+    min-width: calc(100vw - 30px) !important;
+    max-width: calc(100vw - 30px) !important;
+  }
+
+  .product-variants-carousel {
+    width: calc(100vw - 62px) !important;
+    min-width: calc(100vw - 62px) !important;
+    max-width: calc(100vw - 62px) !important;
+  }
+
+  .product-variants-carousel > .product-variant-slide {
+    flex-basis: calc(100vw - 62px) !important;
+    width: calc(100vw - 62px) !important;
+    min-width: calc(100vw - 62px) !important;
+    max-width: calc(100vw - 62px) !important;
+  }
+
+  .product-variants-carousel .product-variant-card {
+    width: 100% !important;
+    min-width: 0 !important;
+    padding: 16px !important;
+  }
+
+  .product-variants-carousel .product-variant-card > strong {
+    display: block;
+    font-size: 16px;
+    line-height: 1.4;
+    overflow-wrap: break-word;
+  }
+
+  .product-variants-carousel .product-variant-card > div[style*="grid"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 12px 16px !important;
+  }
+
+  .product-variants-carousel .product-variant-card button {
+    min-height: 48px;
+    white-space: normal;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+}
+
