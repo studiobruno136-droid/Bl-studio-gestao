@@ -1,5 +1,6 @@
 
 import React, { useEffect, useState } from 'react';
+import CurrencyInput from './CurrencyInput';
 import './Settings.css';
 import SettingsAdvanced from './SettingsAdvanced';
 import {
