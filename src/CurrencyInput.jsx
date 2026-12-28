@@ -43,7 +43,6 @@ export default function CurrencyInput({ value, onChange, decimals = 2, max, inpu
   const rawDigitsRef = useRef(toMinorDigits(value, decimals));
   const previousValueRef = useRef(value);
   const lastEmittedValueRef = useRef(undefined);
-  const lastHandledInputRef = useRef(undefined);
   const formattedValue = formatBRLInput(value, decimals);
 
   // Sincroniza resets e carregamento de outro registro sem apagar a digitação local.
@@ -109,12 +108,10 @@ export default function CurrencyInput({ value, onChange, decimals = 2, max, inpu
   };
 
   const handleChange = event => {
-    // A digitação por teclado é tratada no keydown. O evento input fica
-    // responsável por colagem indireta, autofill e preenchimento externo.
-    const rawText = event.currentTarget.value;
-    if (rawText === lastHandledInputRef.current) return;
-    lastHandledInputRef.current = rawText;
-    emitParsedText(rawText);
+    // React normaliza o evento onChange para entradas de teclado, fill,
+    // autofill e alterações feitas por teclados virtuais. A digitação física
+    // continua sendo interceptada em onKeyDown; aqui tratamos o valor completo.
+    emitParsedText(event.currentTarget.value);
   };
 
   const handlePaste = event => {
@@ -132,7 +129,7 @@ export default function CurrencyInput({ value, onChange, decimals = 2, max, inpu
       inputMode={inputMode}
       autoComplete="off"
       value={formattedValue}
-      onInput={handleChange}
+      onChange={handleChange}
       onKeyDown={handleKeyDown}
       onPaste={handlePaste}
       onFocus={event => {
