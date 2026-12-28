@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 
 const formatBRLInput = (value, decimals = 2) => {
   if (value === '' || value === null || value === undefined) return '';
@@ -12,42 +12,49 @@ const formatBRLInput = (value, decimals = 2) => {
   });
 };
 
-const parseCurrencyInput = (rawValue, decimals) => {
-  const raw = String(rawValue ?? '').trim();
-  if (!raw) return null;
-
-  // Quando o usuário informa vírgula ou ponto, respeita o separador decimal.
-  // Também aceita o valor já formatado como "R$ 1.234,56".
-  if (/[,.]/.test(raw)) {
-    let normalized = raw.replace(/[^0-9,.-]/g, '');
-    if (normalized.includes(',')) {
-      normalized = normalized.replace(/\./g, '').replace(',', '.');
-    }
-    const parsed = Number(normalized);
-    return Number.isFinite(parsed) ? parsed : null;
-  }
-
-  // Sem separador, a digitação funciona como teclado financeiro: dígitos = centavos.
-  const digits = raw.replace(/\D/g, '');
-  return digits ? Number(digits) / (10 ** decimals) : null;
+const toMinorUnitDigits = (value, decimals) => {
+  const number = Number(String(value ?? '').replace(',', '.'));
+  if (!Number.isFinite(number)) return '';
+  return String(Math.round(Math.abs(number) * (10 ** decimals)));
 };
 
 /**
  * Campo monetário BRL.
- * Aceita digitação em centavos (123456 -> R$ 1.234,56) e valores com
- * separador decimal (0,50 ou 0.50 -> R$ 0,50), mantendo número decimal no estado.
+ * Durante a edição, recebe os algarismos em sequência como um teclado financeiro:
+ * 4, 9, 0 -> R$ 4,90. Ao sair do campo, volta a exibir o valor formatado em BRL.
+ * O estado externo continua recebendo uma string decimal (ex.: "4.90").
  */
 export default function CurrencyInput({ value, onChange, decimals = 2, max, inputMode = 'decimal', ...props }) {
+  const [focused, setFocused] = useState(false);
+  const [rawDigits, setRawDigits] = useState('');
+
+  const handleFocus = event => {
+    setFocused(true);
+    setRawDigits(toMinorUnitDigits(value, decimals));
+    // Facilita substituir um valor existente sem precisar apagar cada casa.
+    event.currentTarget.select();
+    props.onFocus?.(event);
+  };
+
   const handleChange = event => {
-    const typed = parseCurrencyInput(event.target.value, decimals);
-    if (typed === null) {
+    const digits = event.target.value.replace(/\D/g, '');
+    setRawDigits(digits);
+
+    if (!digits) {
       onChange?.('');
       return;
     }
+
+    const typed = Number(digits) / (10 ** decimals);
     const numeric = max !== undefined && max !== null && Number.isFinite(Number(max))
       ? Math.min(typed, Number(max))
       : typed;
     onChange?.(numeric.toFixed(decimals));
+  };
+
+  const handleBlur = event => {
+    setFocused(false);
+    props.onBlur?.(event);
   };
 
   return (
@@ -56,8 +63,10 @@ export default function CurrencyInput({ value, onChange, decimals = 2, max, inpu
       type="text"
       inputMode={inputMode}
       autoComplete="off"
-      value={formatBRLInput(value, decimals)}
+      value={focused ? rawDigits : formatBRLInput(value, decimals)}
+      onFocus={handleFocus}
       onChange={handleChange}
+      onBlur={handleBlur}
     />
   );
 }
