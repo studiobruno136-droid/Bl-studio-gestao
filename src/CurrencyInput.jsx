@@ -33,10 +33,10 @@ const parsePastedValue = (rawValue, decimals) => {
 };
 
 /**
- * Campo monetário BRL com teclado financeiro:
- * cada algarismo acrescentado representa a próxima casa dos centavos.
- * 1, 5, 0, 0 -> R$ 0,01; R$ 0,15; R$ 1,50; R$ 15,00.
- * Valores colados com vírgula/ponto preservam o separador decimal.
+ * Campo monetário BRL com teclado financeiro.
+ * A digitação de teclas é tratada no keydown para não depender do
+ * inputType/data do navegador, que varia entre teclado físico e móvel.
+ * Colagem e preenchimento programático continuam aceitando valores decimais.
  */
 export default function CurrencyInput({ value, onChange, decimals = 2, max, inputMode = 'numeric', ...props }) {
   const inputRef = useRef(null);
@@ -45,8 +45,7 @@ export default function CurrencyInput({ value, onChange, decimals = 2, max, inpu
   const lastEmittedValueRef = useRef(undefined);
   const formattedValue = formatBRLInput(value, decimals);
 
-  // Sincroniza alterações externas (limpar formulário, carregar outro registro etc.)
-  // sem apagar a sequência que acabou de ser digitada pelo próprio componente.
+  // Sincroniza resets e carregamento de outro registro sem apagar a digitação local.
   if (value !== previousValueRef.current) {
     if (value !== lastEmittedValueRef.current) {
       rawDigitsRef.current = toMinorDigits(value, decimals);
@@ -79,33 +78,57 @@ export default function CurrencyInput({ value, onChange, decimals = 2, max, inpu
     onChange?.(nextValue);
   };
 
-  const handleChange = event => {
-    const nativeEvent = event.nativeEvent || {};
-    const inputType = nativeEvent.inputType || '';
-    const data = nativeEvent.data;
-
-    if (inputType === 'insertText' && /^\d$/.test(data || '')) {
-      const input = event.currentTarget;
-      const selectedAll = input.selectionStart === 0 && input.selectionEnd === input.value.length;
-      const current = selectedAll ? '' : rawDigitsRef.current;
-      emitDigits(current + data);
-      return;
-    }
-
-    if (inputType === 'deleteContentBackward' || inputType === 'deleteContentForward') {
-      emitDigits(rawDigitsRef.current.slice(0, -1));
-      return;
-    }
-
-    // Preenchimento automático, colagem e leitores de código podem substituir
-    // o conteúdo inteiro; nesses casos interpretamos o texto recebido.
-    const pasted = parsePastedValue(event.target.value, decimals);
-    if (pasted === '') {
+  const emitParsedText = rawText => {
+    const parsed = parsePastedValue(rawText, decimals);
+    if (parsed === '') {
       emitDigits('');
       return;
     }
-    const nextDigits = toMinorDigits(pasted, decimals);
-    emitDigits(nextDigits);
+    emitDigits(toMinorDigits(parsed, decimals));
+  };
+
+  const handleKeyDown = event => {
+    props.onKeyDown?.(event);
+    if (event.defaultPrevented) return;
+
+    if (/^\d$/.test(event.key)) {
+      event.preventDefault();
+      const input = event.currentTarget;
+      const selectedAll = input.selectionStart === 0 && input.selectionEnd === input.value.length;
+      emitDigits((selectedAll ? '' : rawDigitsRef.current) + event.key);
+      return;
+    }
+
+    if (event.key === 'Backspace' || event.key === 'Delete') {
+      event.preventDefault();
+      const input = event.currentTarget;
+      const selectedAll = input.selectionStart === 0 && input.selectionEnd === input.value.length;
+      emitDigits(selectedAll ? '' : rawDigitsRef.current.slice(0, -1));
+    }
+  };
+
+  const handleChange = event => {
+    // Teclados virtuais podem não emitir keydown; mantém a digitação financeira
+    // como fallback quando o navegador informa claramente um único algarismo.
+    const nativeEvent = event.nativeEvent || {};
+    if (nativeEvent.inputType === 'insertText' && /^\d$/.test(nativeEvent.data || '')) {
+      const input = event.currentTarget;
+      const selectedAll = input.selectionStart === 0 && input.selectionEnd === input.value.length;
+      emitDigits((selectedAll ? '' : rawDigitsRef.current) + nativeEvent.data);
+      return;
+    }
+    if (nativeEvent.inputType === 'deleteContentBackward' || nativeEvent.inputType === 'deleteContentForward') {
+      emitDigits(rawDigitsRef.current.slice(0, -1));
+      return;
+    }
+    emitParsedText(event.currentTarget.value);
+  };
+
+  const handlePaste = event => {
+    props.onPaste?.(event);
+    if (event.defaultPrevented) return;
+    event.preventDefault();
+    emitParsedText(event.clipboardData?.getData('text') || '');
   };
 
   return (
@@ -117,6 +140,8 @@ export default function CurrencyInput({ value, onChange, decimals = 2, max, inpu
       autoComplete="off"
       value={formattedValue}
       onChange={handleChange}
+      onKeyDown={handleKeyDown}
+      onPaste={handlePaste}
       onFocus={event => {
         props.onFocus?.(event);
         const input = event.currentTarget;
