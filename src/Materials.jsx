@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import CurrencyInput from './CurrencyInput';
 import { supabase } from './supabase';
 import { ArrowLeftRight, Boxes, Pencil, Plus, RefreshCw, Search, Trash2, X } from 'lucide-react';
 
