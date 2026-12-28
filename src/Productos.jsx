@@ -1,5 +1,6 @@
 
 import React, { useEffect, useRef, useState } from 'react';
+import CurrencyInput from './CurrencyInput';
 import { supabase } from './supabase';
 import ProductImages from './ProductImages';
 import BarcodeLabelPrinter from './BarcodeLabelPrinter';
@@ -1708,15 +1709,7 @@ export default function Products({ notify }) {
               ].map(([field, title]) => (
                 <div key={field}>
                   <label style={labelStyle}>{title}</label>
-                  <input
-                    style={inputStyle}
-                    type="number"
-                    min="0"
-                    step={field === 'stock_quantity' || field === 'minimum_stock' ? '1' : '0.01'}
-                    value={variantEditForm[field]}
-                    onChange={e => setVariantEditForm({ ...variantEditForm, [field]: e.target.value })}
-                    required
-                  />
+                  {field === 'stock_quantity' || field === 'minimum_stock' ? <input style={inputStyle} type="number" min="0" step="1" value={variantEditForm[field]} onChange={e => setVariantEditForm({ ...variantEditForm, [field]: e.target.value })} required /> : <CurrencyInput style={inputStyle} value={variantEditForm[field]} onChange={value => setVariantEditForm({ ...variantEditForm, [field]: value })} required />}
                 </div>
               ))}
             </div>
@@ -2016,14 +2009,7 @@ export default function Products({ notify }) {
                           ].map(([field, title]) => (
                             <div key={field}>
                               <label style={labelStyle}>{title}</label>
-                              <input
-                                style={inputStyle}
-                                type="number"
-                                min="0"
-                                step="0.01"
-                                value={variant[field]}
-                                onChange={e => updateVariant(index, field, e.target.value)}
-                              />
+                              <CurrencyInput style={inputStyle} value={variant[field]} onChange={value => updateVariant(index, field, value)} />
                             </div>
                           ))}
                         </div>
