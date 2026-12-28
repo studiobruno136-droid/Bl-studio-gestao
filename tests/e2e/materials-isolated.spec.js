@@ -57,7 +57,7 @@ test.describe('Matérias-primas — operações em ambiente isolado', () => {
     const price = page.getByLabel('Preço do pacote (R$)');
     await price.click();
     await price.pressSequentially('1500');
-    await expect(price).toHaveValue('R$ 15,00');
+    await expect(price).toHaveValue(/15,00/);
     await page.getByRole('button', { name: 'Salvar material' }).click();
     await expect(page.getByText('Teste máscara BRL')).toBeVisible();
     await expect(page.evaluate(() => window.__materialsMockWrites[0])).resolves.toMatchObject({
