@@ -109,10 +109,8 @@ export default function CurrencyInput({ value, onChange, decimals = 2, max, inpu
   };
 
   const handleChange = event => {
-    // Alterações por teclado físico são tratadas no keydown. Para preenchimento,
-    // autofill e colagem, aceitamos os eventos input e change: navegadores e
-    // automações podem disparar apenas um deles. Evita processar duas vezes
-    // quando ambos representam a mesma alteração.
+    // A digitação por teclado é tratada no keydown. O evento input fica
+    // responsável por colagem indireta, autofill e preenchimento externo.
     const rawText = event.currentTarget.value;
     if (rawText === lastHandledInputRef.current) return;
     lastHandledInputRef.current = rawText;
