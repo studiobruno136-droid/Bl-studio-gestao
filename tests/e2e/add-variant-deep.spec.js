@@ -18,7 +18,7 @@ test.describe('Auditoria aprofundada — Criação de variantes', () => {
     await page.locator('select').nth(1).selectOption('finish-gold');
     await page.locator('input[type="number"]').nth(0).fill('3');
     await page.locator('input[type="number"]').nth(1).fill('1');
-    await page.locator('input[type="number"]').nth(2).fill('4');
+    await page.getByLabel('Custo unitário (R$)').fill('4,00');
     await page.getByLabel('Preço varejo (R$)').fill('2000');
     await page.getByLabel('Preço atacado (R$)').fill('1200');
     await page.getByRole('button',{name:'Salvar nova variante'}).click();
