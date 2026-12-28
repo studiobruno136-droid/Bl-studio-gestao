@@ -51,6 +51,22 @@ test.describe('Matérias-primas — operações em ambiente isolado', () => {
     await expect(page.evaluate(() => window.__materialsMockAuthCalls)).resolves.toBe(1);
   });
 
+  test('digita valores em sequência no teclado financeiro sem deslocar o cursor', async ({ page }) => {
+    await page.getByRole('button', { name: 'Nova matéria-prima' }).click();
+    await page.getByLabel('Nome do material').fill('Teste máscara BRL');
+    const price = page.getByLabel('Preço do pacote (R$)');
+    await price.click();
+    await price.pressSequentially('1500');
+    await expect(price).toHaveValue(/15,00/);
+    await page.getByRole('button', { name: 'Salvar material' }).click();
+    await expect(page.getByText('Teste máscara BRL')).toBeVisible();
+    await expect(page.evaluate(() => window.__materialsMockWrites[0])).resolves.toMatchObject({
+      table: 'raw_materials',
+      operation: 'insert',
+      payload: { name: 'Teste máscara BRL', package_price: 15 }
+    });
+  });
+
   test('calcula custo unitário a partir do preço e quantidade do pacote', async ({ page }) => {
     await page.getByRole('button', { name: 'Nova matéria-prima' }).click();
     await page.getByLabel('Nome do material').fill('Adesivo teste');

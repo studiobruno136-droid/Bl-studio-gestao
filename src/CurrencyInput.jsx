@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 const formatBRLInput = (value, decimals = 2) => {
   if (value === '' || value === null || value === undefined) return '';
@@ -12,52 +12,136 @@ const formatBRLInput = (value, decimals = 2) => {
   });
 };
 
-const parseCurrencyInput = (rawValue, decimals) => {
-  const raw = String(rawValue ?? '').trim();
-  if (!raw) return null;
+const toMinorDigits = (value, decimals) => {
+  if (value === '' || value === null || value === undefined) return '';
+  const number = Number(String(value).replace(',', '.'));
+  if (!Number.isFinite(number)) return '';
+  return Math.round(Math.abs(number) * (10 ** decimals)).toString();
+};
 
-  // Quando o usuário informa vírgula ou ponto, respeita o separador decimal.
-  // Também aceita o valor já formatado como "R$ 1.234,56".
+const parsePastedValue = (rawValue, decimals) => {
+  const raw = String(rawValue ?? '').trim();
+  if (!raw) return '';
   if (/[,.]/.test(raw)) {
     let normalized = raw.replace(/[^0-9,.-]/g, '');
-    if (normalized.includes(',')) {
-      normalized = normalized.replace(/\./g, '').replace(',', '.');
-    }
+    if (normalized.includes(',')) normalized = normalized.replace(/\./g, '').replace(',', '.');
     const parsed = Number(normalized);
-    return Number.isFinite(parsed) ? parsed : null;
+    return Number.isFinite(parsed) ? parsed : '';
   }
-
-  // Sem separador, a digitação funciona como teclado financeiro: dígitos = centavos.
   const digits = raw.replace(/\D/g, '');
-  return digits ? Number(digits) / (10 ** decimals) : null;
+  return digits ? (Number(digits) / (10 ** decimals)).toFixed(decimals) : '';
 };
 
 /**
- * Campo monetário BRL.
- * Aceita digitação em centavos (123456 -> R$ 1.234,56) e valores com
- * separador decimal (0,50 ou 0.50 -> R$ 0,50), mantendo número decimal no estado.
+ * Campo monetário BRL com teclado financeiro.
+ * O texto exibido é mantido localmente para que o navegador consiga concluir
+ * operações de preenchimento/colagem mesmo quando o pai atualiza o estado
+ * durante o evento de entrada. O valor numérico continua controlado pelo pai.
  */
-export default function CurrencyInput({ value, onChange, decimals = 2, max, inputMode = 'decimal', ...props }) {
-  const handleChange = event => {
-    const typed = parseCurrencyInput(event.target.value, decimals);
-    if (typed === null) {
-      onChange?.('');
+export default function CurrencyInput({
+  value, onChange, decimals = 2, max, inputMode = 'numeric', ...props
+}) {
+  const inputRef = useRef(null);
+  const rawDigitsRef = useRef(toMinorDigits(value, decimals));
+  const lastEmittedValueRef = useRef(value);
+  const [displayValue, setDisplayValue] = useState(() => formatBRLInput(value, decimals));
+
+  useEffect(() => {
+    // Atualizações externas (reset, carregamento ou troca de registro) devem
+    // atualizar o campo; atualizações emitidas pelo próprio campo já estão visíveis.
+    if (value !== lastEmittedValueRef.current) {
+      rawDigitsRef.current = toMinorDigits(value, decimals);
+      setDisplayValue(formatBRLInput(value, decimals));
+      lastEmittedValueRef.current = value;
+    }
+  }, [value, decimals]);
+
+  const emitValue = nextValue => {
+    const normalized = nextValue === '' ? '' : Number(nextValue).toFixed(decimals);
+    lastEmittedValueRef.current = normalized;
+    onChange?.(normalized);
+  };
+
+  const emitDigits = digits => {
+    rawDigitsRef.current = digits;
+    if (!digits) {
+      setDisplayValue('');
+      emitValue('');
       return;
     }
+
+    const typed = Number(digits) / (10 ** decimals);
     const numeric = max !== undefined && max !== null && Number.isFinite(Number(max))
       ? Math.min(typed, Number(max))
       : typed;
-    onChange?.(numeric.toFixed(decimals));
+    const nextValue = numeric.toFixed(decimals);
+    if (numeric !== typed) rawDigitsRef.current = toMinorDigits(nextValue, decimals);
+    setDisplayValue(formatBRLInput(nextValue, decimals));
+    emitValue(nextValue);
+  };
+
+  const emitParsedText = rawText => {
+    const parsed = parsePastedValue(rawText, decimals);
+    if (parsed === '') {
+      emitDigits('');
+      return;
+    }
+    emitDigits(toMinorDigits(parsed, decimals));
+  };
+
+  const handleKeyDown = event => {
+    props.onKeyDown?.(event);
+    if (event.defaultPrevented) return;
+
+    if (/^\d$/.test(event.key)) {
+      event.preventDefault();
+      const input = event.currentTarget;
+      const selectedAll = input.selectionStart === 0 && input.selectionEnd === input.value.length;
+      emitDigits((selectedAll ? '' : rawDigitsRef.current) + event.key);
+      return;
+    }
+
+    if (event.key === 'Backspace' || event.key === 'Delete') {
+      event.preventDefault();
+      const input = event.currentTarget;
+      const selectedAll = input.selectionStart === 0 && input.selectionEnd === input.value.length;
+      emitDigits(selectedAll ? '' : rawDigitsRef.current.slice(0, -1));
+    }
+  };
+
+  const handleInput = event => {
+    const rawText = event.currentTarget.value;
+    emitParsedText(rawText);
+  };
+
+  const handlePaste = event => {
+    props.onPaste?.(event);
+    if (event.defaultPrevented) return;
+    event.preventDefault();
+    emitParsedText(event.clipboardData?.getData('text') || '');
   };
 
   return (
     <input
       {...props}
+      ref={inputRef}
       type="text"
       inputMode={inputMode}
       autoComplete="off"
-      value={formatBRLInput(value, decimals)}
-      onChange={handleChange}
+      value={displayValue}
+      onInput={handleInput}
+      onKeyDown={handleKeyDown}
+      onPaste={handlePaste}
+      onFocus={event => {
+        props.onFocus?.(event);
+        const input = event.currentTarget;
+        requestAnimationFrame(() => input.setSelectionRange(input.value.length, input.value.length));
+      }}
+      onClick={event => {
+        props.onClick?.(event);
+        const input = event.currentTarget;
+        input.setSelectionRange(input.value.length, input.value.length);
+      }}
     />
   );
 }

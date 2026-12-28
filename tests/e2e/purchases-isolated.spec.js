@@ -39,7 +39,7 @@ test.describe('Compras — operações em ambiente isolado',()=>{
     await expect(page.getByText(/Custo calculado:.*R\$\s*12,00 por folha/)).toBeVisible();
     await page.getByLabel('Frete (R$)').fill('500');
     await page.getByLabel('Desconto (R$)').fill('200');
-    await expect(page.getByText('R$ 39,00').last()).toBeVisible();
+    await expect(page.getByTestId('purchase-total')).toHaveText('R$ 39,00');
     await page.getByRole('button',{name:'Cadastrar compra'}).click();
     await expect(page.getByText('#102')).toBeVisible();
     const writes=await page.evaluate(()=>window.__purchaseMockWrites);

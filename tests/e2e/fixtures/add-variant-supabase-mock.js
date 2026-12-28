@@ -38,4 +38,7 @@ class Query{
  then(resolve,reject){return Promise.resolve(this.execute()).then(resolve,reject);}
 }
 export const supabase={from:table=>new Query(table)};
+// O scanner do Vite também analisa as páginas de Configurações neste harness.
+// Elas devem permanecer no modo sem Supabase real durante os testes isolados.
+export const isSupabaseConfigured = false;
 export {attributes,options};
