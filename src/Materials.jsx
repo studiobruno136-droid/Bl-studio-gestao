@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import CurrencyInput from './CurrencyInput';
 import { supabase } from './supabase';
 import { ArrowLeftRight, Boxes, Pencil, Plus, RefreshCw, Search, Trash2, X } from 'lucide-react';
 
@@ -401,14 +402,7 @@ function Materials({ notify }) {
 
               <label>
                 Preço do pacote (R$)
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={form.package_price}
-                  onChange={e => setF('package_price', e.target.value)}
-                  placeholder="Opcional"
-                />
+                <CurrencyInput value={form.package_price} onChange={value => setF('package_price', value)} placeholder="Opcional" />
               </label>
 
               <label className="span-2">
@@ -472,14 +466,7 @@ function Materials({ notify }) {
 
             <label>
               Custo unitário (R$)
-              <input
-                type="number"
-                min="0"
-                step="0.000001"
-                value={movement.unit_cost}
-                onChange={e => setMovement(o => ({ ...o, unit_cost: e.target.value }))}
-                placeholder="Opcional"
-              />
+              <CurrencyInput decimals={6} value={movement.unit_cost} onChange={value => setMovement(o => ({ ...o, unit_cost: value }))} placeholder="Opcional" />
             </label>
 
             <label>

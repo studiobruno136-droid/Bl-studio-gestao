@@ -1,5 +1,6 @@
 
 import React, { useEffect, useState, useRef } from 'react';
+import CurrencyInput from './CurrencyInput';
 import { supabase } from './supabase';
 import { BrowserMultiFormatReader } from '@zxing/browser';
 
@@ -2302,16 +2303,7 @@ export default function Sales() {
                       </p>
 
                       <label htmlFor="openingCash">Dinheiro inicial do caixa (R$)</label>
-                      <input
-                        id="openingCash"
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        value={openingCash}
-                        onChange={e => setOpeningCash(e.target.value)}
-                        placeholder="Ex.: 100,00"
-                        required
-                      />
+                      <CurrencyInput id="openingCash" value={openingCash} onChange={setOpeningCash} placeholder="Ex.: 100,00" required />
 
                       <button type="submit" className="sales-primary-button" disabled={openingLoading}>
                         <LockKeyhole size={18} />
@@ -2492,7 +2484,7 @@ export default function Sales() {
                                 <div className="sales-form-grid" style={{ marginTop: 12 }}>
                                   <div className="sales-form-field">
                                     <label>Valor recebido agora (R$)</label>
-                                    <input type="number" min="0.01" max={consignmentSummary.outstanding} step="0.01" placeholder="Pode ser parcial" value={consignmentPaymentAmount} onChange={e => setConsignmentPaymentAmount(e.target.value)} />
+                                    <CurrencyInput max={consignmentSummary.outstanding} placeholder="Pode ser parcial" value={consignmentPaymentAmount} onChange={setConsignmentPaymentAmount} />
                                   </div>
                                   <div className="sales-form-field">
                                     <label>Forma de pagamento</label>
@@ -2908,15 +2900,7 @@ export default function Sales() {
 
                     <div className="sales-pdv-discount">
                       <label htmlFor="discount">Desconto (R$)</label>
-                      <input
-                        id="discount"
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        max={subtotal}
-                        value={discount}
-                        onChange={e => setDiscount(e.target.value)}
-                      />
+                      <CurrencyInput id="discount" max={subtotal} value={discount} onChange={setDiscount} />
                     </div>
 
                     {discountValue > 0 && (
@@ -3018,14 +3002,7 @@ export default function Sales() {
                         <option value="payment_link">Link de pagamento</option>
                       </select>
 
-                      <input
-                        type="number"
-                        min="0.01"
-                        step="0.01"
-                        placeholder="Valor recebido (R$)"
-                        value={payment.amount}
-                        onChange={e => updatePayment(payment.id, 'amount', e.target.value)}
-                      />
+                      <CurrencyInput placeholder="Valor recebido (R$)" value={payment.amount} onChange={value => updatePayment(payment.id, 'amount', value)} />
                       {['debit_card', 'credit_card', 'payment_link'].includes(payment.method) && (
                         <small style={{ gridColumn: '1 / -1', display: 'block' }}>
                           {loadingPaymentFees

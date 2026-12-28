@@ -74,7 +74,7 @@ test.describe('Matérias-primas — operações em ambiente isolado', () => {
     const row = page.locator('tbody tr').filter({ hasText: 'Papel fotográfico Ultra' });
     await row.getByRole('button', { name: 'Movimentar' }).click();
     await page.getByLabel('Quantidade').fill('10');
-    await page.getByLabel('Custo unitário (R$)').fill('0.50');
+    await page.getByLabel('Custo unitário (R$)').fill('0,50');
     await page.getByLabel('Descrição').fill('Reposição de teste');
     await page.getByRole('button', { name: 'Registrar movimentação' }).click();
     await expect(page.locator('tbody tr').filter({ hasText: 'Papel fotográfico Ultra' })).toContainText('29');
@@ -115,7 +115,7 @@ test.describe('Matérias-primas — operações em ambiente isolado', () => {
     await row.getByRole('button', { name: 'Editar' }).click();
     await expect(page.getByRole('heading', { name: 'Editar matéria-prima' })).toBeVisible();
     await page.getByLabel('Nome do material').fill('MDF A4 3mm revisado');
-    await page.getByLabel('Preço do pacote (R$)').fill('60');
+    await page.getByLabel('Preço do pacote (R$)').fill('6000');
     await page.getByRole('button', { name: 'Salvar alterações' }).click();
     const updatedRow = page.locator('tbody tr').filter({ hasText: 'MDF A4 3mm revisado' });
     await expect(updatedRow).toBeVisible();

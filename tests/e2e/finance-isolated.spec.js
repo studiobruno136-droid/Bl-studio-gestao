@@ -29,7 +29,7 @@ test.describe('Financeiro — ambiente isolado',()=>{
  test('registra despesa manual paga com conta associada',async({page})=>{
   await page.getByRole('button',{name:'Despesa'}).click();
   await page.getByLabel('Descrição').fill('Embalagens teste');
-  await page.getByLabel('Valor (R$)').fill('35');
+  await page.getByLabel('Valor (R$)').fill('3500');
   await page.getByRole('button',{name:'Salvar lançamento'}).click();
   await expect(page.getByTestId('notice')).toContainText('Lançamento salvo com sucesso.');
   const writes=await page.evaluate(()=>window.__financeMockWrites);
@@ -39,7 +39,7 @@ test.describe('Financeiro — ambiente isolado',()=>{
   await page.getByRole('button',{name:'Transferir'}).click();
   const selects=page.locator('.finance-modal-body select');
   await selects.nth(0).selectOption('acc-cash');await selects.nth(1).selectOption('acc-cash');
-  await page.getByLabel('Valor (R$)').fill('10');
+  await page.getByLabel('Valor (R$)').fill('1000');
   await page.locator('.finance-modal-body').evaluate(f=>f.noValidate=true);
   await page.getByRole('button',{name:'Confirmar transferência'}).click();
   await expect(page.getByTestId('notice')).toContainText('Confira as contas e informe um valor válido.');

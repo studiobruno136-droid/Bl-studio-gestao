@@ -1,5 +1,6 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
+import CurrencyInput from './CurrencyInput';
 import {
   Plus, Search, RefreshCw, ShoppingCart, Package, Boxes,
   Truck, Wallet, Check, X, Receipt, CalendarDays,
@@ -566,10 +567,10 @@ export default function Purchases({ notify }) {
               <input type="date" value={form.due_date} onChange={e => setForm(o => ({...o, due_date:e.target.value}))}/>
             </label>
             <label>Frete (R$)
-              <input type="number" min="0" step="0.01" value={form.freight} onChange={e => setForm(o => ({...o, freight:e.target.value}))}/>
+              <CurrencyInput value={form.freight} onChange={value => setForm(o => ({...o, freight:value}))}/>
             </label>
             <label>Desconto (R$)
-              <input type="number" min="0" step="0.01" value={form.discount} onChange={e => setForm(o => ({...o, discount:e.target.value}))}/>
+              <CurrencyInput value={form.discount} onChange={value => setForm(o => ({...o, discount:value}))}/>
             </label>
           </div>
 
@@ -606,7 +607,7 @@ export default function Purchases({ notify }) {
                 <input type="number" min="0.001" step="0.001" required value={item.quantity} onChange={e => setNewItem(index, 'quantity', e.target.value)}/>
               </label>
               <label>{item.item_type === 'raw_material' ? 'Valor total da embalagem (R$)' : 'Custo unitário (R$)'}
-                <input type="number" min="0" step={item.item_type === 'raw_material' ? '0.01' : '0.000001'} required value={item.unit_cost} onChange={e => setNewItem(index, 'unit_cost', e.target.value)}/>
+                <CurrencyInput decimals={item.item_type === 'raw_material' ? 2 : 6} required value={item.unit_cost} onChange={value => setNewItem(index, 'unit_cost', value)}/>
                 {item.item_type === 'raw_material' && Number(item.quantity) > 0 && (
                   <small style={{display:'block',marginTop:5,color:'#c7b5da'}}>
                     Custo calculado: {Number(Number(item.unit_cost || 0) / Number(item.quantity)).toLocaleString('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:2,maximumFractionDigits:6})} por {materials.find(m => m.id === item.raw_material_id)?.unit || 'unidade'}
@@ -766,7 +767,7 @@ export default function Purchases({ notify }) {
             </select>
           </label>
           <label>Valor pago (R$)
-            <input type="number" min="0.01" max={paymentBalance(selectedPurchase)} step="0.01" required value={paymentForm.amount} onChange={e => setPaymentForm(o => ({...o, amount:e.target.value}))}/>
+            <CurrencyInput required value={paymentForm.amount} onChange={value => setPaymentForm(o => ({...o, amount:value}))}/>
           </label>
           <label>Data do pagamento
             <input type="date" required value={paymentForm.payment_date} onChange={e => setPaymentForm(o => ({...o, payment_date:e.target.value}))}/>

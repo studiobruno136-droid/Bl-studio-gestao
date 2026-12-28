@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import CurrencyInput from './CurrencyInput';
 import './SettingsAdvanced.css';
 import { supabase, isSupabaseConfigured } from './supabase';
 import SecurityMFA from './SecurityMFA';
@@ -129,8 +130,8 @@ export default function SettingsAdvanced({ section }) {
     {message && <div className="settings-message">{message}</div>}
     {loading ? <div className="settings-empty">Carregando...</div> : <>
       {section === 'custos' && <form className="settings-form" onSubmit={saveCosts}>
-        <div className="settings-field"><label htmlFor="settings-hourly-labor">Mão de obra por hora (R$)</label><input id="settings-hourly-labor" type="number" min="0" step="0.01" value={costs.hourly_labor_rate} onChange={e => setCosts(v => ({ ...v, hourly_labor_rate: e.target.value }))} required /><small>Valor utilizado no cálculo do custo de mão de obra por tempo de produção. Atualmente cadastrado: {money(costs.hourly_labor_rate)} por hora.</small></div>
-        <div className="settings-field"><label htmlFor="settings-electricity-kwh">Custo da energia elétrica por kWh (R$)</label><input id="settings-electricity-kwh" type="number" min="0" step="0.0001" value={costs.electricity_rate_per_kwh} onChange={e => setCosts(v => ({ ...v, electricity_rate_per_kwh: e.target.value }))} placeholder="Informe o valor por kWh da sua conta" /><small>Informe o preço por kWh. A potência dos equipamentos continua cadastrada em Watts e o consumo calculado em kWh.</small></div>
+        <div className="settings-field"><label htmlFor="settings-hourly-labor">Mão de obra por hora (R$)</label><CurrencyInput id="settings-hourly-labor" value={costs.hourly_labor_rate} onChange={value => setCosts(v => ({ ...v, hourly_labor_rate: value }))} required /><small>Valor utilizado no cálculo do custo de mão de obra por tempo de produção. Atualmente cadastrado: {money(costs.hourly_labor_rate)} por hora.</small></div>
+        <div className="settings-field"><label htmlFor="settings-electricity-kwh">Custo da energia elétrica por kWh (R$)</label><CurrencyInput id="settings-electricity-kwh" decimals={4} value={costs.electricity_rate_per_kwh} onChange={value => setCosts(v => ({ ...v, electricity_rate_per_kwh: value }))} placeholder="Informe o valor por kWh da sua conta" /><small>Informe o preço por kWh. A potência dos equipamentos continua cadastrada em Watts e o consumo calculado em kWh.</small></div>
         <div className="settings-form-actions"><button type="submit" disabled={saving}><Save size={17} /> {saving ? 'Salvando...' : 'Salvar parâmetros'}</button></div>
       </form>}
       {section === 'preferencias' && <form className="settings-form" onSubmit={savePreferences}>

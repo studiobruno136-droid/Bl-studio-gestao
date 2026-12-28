@@ -1,5 +1,6 @@
 
 import React, { useState } from 'react';
+import CurrencyInput from './CurrencyInput';
 import { supabase } from './supabase';
 import { Plus, Save } from 'lucide-react';
 
@@ -310,22 +311,7 @@ export default function AddProductVariant({
             ].map(([field, title]) => (
               <div key={field}>
                 <label style={labelStyle}>{title}</label>
-                <input
-                  style={inputStyle}
-                  type="number"
-                  min="0"
-                  step={
-                    field === 'stock_quantity' || field === 'minimum_stock'
-                      ? '1'
-                      : '0.01'
-                  }
-                  value={form[field]}
-                  onChange={e => setForm(current => ({
-                    ...current,
-                    [field]: e.target.value
-                  }))}
-                  required
-                />
+                {field === 'stock_quantity' || field === 'minimum_stock' ? <input style={inputStyle} type="number" min="0" step="1" value={form[field]} onChange={e => setForm(current => ({ ...current, [field]: e.target.value }))} required /> : <CurrencyInput aria-label={title} style={inputStyle} value={form[field]} onChange={value => setForm(current => ({ ...current, [field]: value }))} required />}
               </div>
             ))}
           </div>

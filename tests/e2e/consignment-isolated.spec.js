@@ -35,7 +35,7 @@ test.describe('Consignação — operações em ambiente isolado', () => {
   });
 
   test('aceita pagamento acima do saldo e registra o excedente como crédito', async ({ page }) => {
-    await page.getByLabel('Valor recebido (R$)').fill('999');
+    await page.getByLabel('Valor recebido (R$)').fill('99900');
     await page.getByRole('button', { name: 'Registrar pagamento' }).click();
     await expect(page.getByRole('status')).toContainText('Pagamento de R$ 999,00 registrado');
     await expect(page.evaluate(() => window.__consignmentWrites.some(x => x.rpc === 'register_consignment_settlement' && Number(x.args.p_payment_amount) === 999))).resolves.toBe(true);
@@ -43,7 +43,7 @@ test.describe('Consignação — operações em ambiente isolado', () => {
   });
 
   test('registra pagamento válido no mock', async ({ page }) => {
-    await page.getByLabel('Valor recebido (R$)').fill('10');
+    await page.getByLabel('Valor recebido (R$)').fill('1000');
     await page.getByRole('button', { name: 'Registrar pagamento' }).click();
     await expect(page.getByRole('status')).toContainText('Pagamento de R$ 10,00 registrado');
     await expect(page.evaluate(() => window.__consignmentWrites.some(x => x.rpc === 'register_consignment_settlement' && Number(x.args.p_payment_amount) === 10))).resolves.toBe(true);
@@ -51,10 +51,10 @@ test.describe('Consignação — operações em ambiente isolado', () => {
   test('registra envio, devolução e pagamento no mesmo acerto e permite imprimir comprovante', async ({ page }) => {
     await page.getByTestId('settlement-variant').selectOption('variant-1');
     await page.getByTestId('settlement-item-quantity').fill('2');
-    await page.getByTestId('settlement-item-price').fill('12');
+    await page.getByTestId('settlement-item-price').fill('1200');
     await page.getByRole('button', { name: 'Adicionar ao acerto', exact: true }).click();
     await page.getByTestId('settlement-return-item-1').fill('1');
-    await page.getByTestId('settlement-payment').fill('10');
+    await page.getByTestId('settlement-payment').fill('1000');
     await expect(page.getByTestId('settlement-final-balance')).toContainText('R$ 110,00');
 
     await page.getByTestId('settlement-submit').click();
