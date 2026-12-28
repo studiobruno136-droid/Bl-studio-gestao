@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 
 const formatBRLInput = (value, decimals = 2) => {
   if (value === '' || value === null || value === undefined) return '';
@@ -12,52 +12,64 @@ const formatBRLInput = (value, decimals = 2) => {
   });
 };
 
-const parseCurrencyInput = (rawValue, decimals) => {
-  const raw = String(rawValue ?? '').trim();
-  if (!raw) return null;
-
-  // Quando o usuário informa vírgula ou ponto, respeita o separador decimal.
-  // Também aceita o valor já formatado como "R$ 1.234,56".
-  if (/[,.]/.test(raw)) {
-    let normalized = raw.replace(/[^0-9,.-]/g, '');
-    if (normalized.includes(',')) {
-      normalized = normalized.replace(/\./g, '').replace(',', '.');
-    }
-    const parsed = Number(normalized);
-    return Number.isFinite(parsed) ? parsed : null;
-  }
-
-  // Sem separador, a digitação funciona como teclado financeiro: dígitos = centavos.
-  const digits = raw.replace(/\D/g, '');
-  return digits ? Number(digits) / (10 ** decimals) : null;
-};
-
 /**
- * Campo monetário BRL.
- * Aceita digitação em centavos (123456 -> R$ 1.234,56) e valores com
- * separador decimal (0,50 ou 0.50 -> R$ 0,50), mantendo número decimal no estado.
+ * Campo monetário BRL com comportamento de teclado financeiro:
+ * cada dígito digitado é acrescentado à sequência de centavos.
+ * Ex.: 1 -> R$ 0,01; 15 -> R$ 0,15; 100 -> R$ 1,00.
+ *
+ * O cursor permanece no fim para que a máscara formatada não faça
+ * os próximos dígitos entrarem em posições inesperadas.
  */
-export default function CurrencyInput({ value, onChange, decimals = 2, max, inputMode = 'decimal', ...props }) {
+export default function CurrencyInput({ value, onChange, decimals = 2, max, inputMode = 'numeric', ...props }) {
+  const inputRef = useRef(null);
+  const formattedValue = formatBRLInput(value, decimals);
+
+  useLayoutEffect(() => {
+    const input = inputRef.current;
+    if (!input || document.activeElement !== input) return;
+    const end = input.value.length;
+    input.setSelectionRange(end, end);
+  }, [formattedValue]);
+
   const handleChange = event => {
-    const typed = parseCurrencyInput(event.target.value, decimals);
-    if (typed === null) {
+    // Ignora símbolos e separadores da máscara: somente os dígitos contam.
+    const digits = event.target.value.replace(/\D/g, '');
+    if (!digits) {
       onChange?.('');
       return;
     }
+
+    const typed = Number(digits) / (10 ** decimals);
     const numeric = max !== undefined && max !== null && Number.isFinite(Number(max))
       ? Math.min(typed, Number(max))
       : typed;
     onChange?.(numeric.toFixed(decimals));
   };
 
+  const handleKeyDown = event => {
+    // Evita que setas e cliques posicionem o cursor no meio da máscara.
+    if (['ArrowLeft', 'ArrowRight', 'Home'].includes(event.key)) {
+      event.preventDefault();
+      const input = inputRef.current;
+      if (input) input.setSelectionRange(input.value.length, input.value.length);
+    }
+  };
+
   return (
     <input
       {...props}
+      ref={inputRef}
       type="text"
       inputMode={inputMode}
       autoComplete="off"
-      value={formatBRLInput(value, decimals)}
+      value={formattedValue}
       onChange={handleChange}
+      onKeyDown={handleKeyDown}
+      onFocus={event => {
+        props.onFocus?.(event);
+        const input = event.currentTarget;
+        requestAnimationFrame(() => input.setSelectionRange(input.value.length, input.value.length));
+      }}
     />
   );
 }
