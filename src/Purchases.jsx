@@ -628,7 +628,7 @@ export default function Purchases({ notify }) {
           <div className="form-hint">
             <div style={{display:'flex',justifyContent:'space-between'}}><span>Subtotal</span><b>{money(subtotal)}</b></div>
             <div style={{display:'flex',justifyContent:'space-between',marginTop:5}}><span>Frete e desconto</span><b>{money(Number(form.freight || 0) - Number(form.discount || 0))}</b></div>
-            <div style={{display:'flex',justifyContent:'space-between',marginTop:9,fontSize:13,color:'#fff'}}><b>Total da compra</b><b>{money(total)}</b></div>
+            <div style={{display:'flex',justifyContent:'space-between',marginTop:9,fontSize:13,color:'#fff'}}><b>Total da compra</b><b data-testid="purchase-total">{money(total)}</b></div>
             <p style={{marginBottom:0}}>Para matérias-primas, informe a quantidade na unidade cadastrada (unidade, folha, ml, cm etc.) e o valor total pago pela embalagem. O sistema divide automaticamente e atualiza o custo médio por unidade quando o recebimento é registrado. O estoque só aumenta no recebimento.</p>
           </div>
 
