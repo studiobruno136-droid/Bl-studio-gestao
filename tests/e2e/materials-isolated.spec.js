@@ -74,7 +74,7 @@ test.describe('Matérias-primas — operações em ambiente isolado', () => {
     const row = page.locator('tbody tr').filter({ hasText: 'Papel fotográfico Ultra' });
     await row.getByRole('button', { name: 'Movimentar' }).click();
     await page.getByLabel('Quantidade').fill('10');
-    await page.getByLabel('Custo unitário (R$)').fill('0.50');
+    await page.getByLabel('Custo unitário (R$)').fill('0,50');
     await page.getByLabel('Descrição').fill('Reposição de teste');
     await page.getByRole('button', { name: 'Registrar movimentação' }).click();
     await expect(page.locator('tbody tr').filter({ hasText: 'Papel fotográfico Ultra' })).toContainText('29');
