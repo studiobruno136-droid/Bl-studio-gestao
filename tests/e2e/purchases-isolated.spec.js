@@ -57,7 +57,7 @@ test.describe('Compras — operações em ambiente isolado',()=>{
     await expect(page.getByText('Recebimento registrado! O estoque será atualizado pelo banco.')).toHaveCount(0);
     await expect(page.getByText('Recebimento parcial teste')).toBeVisible();
     await page.getByRole('button',{name:'Registrar pagamento'}).click();
-    await page.getByLabel('Valor pago (R$)').fill('999');
+    await page.getByLabel('Valor pago (R$)').fill('999,00');
     await page.locator('.modal-form').last().evaluate(form => { form.noValidate = true; });
     await page.getByRole('button',{name:'Salvar pagamento'}).click();
     const writes=await page.evaluate(()=>window.__purchaseMockWrites);
