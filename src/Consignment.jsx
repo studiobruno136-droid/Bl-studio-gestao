@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import CurrencyInput from './CurrencyInput';
 import {
   AlertCircle, CheckCircle2, ChevronDown, CreditCard, DollarSign, Printer,
   Package, Plus, RefreshCw, RotateCcw, Search, Send, Store, Trash2,
@@ -1267,7 +1268,7 @@ export default function Consignment({ notify = () => {} }) {
             <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,2fr) 100px 130px auto', gap: 9, alignItems: 'end' }}>
               <Field label="Produto / variação"><select value={selectedVariantId} onChange={event => setSelectedVariantId(event.target.value)} style={baseInput}><option value="">Selecione...</option>{variants.map(variant => <option key={variant.id} value={variant.id}>{variantLabel(variant)} · Estoque: {quantity(variant.stock_quantity)}</option>)}</select></Field>
               <Field label="Quantidade"><input type="number" min="1" step="1" value={newQuantity} onChange={event => setNewQuantity(event.target.value)} style={baseInput} /></Field>
-              <Field label="Preço acordado"><input type="number" min="0" step="0.01" value={newPrice} onChange={event => setNewPrice(event.target.value)} style={baseInput} /></Field>
+              <Field label="Preço acordado"><CurrencyInput value={newPrice} onChange={setNewPrice} style={baseInput} /></Field>
               <button type="button" onClick={addDraftItem} style={{ ...buttonBase, height: 42, background: '#352747' }}><Plus size={16} /> Adicionar</button>
             </div>
             <div style={{ border: '1px solid #352747', borderRadius: 12, overflow: 'hidden' }}>
