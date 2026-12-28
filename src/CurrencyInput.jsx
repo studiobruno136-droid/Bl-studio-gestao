@@ -129,7 +129,6 @@ export default function CurrencyInput({
       inputMode={inputMode}
       autoComplete="off"
       value={displayValue}
-      onInput={handleInput}
       onChange={handleInput}
       onKeyDown={handleKeyDown}
       onPaste={handlePaste}
