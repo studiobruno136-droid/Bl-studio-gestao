@@ -107,11 +107,12 @@ export default function CurrencyInput({ value, onChange, decimals = 2, max, inpu
     }
   };
 
-  const handleChange = event => {
-    // React normaliza o evento onChange para entradas de teclado, fill,
-    // autofill e alterações feitas por teclados virtuais. A digitação física
-    // continua sendo interceptada em onKeyDown; aqui tratamos o valor completo.
-    emitParsedText(event.currentTarget.value);
+  const handleInput = event => {
+    // Um único caminho de entrada evita que onInput e o onChange sintético
+    // processem o mesmo evento em sequência e sobrescrevam o valor recém-digitado.
+    // Capturamos o texto imediatamente, antes de qualquer atualização controlada.
+    const rawText = event.currentTarget.value;
+    emitParsedText(rawText);
   };
 
   const handlePaste = event => {
@@ -129,8 +130,7 @@ export default function CurrencyInput({ value, onChange, decimals = 2, max, inpu
       inputMode={inputMode}
       autoComplete="off"
       value={formattedValue}
-      onInput={handleChange}
-      onChange={handleChange}
+      onInput={handleInput}
       onKeyDown={handleKeyDown}
       onPaste={handlePaste}
       onFocus={event => {
