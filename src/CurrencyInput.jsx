@@ -111,10 +111,12 @@ export default function CurrencyInput({ value, onChange, decimals = 2, max, inpu
     // Teclados virtuais podem não emitir keydown; mantém a digitação financeira
     // como fallback quando o navegador informa claramente um único algarismo.
     const nativeEvent = event.nativeEvent || {};
-    if (nativeEvent.inputType === 'insertText' && /^\d$/.test(nativeEvent.data || '')) {
-      const input = event.currentTarget;
-      const selectedAll = input.selectionStart === 0 && input.selectionEnd === input.value.length;
-      emitDigits((selectedAll ? '' : rawDigitsRef.current) + nativeEvent.data);
+    if (nativeEvent.inputType === 'insertText' && /^\d$/.test(nativeEvent.data || '') && event.currentTarget.value.includes('R$')) {
+      // Digitação normal em um campo já formatado: acrescenta o algarismo
+      // ao fluxo financeiro. Em fill/autofill, o navegador entrega o texto
+      // cru (sem "R$"); nesse caso interpretamos o conteúdo inteiro, sem
+      // anexá-lo ao valor anterior.
+      emitDigits(rawDigitsRef.current + nativeEvent.data);
       return;
     }
     if (nativeEvent.inputType === 'deleteContentBackward' || nativeEvent.inputType === 'deleteContentForward') {
