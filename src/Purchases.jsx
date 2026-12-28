@@ -767,7 +767,7 @@ export default function Purchases({ notify }) {
             </select>
           </label>
           <label>Valor pago (R$)
-            <CurrencyInput max={paymentBalance(selectedPurchase)} required value={paymentForm.amount} onChange={value => setPaymentForm(o => ({...o, amount:value}))}/>
+            <CurrencyInput required value={paymentForm.amount} onChange={value => setPaymentForm(o => ({...o, amount:value}))}/>
           </label>
           <label>Data do pagamento
             <input type="date" required value={paymentForm.payment_date} onChange={e => setPaymentForm(o => ({...o, payment_date:e.target.value}))}/>
