@@ -105,7 +105,7 @@ test.describe('Auditoria aprofundada — Compras', () => {
   test('registra pagamento parcial dentro do saldo da compra', async ({ page }) => {
     await page.getByRole('button', { name: 'Detalhes' }).click();
     await page.getByRole('button', { name: 'Registrar pagamento' }).click();
-    await page.getByLabel('Valor pago (R$)').fill('40');
+    await page.getByLabel('Valor pago (R$)').fill('4000');
     await page.getByRole('button', { name: 'Salvar pagamento' }).click();
     await expect(page.evaluate(() => window.__lastPurchaseNotice)).resolves.toBe('Pagamento registrado!');
     const write = await page.evaluate(() => window.__purchaseMockWrites.find(row => row.table === 'purchase_payments'));
