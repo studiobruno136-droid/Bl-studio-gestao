@@ -135,7 +135,6 @@ export default function CurrencyInput({ value, onChange, decimals = 2, max, inpu
       autoComplete="off"
       value={formattedValue}
       onInput={handleChange}
-      onChange={handleChange}
       onKeyDown={handleKeyDown}
       onPaste={handlePaste}
       onFocus={event => {
