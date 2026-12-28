@@ -129,6 +129,7 @@ export default function CurrencyInput({ value, onChange, decimals = 2, max, inpu
       inputMode={inputMode}
       autoComplete="off"
       value={formattedValue}
+      onInput={handleChange}
       onChange={handleChange}
       onKeyDown={handleKeyDown}
       onPaste={handlePaste}
