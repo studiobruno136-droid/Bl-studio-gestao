@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 const formatBRLInput = (value, decimals = 2) => {
   if (value === '' || value === null || value === undefined) return '';
@@ -34,37 +34,39 @@ const parsePastedValue = (rawValue, decimals) => {
 
 /**
  * Campo monetário BRL com teclado financeiro.
- * A digitação de teclas é tratada no keydown para não depender do
- * inputType/data do navegador, que varia entre teclado físico e móvel.
- * Colagem e preenchimento programático continuam aceitando valores decimais.
+ * O texto exibido é mantido localmente para que o navegador consiga concluir
+ * operações de preenchimento/colagem mesmo quando o pai atualiza o estado
+ * durante o evento de entrada. O valor numérico continua controlado pelo pai.
  */
-export default function CurrencyInput({ value, onChange, decimals = 2, max, inputMode = 'numeric', ...props }) {
+export default function CurrencyInput({
+  value, onChange, decimals = 2, max, inputMode = 'numeric', ...props
+}) {
   const inputRef = useRef(null);
   const rawDigitsRef = useRef(toMinorDigits(value, decimals));
-  const previousValueRef = useRef(value);
-  const lastEmittedValueRef = useRef(undefined);
-  const formattedValue = formatBRLInput(value, decimals);
+  const lastEmittedValueRef = useRef(value);
+  const [displayValue, setDisplayValue] = useState(() => formatBRLInput(value, decimals));
 
-  // Sincroniza resets e carregamento de outro registro sem apagar a digitação local.
-  if (value !== previousValueRef.current) {
+  useEffect(() => {
+    // Atualizações externas (reset, carregamento ou troca de registro) devem
+    // atualizar o campo; atualizações emitidas pelo próprio campo já estão visíveis.
     if (value !== lastEmittedValueRef.current) {
       rawDigitsRef.current = toMinorDigits(value, decimals);
+      setDisplayValue(formatBRLInput(value, decimals));
+      lastEmittedValueRef.current = value;
     }
-    previousValueRef.current = value;
-  }
+  }, [value, decimals]);
 
-  useLayoutEffect(() => {
-    const input = inputRef.current;
-    if (!input || document.activeElement !== input) return;
-    const end = input.value.length;
-    input.setSelectionRange(end, end);
-  }, [formattedValue]);
+  const emitValue = nextValue => {
+    const normalized = nextValue === '' ? '' : Number(nextValue).toFixed(decimals);
+    lastEmittedValueRef.current = normalized;
+    onChange?.(normalized);
+  };
 
   const emitDigits = digits => {
     rawDigitsRef.current = digits;
     if (!digits) {
-      lastEmittedValueRef.current = '';
-      onChange?.('');
+      setDisplayValue('');
+      emitValue('');
       return;
     }
 
@@ -74,8 +76,8 @@ export default function CurrencyInput({ value, onChange, decimals = 2, max, inpu
       : typed;
     const nextValue = numeric.toFixed(decimals);
     if (numeric !== typed) rawDigitsRef.current = toMinorDigits(nextValue, decimals);
-    lastEmittedValueRef.current = nextValue;
-    onChange?.(nextValue);
+    setDisplayValue(formatBRLInput(nextValue, decimals));
+    emitValue(nextValue);
   };
 
   const emitParsedText = rawText => {
@@ -108,9 +110,6 @@ export default function CurrencyInput({ value, onChange, decimals = 2, max, inpu
   };
 
   const handleInput = event => {
-    // Um único caminho de entrada evita que onInput e o onChange sintético
-    // processem o mesmo evento em sequência e sobrescrevam o valor recém-digitado.
-    // Capturamos o texto imediatamente, antes de qualquer atualização controlada.
     const rawText = event.currentTarget.value;
     emitParsedText(rawText);
   };
@@ -129,7 +128,8 @@ export default function CurrencyInput({ value, onChange, decimals = 2, max, inpu
       type="text"
       inputMode={inputMode}
       autoComplete="off"
-      value={formattedValue}
+      value={displayValue}
+      onInput={handleInput}
       onChange={handleInput}
       onKeyDown={handleKeyDown}
       onPaste={handlePaste}
