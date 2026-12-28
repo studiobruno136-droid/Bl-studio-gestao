@@ -15,7 +15,7 @@ test.describe('Auditoria aprofundada — Vendas/PDV', () => {
     const product = page.locator('.sales-pdv-product-suggestion').filter({ hasText: 'Quadro Teste' });
     await product.locator('.sales-pdv-product-select').click();
     await page.getByRole('button', { name: /Cobrar/ }).click();
-    await page.locator('.sales-pdv-payment-row input[type="number"]').first().fill('25');
+    await page.locator('.sales-pdv-payment-row input[type="text"]').first().fill('25,00');
     await expect(page.locator('.sales-pdv-payment-summary')).toContainText('Troco', { timeout: 10000 });
     await expect(page.locator('.sales-pdv-payment-summary')).toContainText('R$ 5,00', { timeout: 10000 });
     await page.getByRole('button', { name: /Confirmar venda/ }).click();
@@ -41,7 +41,7 @@ test.describe('Auditoria aprofundada — Vendas/PDV', () => {
     await page.getByRole('button', { name: /Cobrar/ }).click();
     const payment = page.locator('.sales-pdv-payment-row').first();
     await payment.locator('select').selectOption('pix');
-    await payment.locator('input[type="number"]').fill('25');
+    await payment.locator('input[type="text"]').fill('25,00');
     await expect(page.locator('.sales-pdv-alert.error')).toContainText('PIX, cartões e transferências não podem ultrapassar');
     await expect(page.getByRole('button', { name: /Confirmar venda/ })).toBeDisabled();
     await expect(page.evaluate(() => window.__salesMockWrites)).resolves.toEqual([]);
@@ -83,7 +83,7 @@ test.describe('Auditoria aprofundada — Consignação', () => {
     await expect(page.getByRole('heading', { name: 'Enviar produtos em consignação' })).toBeVisible();
     await page.getByLabel('Produto / variação').selectOption('variant-1');
     await page.getByLabel('Quantidade').fill('3');
-    await page.getByLabel('Preço acordado').fill('12');
+    await page.getByLabel('Preço acordado').fill('12,00');
     await page.getByRole('button', { name: 'Adicionar', exact: true }).click();
     await page.getByRole('button', { name: 'Confirmar remessa' }).click();
     await expect(page.getByText(/Remessa #102 confirmada/)).toBeVisible();
@@ -141,7 +141,7 @@ test.describe('Auditoria aprofundada — Financeiro', () => {
     await page.getByRole('button', { name: 'Transferir' }).click();
     await page.getByLabel('Conta de origem').selectOption('acc-cash');
     await page.getByLabel('Conta de destino').selectOption('acc-pix');
-    await page.getByLabel('Valor (R$)').fill('15');
+    await page.getByLabel('Valor (R$)').fill('15,00');
     await page.getByRole('button', { name: 'Confirmar transferência' }).click();
     await expect(page.getByTestId('notice')).toContainText('Transferência registrada');
     const writes = await page.evaluate(() => window.__financeMockWrites);
