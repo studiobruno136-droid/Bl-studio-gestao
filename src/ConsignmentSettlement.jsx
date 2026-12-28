@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import CurrencyInput from './CurrencyInput';
 import { CheckCircle2, Plus, Printer, Trash2, Wallet } from 'lucide-react';
 import { supabase } from './supabase';
 import { shareReceiptPng } from './receiptImage';
@@ -226,7 +227,7 @@ export default function ConsignmentSettlement({
             <input data-testid="settlement-date" type="date" value={shipmentDate} onChange={event => setShipmentDate(event.target.value)} style={{ width: '100%', boxSizing: 'border-box', background: '#110d19', border: '1px solid #49365f', borderRadius: 9, color: '#f4eaff', padding: 10 }} />
           </label>
           <label style={{ display: 'grid', gap: 6, color: '#cdbbe2', fontSize: 12 }}>Pagamento recebido (R$)
-            <input data-testid="settlement-payment" type="number" min="0" step="0.01" value={paymentAmount} onChange={event => setPaymentAmount(event.target.value)} placeholder="Opcional" style={{ width: '100%', boxSizing: 'border-box', background: '#110d19', border: '1px solid #49365f', borderRadius: 9, color: '#f4eaff', padding: 10 }} />
+            <CurrencyInput data-testid="settlement-payment" value={paymentAmount} onChange={setPaymentAmount} placeholder="Opcional" style={{ width: '100%', boxSizing: 'border-box', background: '#110d19', border: '1px solid #49365f', borderRadius: 9, color: '#f4eaff', padding: 10 }} />
           </label>
           <label style={{ display: 'grid', gap: 6, color: '#cdbbe2', fontSize: 12 }}>Forma de pagamento
             <select value={paymentMethod} onChange={event => setPaymentMethod(event.target.value)} style={{ width: '100%', boxSizing: 'border-box', background: '#110d19', border: '1px solid #49365f', borderRadius: 9, color: '#f4eaff', padding: 10 }}>
@@ -251,7 +252,7 @@ export default function ConsignmentSettlement({
               <input data-testid="settlement-item-quantity" type="number" min="1" step="1" value={itemQuantity} onChange={event => setItemQuantity(event.target.value)} style={{ width: '100%', boxSizing: 'border-box', background: '#110d19', border: '1px solid #49365f', borderRadius: 9, color: '#f4eaff', padding: 10 }} />
             </label>
             <label style={{ display: 'grid', gap: 5, color: '#cdbbe2', fontSize: 12 }}>Preço unitário
-              <input data-testid="settlement-item-price" type="number" min="0" step="0.01" value={itemPrice} onChange={event => setItemPrice(event.target.value)} style={{ width: '100%', boxSizing: 'border-box', background: '#110d19', border: '1px solid #49365f', borderRadius: 9, color: '#f4eaff', padding: 10 }} />
+              <CurrencyInput data-testid="settlement-item-price" value={itemPrice} onChange={setItemPrice} style={{ width: '100%', boxSizing: 'border-box', background: '#110d19', border: '1px solid #49365f', borderRadius: 9, color: '#f4eaff', padding: 10 }} />
             </label>
             <button type="button" onClick={addItem} style={{ gridColumn: '1 / -1', border: '1px solid #8958c7', borderRadius: 9, background: '#8958c7', color: '#fff', padding: '10px 12px', fontWeight: 750, cursor: 'pointer' }}><Plus size={15} /> Adicionar ao acerto</button>
           </div>
