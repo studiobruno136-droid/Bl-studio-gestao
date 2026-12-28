@@ -668,15 +668,7 @@ export default function Settings() {
 
                   <div className="settings-field">
                     <label>Valor de aquisição (R$)</label>
-                    <input
-                      type="number"
-                      name="acquisition_cost"
-                      value={equipmentForm.acquisition_cost}
-                      onChange={handleEquipmentChange}
-                      min="0"
-                      step="0.01"
-                      placeholder="0,00"
-                    />
+                    <CurrencyInput name="acquisition_cost" value={equipmentForm.acquisition_cost} onChange={value => setEquipmentForm(old => ({ ...old, acquisition_cost: value }))} placeholder="0,00" />
                   </div>
 
                   <div className="settings-field">
