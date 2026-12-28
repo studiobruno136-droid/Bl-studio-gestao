@@ -980,16 +980,7 @@ export default function Consignment({ notify = () => {} }) {
             </div>
             <form onSubmit={registerPayment} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))', gap: 11, alignItems: 'end' }}>
               <Field label="Valor recebido (R$)">
-                <input
-                  type="number"
-                  min="0.01"
-                  step="0.01"
-                  value={paymentAmount}
-                  onChange={event => setPaymentAmount(event.target.value)}
-                  placeholder="Ex.: 50,00"
-                  style={baseInput}
-                  required
-                />
+                <CurrencyInput value={paymentAmount} onChange={setPaymentAmount} placeholder="Ex.: 50,00" style={baseInput} required />
               </Field>
               <Field label="Data do pagamento">
                 <input type="date" value={paymentDate} onChange={event => setPaymentDate(event.target.value)} style={baseInput} required />
