@@ -1613,21 +1613,7 @@ export default function Products({ notify }) {
               ].map(([field, title]) => (
                 <div key={field}>
                   <label style={labelStyle}>{title}</label>
-                  <input
-                    style={inputStyle}
-                    type="number"
-                    min="0"
-                    step={
-                      field === 'stock_quantity' || field === 'minimum_stock'
-                        ? '1'
-                        : '0.01'
-                    }
-                    value={newVariantForm[field]}
-                    onChange={e => setNewVariantForm(current => ({
-                      ...current,
-                      [field]: e.target.value
-                    }))}
-                  />
+                  {field === 'stock_quantity' || field === 'minimum_stock' ? <input style={inputStyle} type="number" min="0" step="1" value={newVariantForm[field]} onChange={e => setNewVariantForm(current => ({ ...current, [field]: e.target.value }))} /> : <CurrencyInput style={inputStyle} value={newVariantForm[field]} onChange={value => setNewVariantForm(current => ({ ...current, [field]: value }))} />}
                 </div>
               ))}
             </div>
