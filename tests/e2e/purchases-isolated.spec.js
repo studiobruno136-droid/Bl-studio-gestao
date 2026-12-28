@@ -35,10 +35,10 @@ test.describe('Compras — operações em ambiente isolado',()=>{
     await page.getByLabel('Fornecedor').selectOption('supplier-1');
     await page.locator('.modal-form select').nth(2).selectOption('material-1');
     await page.getByLabel('Quantidade').fill('3');
-    await page.getByLabel('Valor total da embalagem (R$)').fill('36');
+    await page.getByLabel('Valor total da embalagem (R$)').fill('3600');
     await expect(page.getByText(/Custo calculado:.*R\$\s*12,00 por folha/)).toBeVisible();
-    await page.getByLabel('Frete (R$)').fill('5');
-    await page.getByLabel('Desconto (R$)').fill('2');
+    await page.getByLabel('Frete (R$)').fill('500');
+    await page.getByLabel('Desconto (R$)').fill('200');
     await expect(page.getByText('R$ 39,00').last()).toBeVisible();
     await page.getByRole('button',{name:'Cadastrar compra'}).click();
     await expect(page.getByText('#102')).toBeVisible();
