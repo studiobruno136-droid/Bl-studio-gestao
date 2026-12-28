@@ -43,7 +43,7 @@ test.describe('Consignação — operações em ambiente isolado', () => {
   });
 
   test('registra pagamento válido no mock', async ({ page }) => {
-    await page.getByLabel('Valor recebido (R$)').fill('10');
+    await page.getByLabel('Valor recebido (R$)').fill('1000');
     await page.getByRole('button', { name: 'Registrar pagamento' }).click();
     await expect(page.getByRole('status')).toContainText('Pagamento de R$ 10,00 registrado');
     await expect(page.evaluate(() => window.__consignmentWrites.some(x => x.rpc === 'register_consignment_settlement' && Number(x.args.p_payment_amount) === 10))).resolves.toBe(true);
