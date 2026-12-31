@@ -719,3 +719,171 @@ th { background:#17121e; }
   .main-area { margin-left:0; }
   .menu-button { display:grid; }
 }
+
+
+/* B&L Studio Gestão — identidade visual renovada também no celular */
+@media (max-width: 700px) {
+  .app-shell {
+    background:
+      radial-gradient(ellipse at 100% 0%, rgba(137,88,199,.12), transparent 34%),
+      #0d0a14;
+  }
+  .topbar {
+    height: 64px !important;
+    padding: 0 15px !important;
+    gap: 12px !important;
+    background: rgba(17,13,25,.97) !important;
+    border-bottom: 1px solid #3a2a4b !important;
+    box-shadow: 0 5px 22px rgba(0,0,0,.18);
+  }
+  .menu-button {
+    width: 42px !important;
+    height: 42px !important;
+    flex: 0 0 42px !important;
+    display: grid !important;
+    place-items: center !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 1px solid #49345f !important;
+    border-radius: 12px !important;
+    color: #e4d4fa !important;
+    background: #241a32 !important;
+  }
+  .crumb {
+    color: #f2eafa !important;
+    font-size: 12px !important;
+    font-weight: 600;
+    letter-spacing: .1px;
+  }
+  .crumb span { color: #9a79bc !important; }
+  .avatar {
+    background: linear-gradient(145deg,#9a6bd0,#593781) !important;
+    border: 1px solid #b18bd8;
+    box-shadow: 0 0 0 3px rgba(137,88,199,.12);
+  }
+  .sidebar {
+    width: min(86vw, 330px) !important;
+    padding: 0 0 max(12px, env(safe-area-inset-bottom)) !important;
+    background: #110d19 !important;
+    border-right: 1px solid #49345f !important;
+    box-shadow: 24px 0 65px rgba(0,0,0,.55) !important;
+  }
+  .sidebar .brand {
+    height: 82px !important;
+    padding: 0 18px !important;
+    gap: 12px !important;
+    flex-shrink: 0;
+    background: linear-gradient(110deg,rgba(137,88,199,.19),rgba(17,13,25,0));
+    border-bottom: 1px solid #382847 !important;
+  }
+  .sidebar .brand-mark {
+    border-radius: 12px !important;
+    background: linear-gradient(145deg,#bd94ff,#7044a5) !important;
+    box-shadow: 0 7px 22px rgba(137,88,199,.25) !important;
+  }
+  .sidebar .brand strong {
+    color: #f6efff;
+    font-size: 15px;
+  }
+  .sidebar .brand span {
+    color: #b99bd8 !important;
+    letter-spacing: 1.5px;
+  }
+  .sidebar .side-scroll {
+    padding: 18px 13px 20px !important;
+  }
+  .sidebar .nav-group {
+    margin: 0 0 20px !important;
+    padding: 0 0 13px;
+    border-bottom: 1px solid rgba(73,52,95,.38);
+  }
+  .sidebar .nav-label {
+    padding: 0 12px 9px !important;
+    color: #a98bc8 !important;
+    font-size: 9px !important;
+    letter-spacing: 1.7px !important;
+  }
+  .sidebar .nav-item {
+    min-height: 46px !important;
+    margin: 3px 0 !important;
+    padding: 0 13px !important;
+    gap: 13px !important;
+    border: 1px solid transparent !important;
+    border-radius: 11px !important;
+    color: #c9bdd6 !important;
+    background: transparent !important;
+    font-size: 13px !important;
+  }
+  .sidebar .nav-item.active {
+    color: #f3eaff !important;
+    background: linear-gradient(100deg,rgba(137,88,199,.28),rgba(137,88,199,.09)) !important;
+    border-color: rgba(189,148,255,.27) !important;
+    box-shadow: inset 3px 0 #bd94ff !important;
+  }
+  .sidebar .nav-item.active svg { color: #d7baff; }
+  .sidebar .nav-item:hover { background: #21182c !important; }
+  .sidebar .sidebar-bottom {
+    padding: 13px !important;
+    border-top: 1px solid #382847 !important;
+  }
+  .sidebar .cloud-status {
+    padding: 12px !important;
+    border: 1px solid #382847 !important;
+    border-radius: 12px !important;
+    background: #191321 !important;
+  }
+  .sidebar .logout {
+    margin-top: 7px !important;
+    color: #cbbbd8 !important;
+  }
+  .scrim {
+    background: rgba(5,3,9,.72) !important;
+    backdrop-filter: blur(3px);
+  }
+  .page-content {
+    padding: 22px 14px calc(34px + env(safe-area-inset-bottom)) !important;
+  }
+  .welcome-row {
+    margin: 2px 0 20px !important;
+    gap: 12px !important;
+  }
+  .welcome-row h1 {
+    color: #f5effb;
+    font-size: 25px !important;
+    letter-spacing: -.7px;
+  }
+  .welcome-row p { color: #b7a9c6 !important; }
+  .panel, .stat-card, .mini-stats > div {
+    border: 1px solid #382a49 !important;
+    border-radius: 14px !important;
+    background: #17121e !important;
+    box-shadow: none !important;
+  }
+  .panel { padding: 16px !important; }
+  .stat-card {
+    min-height: 126px !important;
+    padding: 15px !important;
+  }
+  .stat-icon {
+    background: #2b2039 !important;
+    color: #c8a8f2 !important;
+  }
+  .primary-button {
+    border-radius: 10px !important;
+    background: #8958c7 !important;
+    box-shadow: none !important;
+  }
+  .table-toolbar {
+    border-color: #382a49 !important;
+  }
+}
+
+/* Ajustes de acabamento no desktop */
+@media (min-width: 701px) {
+  .sidebar { background:#110d19 !important; border-right-color:#382847 !important; }
+  .sidebar .brand { height:78px; }
+  .sidebar .nav-group { padding-bottom:10px; border-bottom:1px solid rgba(73,52,95,.28); }
+  .sidebar .nav-item { min-height:42px; }
+  .topbar { height:64px; }
+  .page-content { padding-top:28px; }
+}
