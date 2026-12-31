@@ -39,6 +39,21 @@ function App() {
   const [authBusy, setAuthBusy] = useState(false);
   const [page, setPage] = useState('sales');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try {
+      return window.localStorage.getItem('bl-gestao-sidebar-collapsed') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('bl-gestao-sidebar-collapsed', String(sidebarCollapsed));
+    } catch {
+      // A navegação continua funcionando mesmo se o armazenamento local estiver indisponível.
+    }
+  }, [sidebarCollapsed]);
   const [toast, setToast] = useState('');
   const [installPrompt, setInstallPrompt] = useState(null);
   const [mfaGate, setMfaGate] = useState({ checking: true, required: false, factor: null, error: '' });
@@ -222,7 +237,7 @@ function App() {
 
   return (
     <div className="app-shell">
-      <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
+      <aside className={`sidebar ${sidebarOpen ? 'open' : ''} ${sidebarCollapsed ? 'collapsed' : ''}`}>
         <div className="brand">
           <div className="brand-mark">B&L</div>
           <div>
@@ -243,6 +258,7 @@ function App() {
                 <button
                   key={item.id}
                   className={`nav-item ${page === item.id ? 'active' : ''}`}
+                  title={sidebarCollapsed ? item.label : undefined}
                   onClick={() => {
                     setPage(item.id);
                     setSidebarOpen(false);
@@ -276,9 +292,20 @@ function App() {
 
       {sidebarOpen && <div className="scrim" onClick={() => setSidebarOpen(false)} />}
 
-      <main className="main-area">
+      <main className={`main-area ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
         <header className="topbar">
-          <button className="menu-button" onClick={() => setSidebarOpen(true)}>
+          <button
+            className="menu-button"
+            aria-label={sidebarCollapsed ? 'Expandir menu lateral' : 'Recolher menu lateral'}
+            title={sidebarCollapsed ? 'Expandir menu' : 'Recolher menu'}
+            onClick={() => {
+              if (window.matchMedia('(max-width: 700px)').matches) {
+                setSidebarOpen(true);
+              } else {
+                setSidebarCollapsed(value => !value);
+              }
+            }}
+          >
             <Menu />
           </button>
 
