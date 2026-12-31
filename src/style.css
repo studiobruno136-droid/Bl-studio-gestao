@@ -666,3 +666,56 @@ button.investment-card:hover{border-color:#9871c6;transform:translateY(-2px)}
   }
 }
 
+
+
+/* B&L Studio Gestão — layout minimalista híbrido */
+@media (min-width: 701px) {
+  .sidebar { width:248px; background:#110d19; border-right:1px solid #2b2235; transition:width .22s ease; }
+  .sidebar.collapsed { width:76px; }
+  .sidebar.collapsed .brand { justify-content:center; padding:0 10px; }
+  .sidebar.collapsed .brand > div:nth-child(2),
+  .sidebar.collapsed .nav-label,
+  .sidebar.collapsed .nav-item span,
+  .sidebar.collapsed .cloud-status > div,
+  .sidebar.collapsed .cloud-status > svg { display:none; }
+  .sidebar.collapsed .side-scroll { padding:16px 9px; }
+  .sidebar.collapsed .nav-group { margin-bottom:18px; }
+  .sidebar.collapsed .nav-item { justify-content:center; padding:12px 8px; margin:3px 0; }
+  .sidebar.collapsed .cloud-status { justify-content:center; padding:12px 8px; background:transparent; border-color:transparent; }
+  .sidebar.collapsed .logout { justify-content:center; }
+  .main-area { margin-left:248px; transition:margin-left .22s ease; }
+  .main-area.sidebar-collapsed { margin-left:76px; }
+  .menu-button { display:grid; place-items:center; width:36px; height:36px; margin-right:14px; border:0; border-radius:9px; background:transparent; color:#b9a9c9; }
+  .menu-button:hover { background:#21192d; color:#bd94ff; }
+  .topbar { justify-content:flex-start; padding:0 28px; }
+  .top-actions { margin-left:auto; }
+}
+.app-shell { background:#0d0a14; }
+.sidebar { box-shadow:none; }
+.brand { border-bottom-color:#292131; }
+.brand-mark { box-shadow:none; }
+.nav-label,.eyebrow { letter-spacing:1.1px; }
+.nav-item { border-radius:8px; transition:background .16s ease,color .16s ease; }
+.nav-item.active { background:#241a32; color:#eadfff; box-shadow:inset 2px 0 #bd94ff; }
+.nav-item:hover { background:#1d1726; }
+.nav-item.active:hover { background:#2a1f39; }
+.cloud-status { background:transparent; border-color:#2b2235; }
+.topbar { background:rgba(13,10,20,.94); border-bottom-color:#292131; backdrop-filter:blur(14px); }
+.page-content { padding-top:29px; }
+.panel,.stat-card,.mini-stats > div { border-color:#30263a; box-shadow:none; }
+.panel { background:#17121e; }
+.stat-card { background:#17121e; border-radius:11px; min-height:128px; }
+.stat-card:hover { transform:none; border-color:#59436f; }
+.stat-icon { border-radius:9px; }
+.quick-actions button { background:#1d1726; border-color:#30263a; }
+.quick-actions button:hover { background:#241a32; }
+.primary-button { background:#8958c7; border-color:#8958c7; box-shadow:none; }
+.primary-button:hover { background:#996bd2; }
+.secondary-button,.small-action { box-shadow:none; }
+.table-toolbar,td { border-color:#30263a; }
+th { background:#17121e; }
+@media (max-width:700px) {
+  .sidebar { width:min(88vw,340px); }
+  .main-area { margin-left:0; }
+  .menu-button { display:grid; }
+}
