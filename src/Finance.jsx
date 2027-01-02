@@ -3,7 +3,7 @@ import CurrencyInput from './CurrencyInput';
 import {
   Wallet, TrendingUp, TrendingDown, ArrowLeftRight, Plus, RefreshCw,
   CalendarDays, CircleDollarSign, CreditCard, Banknote, Building2,
-  ArrowUpRight, ArrowDownLeft, X, Tag, Landmark, AlertCircle
+  ArrowUpRight, ArrowDownLeft, X, Tag, Landmark, AlertCircle, Package
 } from 'lucide-react';
 import { supabase } from './supabase';
 
@@ -681,6 +681,7 @@ const updateFeeSetting = async (setting, changes) => {
           .finance-summary-table .finance-table tbody tr,.finance-transactions-table .finance-table tbody tr,.finance-payables-table .finance-table tbody tr,.finance-receivables-table .finance-table tbody tr,.finance-fees-table .finance-table tbody tr,.finance-categories-table .finance-table tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;padding:12px;border:1px solid #3b2d50;border-radius:12px;background:#21182b}
           .finance-summary-table .finance-table td,.finance-transactions-table .finance-table td,.finance-payables-table .finance-table td,.finance-receivables-table .finance-table td,.finance-fees-table .finance-table td,.finance-categories-table .finance-table td{display:flex;flex-direction:column;gap:4px;min-width:0;padding:3px 0;white-space:normal;overflow-wrap:anywhere;border:0}
         }
+        @media(max-width:600px){.finance-reservations-table{overflow:visible}.finance-reservations-table .finance-table{display:block;min-width:0;width:100%}.finance-reservations-table .finance-table thead{display:none}.finance-reservations-table .finance-table tbody{display:grid;gap:10px}.finance-reservations-table .finance-table tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;padding:12px;border:1px solid #3b2d50;border-radius:12px;background:#21182b}.finance-reservations-table .finance-table td{display:flex;flex-direction:column;gap:4px;min-width:0;padding:3px 0;white-space:normal;overflow-wrap:anywhere;border:0}.finance-reservations-table .finance-table td:nth-child(1):before{content:'Compra';font-size:9px;color:#a99bb8;font-weight:700;text-transform:uppercase}.finance-reservations-table .finance-table td:nth-child(2):before{content:'Data';font-size:9px;color:#a99bb8;font-weight:700;text-transform:uppercase}.finance-reservations-table .finance-table td:nth-child(3):before{content:'Status';font-size:9px;color:#a99bb8;font-weight:700;text-transform:uppercase}.finance-reservations-table .finance-table td:nth-child(4):before{content:'Valor reservado';font-size:9px;color:#a99bb8;font-weight:700;text-transform:uppercase}}
         @media(max-width:380px){.finance-summary-table .finance-table tbody tr,.finance-transactions-table .finance-table tbody tr,.finance-payables-table .finance-table tbody tr,.finance-receivables-table .finance-table tbody tr,.finance-fees-table .finance-table tbody tr,.finance-categories-table .finance-table tbody tr{grid-template-columns:1fr}.finance-fees-table td:nth-child(7){grid-column:1}}
       `}</style>
 
