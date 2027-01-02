@@ -163,7 +163,7 @@ const [filter, setFilter] = useState('all');
       supabase.from('sales').select('id,status,created_at,total_amount').eq('status', 'completed'),
       supabase.from('sale_payments').select('id,sale_id,payment_method,amount,payment_date,created_at,card_brand,payment_channel,fee_rate,fee_amount,net_amount'),
       supabase.from('payment_fee_settings').select('id,provider,payment_channel,card_brand,payment_method,fee_rate,is_active').eq('user_id', currentUserId).order('payment_channel').order('card_brand').order('payment_method'),
-      supabase.from('purchases').select('id,status,total_amount,due_date,purchase_date').neq('status', 'cancelled'),
+      supabase.from('purchases').select('id,purchase_number,status,total_amount,due_date,purchase_date').neq('status', 'cancelled'),
       supabase.from('purchase_payments').select('id,purchase_id,payment_method,amount,payment_date,created_at'),
       supabase.from('consignment_sales').select('id,consignment_item_id,quantity_sold,unit_price_snapshot,sale_date,created_at'),
       supabase.from('consignment_payments').select('id,customer_id,amount,payment_method,payment_date,created_at')
@@ -285,6 +285,19 @@ const [filter, setFilter] = useState('all');
     });
     return balances;
   }, [accounts, accountByType, entries, validSalePayments, validPurchasePayments, consignmentPayments, transfers]);
+
+  const cashPosition = useMemo(() => {
+    const total = Object.values(accountBalances).reduce((sum, value) => sum + Number(value || 0), 0);
+    const reserved = purchases
+      .filter(purchase => ['pending', 'partially_received'].includes(purchase.status))
+      .reduce((sum, purchase) => {
+        const paid = validPurchasePayments
+          .filter(payment => payment.purchase_id === purchase.id)
+          .reduce((value, payment) => value + Number(payment.amount || 0), 0);
+        return sum + Math.max(0, Number(purchase.total_amount || 0) - paid);
+      }, 0);
+    return { total, reserved, available: total - reserved };
+  }, [accountBalances, purchases, validPurchasePayments]);
 
   const transactions = useMemo(() => {
     const rows = [];
@@ -638,13 +651,16 @@ const updateFeeSetting = async (setting, changes) => {
           .finance-mobile-cards .finance-table tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;padding:12px;border:1px solid #3b2d50;border-radius:12px;background:#21182b}
           .finance-mobile-cards .finance-table td{display:flex;flex-direction:column;gap:4px;min-width:0;padding:3px 0;white-space:normal;overflow-wrap:anywhere;border:0}
           .finance-mobile-cards .finance-table td:before{font-size:9px;color:#a99bb8;font-weight:700;text-transform:uppercase}
-          .finance-summary-table td:nth-child(1):before,.finance-transactions-table td:nth-child(1):before{content:"Data"}
+          .finance-summary-table td:nth-child(1):before,.finance-transactions-table td:nth-child(1):before,.finance-reservations-table td:nth-child(2):before{content:"Data"}
           .finance-summary-table td:nth-child(2):before,.finance-transactions-table td:nth-child(2):before{content:"Descrição"}
           .finance-summary-table td:nth-child(3):before,.finance-transactions-table td:nth-child(3):before{content:"Origem"}
           .finance-summary-table td:nth-child(4):before{content:"Valor"}
           .finance-transactions-table td:nth-child(4):before{content:"Forma"}
           .finance-transactions-table td:nth-child(5):before{content:"Valor"}
           .finance-payables-table td:nth-child(1):before,.finance-receivables-table td:nth-child(1):before{content:"Descrição"}
+          .finance-reservations-table td:nth-child(1):before{content:"Compra"}
+          .finance-reservations-table td:nth-child(3):before{content:"Status"}
+          .finance-reservations-table td:nth-child(4):before{content:"Valor reservado"}
           .finance-payables-table td:nth-child(2):before,.finance-receivables-table td:nth-child(2):before{content:"Vencimento"}
           .finance-payables-table td:nth-child(3):before{content:"Origem"}
           .finance-payables-table td:nth-child(4):before,.finance-receivables-table td:nth-child(3):before{content:"Valor"}
@@ -692,7 +708,9 @@ const updateFeeSetting = async (setting, changes) => {
 
       {tab === 'overview' && <>
         <div className="finance-cards">
-          <div className="finance-card"><div className="finance-card-icon"><Wallet size={18}/></div><span>Saldo total das contas</span><strong>{money(Object.values(accountBalances).reduce((a, b) => a + b, 0))}</strong><small>Inclui saldos e movimentações registradas</small></div>
+          <div className="finance-card"><div className="finance-card-icon"><Wallet size={18}/></div><span>Saldo total das contas</span><strong>{money(cashPosition.total)}</strong><small>Saldo efetivo das contas e movimentações</small></div>
+          <div className="finance-card"><div className="finance-card-icon"><Package size={18}/></div><span>Valor reservado · compras em trânsito</span><strong>{money(cashPosition.reserved)}</strong><small>Compras aguardando recebimento</small></div>
+          <div className="finance-card"><div className="finance-card-icon"><CircleDollarSign size={18}/></div><span>Disponível para rotação</span><strong>{money(cashPosition.available)}</strong><small>Saldo total menos reservas de compras</small></div>
           <div className="finance-card"><div className="finance-card-icon"><TrendingUp size={18}/></div><span>Entradas recebidas</span><strong className="finance-positive">{money(totals.income)}</strong><small>Vendas, consignação e receitas manuais</small></div>
           <div className="finance-card"><div className="finance-card-icon"><TrendingDown size={18}/></div><span>Saídas pagas</span><strong className="finance-negative">{money(totals.expense)}</strong><small>Compras, despesas manuais e taxas de cartão</small></div>
           <div className="finance-card"><div className="finance-card-icon"><CircleDollarSign size={18}/></div><span>Resultado operacional recebido</span><strong>{money(totals.income - totals.expense)}</strong><small>Entradas recebidas menos saídas pagas</small></div>
@@ -707,6 +725,11 @@ const updateFeeSetting = async (setting, changes) => {
             <div className="finance-account-list">{accounts.map(account => <div className="finance-account" key={account.id}><div><b>{account.name}</b><small>{account.account_type === 'cash' ? 'Dinheiro' : account.account_type === 'pix' ? 'PIX' : account.account_type === 'bank' ? 'Transferências bancárias' : account.account_type === 'debit_card' ? 'A receber da adquirente' : account.account_type === 'credit_card' ? 'A receber da adquirente' : 'Outras movimentações'}</small></div><strong>{money(accountBalances[account.id] || 0)}</strong></div>)}</div>
           </section>
         </div>
+        <section className="finance-panel" style={{ marginTop: 15 }}>
+          <h3>Compras em rotação</h3>
+          <p>Valores comprometidos em compras que ainda aguardam recebimento. A reserva é liberada quando todos os itens forem recebidos ou a compra for cancelada.</p>
+          {purchases.filter(purchase => ['pending', 'partially_received'].includes(purchase.status)).length === 0 ? <div className="finance-empty">Nenhuma compra aguardando recebimento.</div> : <div className="finance-table-wrap finance-reservations-table"><table className="finance-table"><thead><tr><th>Compra</th><th>Data</th><th>Status</th><th>Valor reservado</th></tr></thead><tbody>{purchases.filter(purchase => ['pending', 'partially_received'].includes(purchase.status)).map(purchase => { const paid = validPurchasePayments.filter(item => item.purchase_id === purchase.id).reduce((sum, item) => sum + Number(item.amount || 0), 0); const reserved = Math.max(0, Number(purchase.total_amount || 0) - paid); return reserved > 0 ? <tr key={purchase.id}><td>Compra #{purchase.purchase_number || purchase.id.slice(0, 8)}</td><td>{dateLabel(purchase.purchase_date)}</td><td><span className="finance-pill">{purchase.status === 'partially_received' ? 'Recebimento parcial' : 'Aguardando recebimento'}</span></td><td className="finance-negative">{money(reserved)}</td></tr> : null; })}</tbody></table></div>}
+        </section>
         <div className="finance-grid" style={{ marginTop: 15 }}>
           <section className="finance-panel"><h3>Contas a pagar</h3><p>Valores ainda não pagos.</p><div className="finance-summary-line"><span>Compras pendentes</span><b>{money(totals.purchaseOutstanding)}</b></div><div className="finance-summary-line"><span>Despesas manuais pendentes</span><b>{money(totals.manualPayable)}</b></div><div className="finance-summary-line"><strong>Total a pagar</strong><strong className="finance-negative">{money(totals.payable)}</strong></div></section>
           <section className="finance-panel"><h3>Contas a receber</h3><p>Valores que ainda devem entrar.</p><div className="finance-summary-line"><span>Consignação pendente</span><b>{money(totals.consignmentOutstanding)}</b></div><div className="finance-summary-line"><span>Receitas manuais pendentes</span><b>{money(totals.manualReceivable)}</b></div><div className="finance-summary-line"><strong>Total a receber</strong><strong className="finance-positive">{money(totals.receivable)}</strong></div></section>
